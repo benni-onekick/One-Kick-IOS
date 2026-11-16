@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-struct OpenTipItem: Identifiable {
+struct OpenTipItem: Identifiable, Codable {
     let id: String
     let match: MatchData
     let community: CommunityModel
@@ -16,19 +16,22 @@ struct OpenGameCard: View {
     let tip: OpenTipItem
     var odds: MatchWinnerOdds? = nil
     var onTap: (() -> Void)? = nil
+    var onInfo: (() -> Void)? = nil
 
     @AppStorage("showOdds") private var showOdds = true
+    @ObservedObject private var lm = LanguageManager.shared
 
     var formattedDate: String {
         let iso = ISO8601DateFormatter()
         guard let date = iso.date(from: tip.match.fixture.date) else { return "" }
         let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "de_DE")
+        fmt.locale = Locale(identifier: lm.currentLanguage)
         fmt.dateFormat = "d.M. EE HH:mm"   // z.B. "11.6. Do 21:00"
         return fmt.string(from: date)
     }
 
     var body: some View {
+        VStack(spacing: 0) {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Text(tip.community.name)
@@ -57,7 +60,7 @@ struct OpenGameCard: View {
                         HapticManager.instance.impact(style: .light)
                         action()
                     }) {
-                        Text("Tippen")
+                        Text(lm.t("betting.tip"))
                             .font(.system(size: 12, weight: .bold))
                             .foregroundColor(.black)
                             .padding(.vertical, 7)
@@ -81,9 +84,35 @@ struct OpenGameCard: View {
             if showOdds, let o = odds {
                 oddsRow(o)
             }
+
             Text(formattedDate).font(.caption).foregroundColor(.gray)
         }
         .padding(14)
+
+        if let info = onInfo {
+            Divider()
+                .background(Color.white.opacity(0.08))
+            Button(action: {
+                HapticManager.instance.impact(style: .light)
+                info()
+            }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.gray)
+                    Text(lm.t("match.info"))
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.oneKickNeon)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(.gray)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            }
+        }
+        }
         .background(Color.oneKickDarkGray)
         .cornerRadius(16)
     }
@@ -94,7 +123,7 @@ struct OpenGameCard: View {
                 Text(String(format: "%.2f", o.home))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.gray)
-                Text("Sieg")
+                Text(lm.t("betting.win"))
                     .font(.system(size: 8, weight: .medium))
                     .foregroundColor(.gray.opacity(0.65))
             }
@@ -104,7 +133,7 @@ struct OpenGameCard: View {
                 Text(String(format: "%.2f", o.draw))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.gray)
-                Text("Unentschieden")
+                Text(lm.t("stats.draw"))
                     .font(.system(size: 7, weight: .medium))
                     .foregroundColor(.gray.opacity(0.65))
             }
@@ -114,7 +143,7 @@ struct OpenGameCard: View {
                 Text(String(format: "%.2f", o.away))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.gray)
-                Text("Sieg")
+                Text(lm.t("betting.win"))
                     .font(.system(size: 8, weight: .medium))
                     .foregroundColor(.gray.opacity(0.65))
             }

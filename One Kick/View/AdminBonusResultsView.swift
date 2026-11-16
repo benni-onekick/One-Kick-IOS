@@ -49,11 +49,11 @@ struct AdminBonusResultsView: View {
                     }
                 }
             }
-            .navigationTitle("Bonus-Ergebnisse")
+            .navigationTitle(LanguageManager.shared.t("adminResults.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Schließen") { dismiss() }.foregroundColor(.white)
+                    Button(LanguageManager.shared.t("action.close")) { dismiss() }.foregroundColor(.white)
                 }
             }
         }
@@ -65,7 +65,7 @@ struct AdminBonusResultsView: View {
     private var infoBox: some View {
         HStack(spacing: 10) {
             Image(systemName: "info.circle").foregroundColor(.oneKickNeon)
-            Text("Trage hier die echten Saisondergebnisse ein. Die Bonus-Punkte aller Spieler werden automatisch berechnet.")
+            Text(LanguageManager.shared.t("adminResults.desc"))
                 .font(.caption).foregroundColor(.gray)
         }
         .padding(14)
@@ -100,7 +100,7 @@ struct AdminBonusResultsView: View {
             set: { answers[leagueName, default: [:]][category] = $0 }
         )
         return HStack(spacing: 12) {
-            Text(category)
+            Text(localizedBonusCategory(category))
                 .font(.system(size: 13))
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)

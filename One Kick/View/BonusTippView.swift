@@ -9,6 +9,7 @@
 import SwiftUI
 import Combine
 import FirebaseAuth
+import FirebaseFirestore
 
 // MARK: - Sheet-Identifikator
 
@@ -26,13 +27,24 @@ class BonusTippViewModel: ObservableObject {
     @Published var answers:             [String: String]          = [:]
     @Published var standingsPerLeague:  [String: [StandingEntry]] = [:]
     @Published var lockedLeagues:       Set<String>               = []
+    /// Wettbewerbe, deren Hauptrunden-Daten vorliegen (Status ≠ notYetAvailable) → dürfen erscheinen.
+    @Published var availableLeagues:    Set<String>               = []
     @Published var isLoading  = true
     @Published var isSaving   = false
     @Published var saveSuccess = false
+    /// Wird gesetzt, wenn ein Speichern für eine zwischenzeitlich gestartete Liga verworfen wurde.
+    @Published var leagueStartedBlocked = false
 
     let community: CommunityModel
     private let api          = APIFootballService()
     private let bonusManager = BonusBetManager()
+    private var lastLockCheck = Date.distantPast
+    // Ligen, für die der Server bereits korrekte Antworten abgeleitet hat → Wettbewerb beendet → gesperrt
+    // (server-autoritativ; unabhängig vom client-lokalen Sticky-Flag / Cold-Start; über Neuinstallation hinweg).
+    private var serverAnswered: Set<String> = []
+
+    /// Liga-Name aus einem Antwort-Key "Liga|Kategorie".
+    private func league(of key: String) -> String { String(key.split(separator: "|").first ?? "") }
 
     init(community: CommunityModel) {
         self.community = community
@@ -43,46 +55,103 @@ class BonusTippViewModel: ObservableObject {
               let cid = community.id else { isLoading = false; return }
 
         async let existingAnswers = bonusManager.loadBonusAnswers(communityId: cid, userId: uid)
+        async let serverAns       = loadServerAnsweredLeagues(cid: cid)
 
-        typealias LResult = (name: String, entries: [StandingEntry], locked: Bool)
+        typealias LResult = (name: String, entries: [StandingEntry], status: BonusStatus)
         var standings: [String: [StandingEntry]] = [:]
         var locked = Set<String>()
+        var available = Set<String>()
 
         // LeagueMapper-Aufrufe vorab auf dem Main-Actor ausführen (nicht in addTask-Closure)
         let leagueParams: [(name: String, lid: Int, max: Int)] = community.activeLeagues.map { name in
             (name: name, lid: LeagueMapper.getID(for: name), max: LeagueMapper.getMaxMatchday(for: name))
         }
 
+        // Gedrosselt (4er-Sliding-Window) statt „alle parallel" → kein Rate-Limit-Sturm.
+        // Pro Liga: Vereins-/Teamauswahl + Bonus-Status (notYetAvailable / open / closed).
         await withTaskGroup(of: LResult.self) { group in
-            for params in leagueParams {
-                group.addTask {
-                    let entries = await self.api.fetchStandings(for: params.lid)
-                    let round   = await self.api.determineDisplayRoundWithMatches(for: params.lid, maxMatchday: params.max)
-                    var isLocked = round.matchday > 1 ||
-                        round.matches.contains { !["NS", "TBD"].contains($0.fixture.status.short) }
-                    if !isLocked && params.max == 0 {
-                        let iso = ISO8601DateFormatter()
-                        let from = String(iso.string(from: Date().addingTimeInterval(-90 * 86400)).prefix(10))
-                        let to   = String(iso.string(from: Date()).prefix(10))
-                        let recent = await self.api.fetchMatchesByDateRange(for: params.lid, from: from, to: to)
-                        let done: Set<String> = ["FT", "AET", "PEN", "AWD", "WO", "1H", "2H", "HT", "ET", "P", "LIVE"]
-                        if recent.contains(where: { done.contains($0.fixture.status.short) }) {
-                            isLocked = true
-                        }
+            var it = leagueParams.makeIterator()
+            for _ in 0..<min(4, leagueParams.count) {
+                if let p = it.next() {
+                    group.addTask {
+                        async let entries = self.api.fetchLeagueTeams(for: p.lid)
+                        async let status  = self.api.bonusStatusCached(leagueID: p.lid)
+                        return (name: p.name, entries: await entries, status: await status)
                     }
-                    return (name: params.name, entries: entries, locked: isLocked)
                 }
             }
             for await r in group {
                 if !r.entries.isEmpty { standings[r.name] = r.entries }
-                if r.locked { locked.insert(r.name) }
+                if r.status == .closed { locked.insert(r.name) }
+                if r.status != .notYetAvailable { available.insert(r.name) }
+                if let p = it.next() {
+                    group.addTask {
+                        async let entries = self.api.fetchLeagueTeams(for: p.lid)
+                        async let status  = self.api.bonusStatusCached(leagueID: p.lid)
+                        return (name: p.name, entries: await entries, status: await status)
+                    }
+                }
             }
         }
+
+        // Server-autoritativ: Wettbewerbe mit abgeleiteten Antworten sind beendet → verfügbar + gesperrt.
+        serverAnswered = await serverAns
+        locked.formUnion(serverAnswered)
+        available.formUnion(serverAnswered)
 
         answers            = await existingAnswers
         standingsPerLeague = standings
         lockedLeagues      = locked
+        availableLeagues   = available
+        lastLockCheck      = Date()
         isLoading          = false
+    }
+
+    /// Ligen mit vom Server bereits abgeleiteten (nicht-leeren) Bonus-Antworten → beendeter Wettbewerb.
+    private func loadServerAnsweredLeagues(cid: String) async -> Set<String> {
+        guard let snap = try? await Firestore.firestore()
+            .collection("communities").document(cid)
+            .collection("bonusCorrectAnswers").getDocuments() else { return [] }
+        var out = Set<String>()
+        for doc in snap.documents {
+            if let ans = doc.data()["answers"] as? [String: Any], !ans.isEmpty {
+                out.insert(doc.documentID)   // documentID = Liganame
+            }
+        }
+        return out
+    }
+
+    /// Eine Liga ist gesperrt, sobald ihr erstes relevantes Spiel angepfiffen wurde
+    /// (Spieltag > 1, ein Match der Runde gestartet, oder bei KO ein kürzliches Spiel begonnen).
+    private func isLeagueLocked(name: String, lid: Int, max: Int) async -> Bool {
+        // Gecacht + dedup-sicher (30min-Memo) → kein Rate-Limit-Sturm, stabile Sperren.
+        await api.bonusLockedCached(leagueID: lid, maxMatchday: max)
+    }
+
+    /// Frische Sperren für die angegebenen Ligen berechnen (für die Save-Guard).
+    func computeLockedLeagues(_ leagueNames: [String]) async -> Set<String> {
+        let params: [(name: String, lid: Int, max: Int)] = leagueNames.map { name in
+            (name: name, lid: LeagueMapper.getID(for: name), max: LeagueMapper.getMaxMatchday(for: name))
+        }
+        var locked = Set<String>()
+        await withTaskGroup(of: (String, Bool).self) { group in
+            var it = params.makeIterator()
+            for _ in 0..<min(4, params.count) {
+                if let p = it.next() {
+                    group.addTask { (p.name, await self.isLeagueLocked(name: p.name, lid: p.lid, max: p.max)) }
+                }
+            }
+            for await (name, isLocked) in group {
+                if isLocked { locked.insert(name) }
+                if let p = it.next() {
+                    group.addTask { (p.name, await self.isLeagueLocked(name: p.name, lid: p.lid, max: p.max)) }
+                }
+            }
+        }
+        // Server-autoritative Sperre (beendete Wettbewerbe) auch im Save-Guard berücksichtigen.
+        if let cid = community.id { serverAnswered = await loadServerAnsweredLeagues(cid: cid) }
+        locked.formUnion(serverAnswered)
+        return locked
     }
 
     /// Setzt einen Tipp und persistiert sofort (für die „Speichern"-Buttons in den Sub-Sheets).
@@ -95,8 +164,27 @@ class BonusTippViewModel: ObservableObject {
         guard let uid = Auth.auth().currentUser?.uid,
               let cid = community.id else { return }
         isSaving = true
-        let filtered = answers.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+        leagueStartedBlocked = false
         Task {
+            // Spicken-Schutz: Sperren frisch prüfen (gedrosselt, da setAndSave je Auswahl feuert),
+            // damit zwischenzeitlich gestartete Ligen nicht mehr geschrieben werden.
+            // „locked" hier = nicht offen (geschlossen ODER noch nicht verfügbar) → wird beim Schreiben
+            // übersprungen. Nur für den Save-Guard; die Anzeige-Sets bleiben unverändert.
+            var guardLocked = lockedLeagues
+            if Date().timeIntervalSince(lastLockCheck) > 20 {
+                guardLocked = await computeLockedLeagues(Array(community.activeLeagues))
+                lastLockCheck = Date()
+            }
+            let locked = guardLocked
+
+            // Nur nicht-leere Antworten nicht gesperrter Ligen schreiben. setData(merge:true) erhält
+            // ausgelassene (gesperrte) Keys → kein Datenverlust, geänderte Werte gesperrter Ligen
+            // werden NICHT persistiert.
+            let filtered = answers.filter {
+                !$0.value.trimmingCharacters(in: .whitespaces).isEmpty && !locked.contains(league(of: $0.key))
+            }
+            let blocked = answers.contains { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty && locked.contains(league(of: $0.key)) }
+
             do {
                 try await bonusManager.saveBonusAnswers(
                     communityId:  cid,
@@ -104,11 +192,16 @@ class BonusTippViewModel: ObservableObject {
                     answers:      filtered,
                     adminId:      uid
                 )
-                isSaving    = false
-                saveSuccess = true
-                HapticManager.instance.notification(type: .success)
-                try? await Task.sleep(for: .seconds(1.5))
-                saveSuccess = false
+                isSaving = false
+                if blocked {
+                    leagueStartedBlocked = true
+                    HapticManager.instance.notification(type: .warning)
+                } else {
+                    saveSuccess = true
+                    HapticManager.instance.notification(type: .success)
+                    try? await Task.sleep(for: .seconds(1.5))
+                    saveSuccess = false
+                }
             } catch {
                 isSaving = false
             }
@@ -135,6 +228,7 @@ struct BonusTippView: View {
     let community: CommunityModel
     @StateObject private var vm: BonusTippViewModel
     @Environment(\.dismiss) var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var activeSheet: BonusSheet?
     @State private var showingWmGroups = false
 
@@ -150,7 +244,13 @@ struct BonusTippView: View {
     }
 
     private var editableLeagues: [String] {
-        community.activeLeagues.sorted().filter { !vm.lockedLeagues.contains($0) }
+        community.activeLeagues.sorted().filter { vm.availableLeagues.contains($0) && !vm.lockedLeagues.contains($0) }
+    }
+
+    /// Wettbewerbe, deren Hauptrunde noch keine Daten hat → erscheinen (noch) nicht, werden aber im
+    /// Hinweis genannt, damit Nutzer wissen, dass sie später aufgehen.
+    private var notAvailableLeagues: [String] {
+        community.activeLeagues.sorted().filter { !vm.availableLeagues.contains($0) }
     }
 
     var body: some View {
@@ -160,31 +260,62 @@ struct BonusTippView: View {
 
                 if vm.isLoading {
                     ProgressView().tint(.oneKickNeon)
-                } else if editableLeagues.isEmpty {
-                    VStack(spacing: 16) {
-                        Image(systemName: "lock.circle.fill")
-                            .font(.system(size: 60)).foregroundColor(.gray)
-                        Text("Tipps gesperrt")
-                            .font(.headline).foregroundColor(.white)
-                        Text("Alle Ligen haben bereits begonnen.\nDie Bonus-Tipps sind in der Punkteübersicht für alle sichtbar.")
-                            .font(.caption).foregroundColor(.gray)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 32)
-                    }
                 } else {
                     ScrollView {
                         VStack(spacing: 16) {
+                            // Info-Hinweis: wann Bonus-Tipps öffnen/schließen.
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: "info.circle")
+                                    .font(.system(size: 13)).foregroundColor(.oneKickNeon)
+                                Text(LanguageManager.shared.t("bonusTipp.windowInfo"))
+                                    .font(.caption).foregroundColor(.gray)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .background(Color.oneKickDarkGray.opacity(0.6))
+                            .cornerRadius(12)
+
                             if !vm.lockedLeagues.isEmpty {
                                 HStack(spacing: 10) {
                                     Image(systemName: "lock.fill")
                                         .font(.system(size: 12)).foregroundColor(.gray)
-                                    Text("\(vm.lockedLeagues.count) Liga(en) bereits gestartet und gesperrt.")
+                                    Text(String(format: LanguageManager.shared.t("bonusTipp.lockedCount"), vm.lockedLeagues.count))
                                         .font(.caption).foregroundColor(.gray)
                                     Spacer()
                                 }
                                 .padding(12)
                                 .background(Color.oneKickDarkGray.opacity(0.6))
                                 .cornerRadius(12)
+                            }
+
+                            if !notAvailableLeagues.isEmpty {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: "clock")
+                                        .font(.system(size: 12)).foregroundColor(.gray)
+                                    Text(String(format: LanguageManager.shared.t("bonusTipp.notAvailable"),
+                                                notAvailableLeagues.joined(separator: ", ")))
+                                        .font(.caption).foregroundColor(.gray)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(12)
+                                .background(Color.oneKickDarkGray.opacity(0.6))
+                                .cornerRadius(12)
+                            }
+
+                            if editableLeagues.isEmpty {
+                                VStack(spacing: 12) {
+                                    Image(systemName: "lock.circle.fill")
+                                        .font(.system(size: 44)).foregroundColor(.gray)
+                                    Text(LanguageManager.shared.t("bonusTipp.locked"))
+                                        .font(.subheadline).foregroundColor(.white)
+                                    Text(LanguageManager.shared.t("bonusTipp.lockedDesc"))
+                                        .font(.caption).foregroundColor(.gray)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal, 32)
+                                }
+                                .padding(.top, 24)
                             }
 
                             ForEach(editableLeagues, id: \.self) { leagueName in
@@ -215,11 +346,11 @@ struct BonusTippView: View {
                     }
                 }
             }
-            .navigationTitle("Bonus Tipps")
+            .navigationTitle(LanguageManager.shared.t("bonusTipp.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Schließen") { dismiss() }.foregroundColor(.white)
+                    Button(LanguageManager.shared.t("action.close")) { dismiss() }.foregroundColor(.white)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: vm.save) {
@@ -242,6 +373,12 @@ struct BonusTippView: View {
             }
         }
         .task { await vm.load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await vm.load() } }
+        }
+        .alert(LanguageManager.shared.t("bonusTipp.leagueStarted"), isPresented: $vm.leagueStartedBlocked) {
+            Button("OK", role: .cancel) { }
+        }
     }
 
     private func categories(for leagueName: String, isKO: Bool) -> [String] {
@@ -282,56 +419,80 @@ struct BonusTippView: View {
         } else {
             switch sheet.category {
             case "Sieger tippen":
-                FinalistPickerSheet(
-                    leagueName:    sheet.leagueName,
-                    category:      sheet.category,
-                    count:         1,
-                    teams:         teams,
-                    currentAnswer: vm.answers[key] ?? "",
-                    onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
-                )
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    FinalistPickerSheet(
+                        leagueName:    sheet.leagueName,
+                        category:      sheet.category,
+                        count:         1,
+                        teams:         t,
+                        currentAnswer: vm.answers[key] ?? "",
+                        onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
+                    )
+                }
             case "Torschützenkönig", "Meiste Vorlagen":
-                PlayerSearchSheet(
-                    leagueName:           sheet.leagueName,
-                    category:             sheet.category,
-                    currentAnswer:        vm.answers[key] ?? "",
-                    onSelect:             { vm.setAndSave(key, $0) },
-                    searchPlayers:        { await vm.searchPlayers(in: sheet.leagueName, query: $0) },
-                    isNationalTeamLeague: koLeagueNames.contains(sheet.leagueName)
-                )
+                if nationalTeamLeagueNames.contains(sheet.leagueName) {
+                    // Nationalmannschaften (WM/EM …): feste Kaderliste (wmAllPlayerNames).
+                    PlayerSearchSheet(
+                        leagueName:           sheet.leagueName,
+                        category:             sheet.category,
+                        currentAnswer:        vm.answers[key] ?? "",
+                        onSelect:             { vm.setAndSave(key, $0) },
+                        searchPlayers:        { await vm.searchPlayers(in: sheet.leagueName, query: $0) },
+                        isNationalTeamLeague: true
+                    )
+                } else {
+                    // Klub-Wettbewerbe (Liga/Pokal/CL/EL/Conference): erst Team, dann Spieler aus dem Kader.
+                    LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                        PlayerByTeamPickerSheet(
+                            leagueName:    sheet.leagueName,
+                            category:      sheet.category,
+                            teams:         t,
+                            currentAnswer: vm.answers[key] ?? "",
+                            onSelect:      { vm.setAndSave(key, $0) }
+                        )
+                    }
+                }
             case "Endtabelle":
-                TableRankingSheet(
-                    leagueName:    sheet.leagueName,
-                    teams:         teams,
-                    currentAnswer: vm.answers[key] ?? "",
-                    onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
-                )
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    TableRankingSheet(
+                        leagueName:    sheet.leagueName,
+                        teams:         t,
+                        currentAnswer: vm.answers[key] ?? "",
+                        onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
+                    )
+                }
             case "Finalisten tippen":
-                FinalistPickerSheet(
-                    leagueName:    sheet.leagueName,
-                    category:      sheet.category,
-                    count:         2,
-                    teams:         teams,
-                    currentAnswer: vm.answers[key] ?? "",
-                    onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
-                )
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    FinalistPickerSheet(
+                        leagueName:    sheet.leagueName,
+                        category:      sheet.category,
+                        count:         2,
+                        teams:         t,
+                        currentAnswer: vm.answers[key] ?? "",
+                        onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
+                    )
+                }
             case "Halbfinalisten tippen":
-                FinalistPickerSheet(
-                    leagueName:    sheet.leagueName,
-                    category:      sheet.category,
-                    count:         4,
-                    teams:         teams,
-                    currentAnswer: vm.answers[key] ?? "",
-                    onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
-                )
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    FinalistPickerSheet(
+                        leagueName:    sheet.leagueName,
+                        category:      sheet.category,
+                        count:         4,
+                        teams:         t,
+                        currentAnswer: vm.answers[key] ?? "",
+                        onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
+                    )
+                }
             default:
-                TeamPickerSheet(
-                    leagueName:    sheet.leagueName,
-                    category:      sheet.category,
-                    teams:         teams,
-                    currentAnswer: vm.answers[key] ?? "",
-                    onSelect:      { vm.setAndSave(key, $0) }
-                )
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    TeamPickerSheet(
+                        leagueName:    sheet.leagueName,
+                        category:      sheet.category,
+                        teams:         t,
+                        currentAnswer: vm.answers[key] ?? "",
+                        onSelect:      { vm.setAndSave(key, $0) }
+                    )
+                }
             }
         }
     }
@@ -399,10 +560,10 @@ struct BonusTippLeagueSection: View {
                         Button(action: { onTap(category) }) {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(category)
+                                    Text(localizedBonusCategory(category))
                                         .font(.subheadline).foregroundColor(.white)
                                     if answer.isEmpty {
-                                        Text("Noch nicht getippt")
+                                        Text(LanguageManager.shared.t("bonusTipp.notTipped"))
                                             .font(.caption).foregroundColor(.gray.opacity(0.6))
                                     } else {
                                         let displayAnswer = answer.components(separatedBy: ",")
@@ -437,7 +598,7 @@ struct BonusTippLeagueSection: View {
                         Button(action: onWm) {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text("Gruppen-Platzierungen")
+                                    Text(LanguageManager.shared.t("bonusTipp.groupPlacements"))
                                         .font(.subheadline).foregroundColor(.white)
                                     Text(wmCount == wmGroupNames.count
                                          ? "Alle Gruppen getippt"

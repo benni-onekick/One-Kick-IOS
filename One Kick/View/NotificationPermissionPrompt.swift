@@ -29,12 +29,12 @@ struct NotificationPermissionPrompt: View {
                 }
 
                 VStack(spacing: 12) {
-                    Text("Verpasse keinen Tipp mehr")
+                    Text(LanguageManager.shared.t("notifPrompt.title"))
                         .font(.title2).bold()
                         .foregroundColor(.white)
                         .multilineTextAlignment(.center)
 
-                    Text("Wir erinnern dich rechtzeitig vor Anpfiff, wenn du noch nicht getippt hast. Standard: **1 Stunde vorher** – jederzeit im Profil änderbar.")
+                    Text(LocalizedStringKey(LanguageManager.shared.t("notifPrompt.desc")))
                         .font(.subheadline)
                         .foregroundColor(.gray)
                         .multilineTextAlignment(.center)
@@ -46,14 +46,14 @@ struct NotificationPermissionPrompt: View {
 
                 VStack(spacing: 12) {
                     Button(action: allow) {
-                        Text("Benachrichtigungen erlauben")
+                        Text(LanguageManager.shared.t("notifPrompt.allow"))
                             .font(.headline).bold().foregroundColor(.black)
                             .frame(maxWidth: .infinity).padding(.vertical, 16)
                             .background(Color.oneKickNeon).cornerRadius(14)
                     }
 
                     Button(action: finish) {
-                        Text("Vielleicht später")
+                        Text(LanguageManager.shared.t("notifPrompt.later"))
                             .font(.subheadline).foregroundColor(.gray)
                             .frame(maxWidth: .infinity).padding(.vertical, 8)
                     }

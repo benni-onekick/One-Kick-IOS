@@ -23,7 +23,7 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     private let awayScoreLabel = UILabel()
     private let colonLabel     = UILabel()
 
-    private let neonColor = UIColor(red: 0.18, green: 0.85, blue: 0.37, alpha: 1)
+    private let neonColor = UIColor(red: 216/255, green: 255/255, blue: 0, alpha: 1) // App-Neon #D8FF00
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -47,8 +47,11 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
                    completionHandler completion: @escaping (UNNotificationContentExtensionResponseOption) -> Void) {
         if response.actionIdentifier == "ACTION_TIPPEN" {
             savePendingTip(from: response.notification)
+            // Action an die App weiterleiten → .foreground öffnet die App, AppDelegate speichert den Tipp.
+            completion(.dismissAndForwardAction)
+        } else {
+            completion(.dismiss)
         }
-        completion(.dismiss)
     }
 
     // MARK: - Stepper Actions
@@ -75,6 +78,7 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
             "homeGoals":    homeGoals,
             "awayGoals":    awayGoals,
             "communityIds": communityIds,
+            "kickoff":      info["kickoff"] as? Double ?? Date().timeIntervalSince1970,
             "timestamp":    Date().timeIntervalSince1970
         ])
         defaults.set(pending, forKey: "pendingTips")

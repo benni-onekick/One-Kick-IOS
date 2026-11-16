@@ -71,6 +71,22 @@
 "tipping.place" = "Pronostica";
 "tipping.edit" = "Modifica pronostico";
 "tipping.liveInfo" = "Info live";
+"match.info" = "Info";
+"match.liveInfo" = "Info live";
+"home.allOpenTips" = "Tutti i pronostici aperti";
+"home.exploreLeagues" = "Esplora le competizioni";
+"openTips.tabOpen" = "Pronostici aperti";
+"openTips.tabLive" = "Partite live";
+"openTips.noLive" = "Nessuna partita live al momento";
+"openTips.noOpen" = "Nessun pronostico aperto";
+"compare.title" = "Confronto pronostici";
+"compare.cta" = "Confronta pronostici";
+"compare.noTip" = "–";
+"compare.noGames" = "Ancora nessuna partita pronosticata";
+"compare.colRank" = "Pos.";
+"compare.colUser" = "Nome";
+"compare.colTip" = "Pronostico";
+"compare.colPoints" = "Punti";
 "tipping.rounds" = "Turni";
 "tipping.infoOnly" = "Solo a scopo informativo · nessun denaro reale";
 
@@ -113,7 +129,7 @@
 "profile.badges.noneSelected" = "Nessun badge selezionato";
 "profile.badges.edit" = "Modifica badge";
 "profile.badges.unlock" = "Sblocca badge";
-"profile.tapPhoto" = "Tocca la foto per cambiarla";
+"profile.tapPhoto" = "Cambia foto";
 "profile.passwordReset.title" = "Reimposta password";
 "profile.passwordReset.msg" = "Ti invieremo un link per reimpostare la password.";
 "profile.deleteAccount.title" = "Eliminare davvero l'account?";
@@ -221,3 +237,370 @@
 "poll.vote" = "voto";
 "poll.votes" = "voti";
 "poll.empty" = "Nessun sondaggio al momento";
+
+/* Menu iniziale community */
+"communityMenu.title" = "Cosa vuoi fare?";
+"communityMenu.create.title" = "Crea la tua lega";
+"communityMenu.create.subtitle" = "Crea un girone di pronostici per i tuoi amici";
+"communityMenu.join.title" = "Unisciti a una lega";
+"communityMenu.join.subtitle" = "Unisciti a un girone di pronostici esistente";
+"communityMenu.global.title" = "Unisciti alla community globale";
+"communityMenu.global.subtitle" = "Sfida tutti gli utenti dell'app";
+
+/* Crea lega (modulo) */
+"createForm.nameLabel" = "Nome della lega";
+"createForm.namePlaceholder" = "es. Kickers del bar";
+"createForm.competitions" = "Competizioni";
+"createForm.selectCompetitions" = "Seleziona competizioni";
+"createForm.noneSelected" = "Nessuna selezionata";
+"createForm.selectedSuffix" = "selezionate";
+"createForm.bonusTips" = "Pronostici bonus";
+"createForm.selectBonusCats" = "Seleziona categorie bonus";
+"createForm.noneActive" = "Nessuna attiva";
+"createForm.activeSuffix" = "attive";
+"createForm.stakeLabel" = "Posta (facoltativo)";
+"createForm.stakePlaceholder" = "es. Una cassa di birra";
+"addCommunity.title" = "Crea nuova lega";
+"addCommunity.create" = "Crea";
+
+/* Componente pronostico (partita) */
+"betting.finalResult" = "Risultato finale";
+"betting.noTip" = "Nessun pronostico";
+"betting.tip" = "Pronostica";
+"betting.change" = "Modifica";
+"betting.myTip" = "Il mio pronostico";
+"betting.win" = "Vittoria";
+
+/* Onboarding community */
+"onboarding.subtitle" = "Inizia subito! Crea un girone, unisciti agli amici o affronta una sfida.";
+"onboarding.create" = "Crea community";
+"onboarding.join" = "Unisciti alla community";
+"onboarding.challenge" = "Cerca una sfida";
+
+/* Info partita live */
+"live.tab.events" = "Eventi";
+"live.tab.stats" = "Statistiche";
+"live.tab.ratings" = "Voti";
+"live.tab.myTips" = "I miei pronostici";
+"myTips.none" = "Non hai pronosticato questa partita in nessuna community";
+"live.ht" = "INT";
+"live.noEvents" = "Ancora nessun evento";
+"live.noEventsDesc" = "Gli eventi appaiono quando la partita è in corso.";
+"live.noStats" = "Statistiche non ancora disponibili";
+"live.noRatings" = "Voti non ancora disponibili";
+"live.noRatingsDesc" = "I voti dei giocatori appaiono dopo sufficiente tempo di gioco.";
+"live.noLineup" = "Nessuna formazione disponibile per questa squadra.";
+
+/* Popup pronostico */
+"betting.invalidInput" = "Inserisci numeri validi.";
+"betting.kickoffPassed" = "La partita è già iniziata – pronostici chiusi.";
+"betting.crossCommunity" = "Pronostica in\ntutte le community";
+"betting.onlyThisCommunity" = "Pronostica solo\nin questa community";
+"betting.odds" = "Quote";
+"betting.homeWin" = "Vittoria casa";
+"betting.awayWin" = "Vittoria trasf.";
+
+/* Accesso (aggiunte) */
+"login.displayNamePlaceholder" = "Nome visualizzato (mostrato pubblicamente)";
+"login.nameTaken" = "Il nome \"%@\" è già in uso. Scegline un altro.";
+"login.resetDesc" = "Inserisci il tuo indirizzo e-mail. Riceverai un link per reimpostare la password.";
+"login.resetSent" = "E-mail inviata!";
+"login.resetSentDesc" = "Controlla la tua casella e clicca sul link per impostare una nuova password.";
+"login.sendLink" = "Invia link";
+
+/* Notizie (aggiunte) */
+"news.injuries" = "Infortuni";
+"news.loadingX" = "Caricamento %@…";
+"news.noFavorites" = "Nessun preferito impostato";
+"news.noInjuries" = "Nessun infortunio trovato";
+"news.noInjuriesDesc" = "Al momento non sono noti infortuni o squalifiche per le tue leghe attive.";
+"news.newPoll" = "Nuovo sondaggio";
+"news.noneFoundX" = "Nessun %@ trovato";
+"news.addFavoritesHint" = "Aggiungi squadre o leghe preferite nel tuo profilo.";
+"news.noArticles" = "Nessun articolo disponibile al momento.";
+"news.readMore" = "Leggi di più";
+
+/* Verifica e-mail */
+"emailVerify.title" = "Conferma e-mail";
+"emailVerify.sentTo" = "Abbiamo inviato un'e-mail di conferma a";
+"emailVerify.instruction" = "Clicca sul link nell'e-mail per continuare.";
+"emailVerify.notYet" = "Non ancora verificato. Controlla la tua casella.";
+"emailVerify.confirmed" = "Ho confermato l'e-mail";
+"emailVerify.resent" = "E-mail inviata di nuovo.";
+"emailVerify.resend" = "Invia di nuovo l'e-mail";
+
+/* Statistiche (aggiunte) */
+"stats.gamesX" = "%d partite";
+"stats.calculating" = "Calcolo delle statistiche…";
+"stats.calculatingDesc" = "La prima volta può richiedere un po' più di tempo.";
+"stats.empty" = "Ancora nessuna statistica";
+"stats.emptyDesc" = "Una volta inseriti i tuoi primi pronostici e valutate le partite, qui appariranno le tue statistiche.";
+
+/* Profilo (aggiunte 2) */
+"profile.crossCommunity.desc" = "Salva automaticamente il pronostico in tutte le community con la stessa lega";
+"profile.showOdds.desc" = "Mostra le quote dei bookmaker nella panoramica delle partite";
+"profile.reminderTitle" = "Promemoria prima del fischio d'inizio";
+"profile.reminderHint" = "Più orari possibili. Verrai avvisato solo se non hai ancora pronosticato. I promemoria sono silenziosi.";
+
+"welcome.favorites.title" = "I tuoi preferiti";
+"welcome.favorites.subtitle" = "Scegli le tue leghe e squadre preferite – ti mostreremo prima le partite più emozionanti.";
+"welcome.reminders.title" = "Promemoria pronostici";
+"welcome.reminders.subtitle" = "Quando vuoi che ti ricordiamo di pronosticare? Puoi scegliere più orari.";
+"welcome.next" = "Avanti";
+"welcome.back" = "Indietro";
+"welcome.finish" = "Conferma e inizia";
+"welcome.start" = "Inizia";
+"welcome.howto.title" = "Come funziona ONE Kick";
+"welcome.howto.subtitle" = "L'essenziale in breve.";
+"welcome.howto.communities.title" = "Community e pronostici";
+"welcome.howto.communities.text" = "Unisciti a gruppi con gli amici e pronostica le partite delle tue leghe preferite.";
+"welcome.howto.live.title" = "Segui in diretta";
+"welcome.howto.live.text" = "Diretta testuale, classifica, formazioni e il confronto dei pronostici con la tua community – tutto in tempo reale.";
+"welcome.points.title" = "Sistema di punti";
+"welcome.points.exact" = "Risultato esatto";
+"welcome.points.tendency" = "Esito corretto (vincitore/pareggio)";
+"welcome.points.diff" = "Differenza reti corretta";
+"welcome.points.goals" = "Per numero di gol esatto (casa/trasferta)";
+"welcome.points.ko" = "Eliminazione diretta: conta il risultato dopo 120 min; ai rigori vale il pareggio.";
+
+"update.requiredTitle" = "Aggiornamento richiesto";
+"update.requiredBody" = "È disponibile una nuova versione di ONE Kick. Aggiorna l'app per continuare.";
+"update.optionalTitle" = "Aggiornamento disponibile";
+"update.optionalBody" = "È disponibile una nuova versione di ONE Kick.";
+"update.now" = "Aggiorna ora";
+"update.later" = "Più tardi";
+"profile.currentName" = "Nome visualizzato attuale";
+"profile.newName" = "Nuovo nome visualizzato";
+"profile.namePlaceholder" = "es. BennyTips";
+"profile.nameRule" = "3–20 caratteri, deve essere unico";
+"profile.saved" = "Salvato";
+
+/* Community (aggiunte 2) */
+"community.openTips" = "Pronostici aperti";
+"community.createPrompt" = "Crea una lega!";
+"community.noEntries" = "Ancora nessuna voce";
+"community.globalRankHint" = "Pronostica in una community con %@ per apparire nella classifica globale.";
+
+/* Pronostici lega / sheet bonus / formazione / chat */
+"leagueBet.round" = "TURNO";
+"leagueBet.relegation" = "SPAREGGIO";
+"leagueBet.loadingGames" = "Caricamento partite...";
+"leagueBet.loadError" = "Impossibile caricare le partite";
+"leagueBet.retry" = "Riprova";
+"leagueBet.noGames" = "Nessuna partita trovata";
+"bonusTipp.locked" = "Pronostici bloccati";
+"bonusTipp.lockedDesc" = "Tutte le leghe sono già iniziate.\nI pronostici bonus sono visibili a tutti nella panoramica dei punti.";
+"bonusTipp.leagueStarted" = "Questa lega è già iniziata – il pronostico bonus non è più modificabile.";
+"bonusTipp.lockedCount" = "%d lega/leghe già iniziate e bloccate.";
+"bonusTipp.title" = "Pronostici bonus";
+"bonusTipp.notTipped" = "Non ancora pronosticato";
+"bonusTipp.groupPlacements" = "Classifiche dei gironi";
+"lineup.notAvailable" = "Formazione non ancora disponibile";
+"lineup.notAvailableDesc" = "Le formazioni vengono solitamente pubblicate circa 1 ora prima del fischio d'inizio.";
+"lineup.coach" = "Allenatore";
+"lineup.startingXI" = "FORMAZIONE TITOLARE";
+"lineup.substitutes" = "RISERVE";
+"chat.reportTitle" = "Segnalare il messaggio?";
+"chat.reportMsg" = "Questo messaggio verrà segnalato come inappropriato.";
+"chat.blockTitle" = "Bloccare l'utente?";
+"chat.blockMsg" = "Non vedrai più i messaggi di %@.";
+"chat.empty" = "Ancora nessun messaggio";
+"chat.emptyDesc" = "Inizia la discussione!";
+"chat.blockUser" = "Blocca utente";
+"chat.termNotAllowed" = "Questo termine non è consentito.";
+"chat.messagePlaceholder" = "Messaggio...";
+
+/* Promemoria pronostici */
+"reminder.label.h24" = "24 ore prima";
+"reminder.label.h12" = "12 ore prima";
+"reminder.label.h3" = "3 ore prima";
+"reminder.label.h2" = "2 ore prima";
+"reminder.label.h1" = "1 ora prima";
+"reminder.label.m45" = "45 minuti prima";
+"reminder.label.m30" = "30 minuti prima";
+"reminder.label.m15" = "15 minuti prima";
+"reminder.label.m10" = "10 minuti prima";
+"reminder.label.m5" = "5 minuti prima";
+"reminder.title.submit" = "Non hai ancora pronosticato!";
+"reminder.title.h3" = "Non hai ancora pronosticato – mancano 3 ore al fischio d'inizio";
+"reminder.title.h2" = "Non hai ancora pronosticato – mancano 2 ore al fischio d'inizio";
+"reminder.title.h1" = "Non hai ancora pronosticato – manca 1 ora al fischio d'inizio";
+"reminder.title.m45" = "Non hai ancora pronosticato – mancano 45 minuti al fischio d'inizio";
+"reminder.title.m30" = "Non hai ancora pronosticato – mancano 30 minuti al fischio d'inizio";
+"reminder.title.m15" = "Non hai ancora pronosticato – mancano 15 minuti al fischio d'inizio";
+"reminder.title.m10" = "Non hai ancora pronosticato – mancano 10 minuti al fischio d'inizio";
+"reminder.title.m5" = "Non hai ancora pronosticato – mancano 5 minuti al fischio d'inizio";
+
+/* Pronostici / dettaglio giocatore / punti / bonus admin */
+"tippen.codePlaceholder" = "es. ABCD-1234";
+"tippen.competition" = "competizione";
+"tippen.competitions" = "competizioni";
+"playerDetail.emptyTable" = "La classifica appare qui una volta inseriti i pronostici.";
+"playerDetail.totalPointsX" = "%d punti totali";
+"punkteview.bonusPoints" = "Punti bonus";
+"adminBonus.noMembers" = "Nessun membro con pronostici trovato.";
+"adminBonus.selectMember" = "Seleziona membro";
+"adminBonus.fillTitle" = "Aggiungi pronostici bonus";
+"adminBonus.navTitle" = "Aggiungi bonus";
+"adminBonus.proxyHint" = "I pronostici vengono inseriti per conto del membro";
+"adminBonus.nothingToFill" = "Niente da aggiungere";
+"adminBonus.allTipped" = "Questo membro ha pronosticato completamente tutte le categorie bonus attive.";
+"adminBonus.forMemberX" = "Bonus per %@";
+
+/* Foglio classifica */
+"standings.titleTable" = "%@ – Classifica";
+"standings.titleGroups" = "%@ – Gironi";
+"standings.noTable" = "Nessuna classifica disponibile";
+"standings.noTableDesc" = "Non ci sono dati di classifica per questa competizione.";
+"standings.noGroups" = "Nessun dato sui gironi disponibile";
+"standings.club" = "Squadra";
+"standings.played" = "G";
+"standings.win" = "V";
+"standings.draw" = "N";
+"standings.lose" = "P";
+"standings.gd" = "DR";
+
+/* Fogli pronostici bonus */
+"bonus.noTableData" = "Nessun dato di classifica disponibile";
+"bonus.noPlayer" = "Nessun giocatore trovato";
+"bonus.choose" = "– scegli –";
+"bonus.current" = "Attuale: %@";
+"bonus.searchPlayer" = "Cerca giocatore …";
+"bonus.titleCategory" = "%@ – %@";
+"bonus.minChars" = "Inserisci almeno %d lettere";
+"bonus.saveAnyway" = "Salva comunque \"%@\"";
+"bonus.titleFinalTable" = "Classifica finale – %@";
+"bonus.reset" = "Reimposta";
+"bonus.tableComplete" = "Classifica completa!";
+"bonus.tapSaveToConfirm" = "Tocca Salva per confermare.";
+"bonus.enterTeams" = "Inserisci le squadre";
+"bonus.teamNamePlaceholder" = "Nome squadra …";
+"bonus.noGroupData" = "Ancora nessun dato sui gironi";
+"bonus.groupsAppear" = "I gironi appaiono quando il sorteggio è disponibile nelle classifiche.";
+"bonus.groupsTippedX" = "%d/%d gironi pronosticati";
+"bonus.groupStageTable" = "Tabella fase a gironi";
+"bonus.placeX" = "%d° posto";
+
+/* Impostazioni community */
+"settings.photo" = "Foto della community";
+"settings.general" = "Generale";
+"settings.admin" = "Admin";
+"settings.bonusTips" = "Pronostici bonus";
+"settings.members" = "Membri";
+"settings.inviteFriends" = "Invita amici";
+"settings.dangerZone" = "Zona pericolosa";
+"settings.roundName" = "Nome del girone";
+"settings.namePlaceholder" = "Nome";
+"settings.addAdmin" = "Aggiungi admin";
+"settings.addAdminDesc" = "Rendi un membro anche admin";
+"settings.remove" = "Rimuovi";
+"settings.transferAdmin" = "Trasferisci admin";
+"settings.transferAdminDesc" = "Trasferisci il ruolo di creatore a un membro";
+"settings.manageLeagues" = "Gestisci leghe";
+"settings.leaguesActiveX" = "%d leghe attive";
+"settings.manageBonus" = "Gestisci pronostici bonus";
+"settings.bonusDesc" = "Imposta per lega e coppa";
+"settings.fillLateDesc" = "Compila per i membri entrati in ritardo";
+"settings.enterResults" = "Inserisci risultati bonus";
+"settings.enterResultsDesc" = "Risposte corrette di fine stagione per il calcolo dei punti";
+"settings.deleteCommunity" = "Elimina community";
+"settings.deleteConfirm" = "\"%@\" verrà eliminata definitivamente. Non può essere annullato.";
+"settings.leaveCommunity" = "Esci dalla community";
+"settings.leaveConfirm" = "Verrai rimosso da \"%@\" e non vedrai più il gruppo.";
+"settings.title" = "Impostazioni";
+"settings.makeAdminX" = "Rendi %@ admin";
+"settings.transferConfirm" = "%@ diventa il nuovo admin. Perderai i tuoi diritti di admin.";
+"settings.chooseNewAdmin" = "Scegli nuovo admin";
+"settings.bonusManageDesc" = "Scegli per lega e coppa quali pronostici bonus sono disponibili. Per le competizioni iniziate puoi solo deselezionare.";
+"settings.runningOnlyDeselect" = "Già in corso – solo deseleziona";
+"settings.noCategoriesActive" = "Nessuna categoria attiva. Dopo l'inizio non se ne possono aggiungere.";
+"settings.chooseCompetitions" = "Scegli le competizioni per il tuo girone di pronostici.";
+"settings.continueWithLeagues" = "Continuare con queste leghe?";
+"settings.noMoreMembers" = "Nessun altro membro";
+
+/* Crea community / foto / selezione globale / sondaggi */
+"createCom.found" = "Crea ora";
+"photo.takePhoto" = "Scatta foto";
+"photo.choosePhoto" = "Scegli dalle foto";
+"photo.useFile" = "Usa file";
+"globalSel.chooseLeagues" = "Scegli le leghe per cui vuoi giocare nella classifica globale.";
+"globalSel.removeConfirm" = "I tuoi punti per \"%@\" verranno rimossi dalla community globale. Se la aggiungi di nuovo, riparti da 0 punti.";
+"poll.create" = "Crea sondaggio";
+"poll.startButton" = "Avvia";
+"poll.noGames" = "Nessuna partita disponibile";
+"poll.allowMultiple" = "Consenti scelta multipla";
+
+/* Dettaglio pronostici globali / punti / notif / sfida / sondaggio */
+"globalTippen.noCompetitions" = "Nessuna competizione selezionata";
+"globalTippen.chooseHint" = "Scegli le leghe nella scheda Community.";
+"globalTippen.noData" = "Ancora nessun dato";
+"pointsExpl.perGame" = "PUNTI PER PARTITA";
+"pointsExpl.exact" = "Pronostico esatto (tutto corretto): **fino a 7 punti** per partita";
+"pointsExpl.bonus" = "PRONOSTICI BONUS (AGGIUNTIVI)";
+"pointsExpl.title" = "Punti spiegati";
+"pointsExpl.ko" = "PARTITE A ELIMINAZIONE";
+"pointsExpl.ko.body" = "Nelle partite a eliminazione conta il risultato dopo 120 minuti (inclusi i supplementari). I calci di rigore non vengono conteggiati. Se una partita va ai rigori, pronostica un pareggio.";
+"community.pointsInfo" = "Come si calcolano i punti";
+"notifPrompt.title" = "Non perdere mai un pronostico";
+"notifPrompt.desc" = "Ti ricordiamo in tempo prima del fischio d'inizio se non hai ancora pronosticato. Predefinito: **1 ora prima** – modificabile in qualsiasi momento nel profilo.";
+"notifPrompt.allow" = "Consenti notifiche";
+"notifPrompt.later" = "Forse più tardi";
+"joinChallenge.newLeague" = "Avvia una nuova lega";
+"joinChallenge.createOpen" = "Crea e apri lega";
+"poll.closed" = "Chiuso";
+"poll.apply" = "Applica ✓";
+
+/* Lega globale / preferiti / leghe comm / risultati admin / cat bonus / settimana / carta bonus */
+"globalLeague.matchdays" = "Giornate";
+"globalLeague.ranking" = "Classifica";
+"favorites.searchLeague" = "Cerca lega";
+"favorites.noTableData" = "Nessun dato di classifica disponibile.";
+"favorites.title" = "Preferiti";
+"commLeagues.chooseCompetition" = "Scegli competizione";
+"commLeagues.bonusSubtitle" = "Inserisci i pronostici stagionali & assicurati punti extra";
+"adminResults.title" = "Risultati bonus";
+"adminResults.desc" = "Inserisci qui i veri risultati della stagione. I punti bonus di tutti i giocatori vengono calcolati automaticamente.";
+"bonusCat.title" = "Pronostici bonus";
+"bonusCat.all" = "Tutti";
+"spielwoche.noGames" = "Nessuna partita";
+"bonusCard.noCategories" = "Nessuna categoria";
+"bonusCard.started" = "Iniziato – pronostici di tutti visibili";
+
+/* Panoramica / ritaglio / popup pronostico / unisciti */
+"allComm.titleX" = "Tutte le mie leghe (%d)";
+"allComm.overview" = "Panoramica";
+"crop.hint" = "Sposta e zooma per ritagliare";
+"crop.title" = "Ritaglia foto";
+"tippPopup.yourTip" = "Il tuo pronostico";
+"tippPopup.enterResult" = "Inserisci il tuo risultato";
+"joinComm.title" = "Unisciti o crea una lega";
+"joinComm.createOpen" = "Crea e apri";
+
+/* Badge */
+"badge.earnHint" = "Pronostica di più, crea serie e azzecca pronostici esatti per guadagnare badge.";
+"badge.unlockedToast" = "Badge sbloccato!";
+
+/* Nomi categorie bonus */
+"bonus.cat.wmGroup" = "Girone %@";
+"bonus.cat.groupStage" = "Tabella fase a gironi";
+"bonus.cat.winner" = "Pronostica il vincitore";
+"bonus.cat.finalists" = "Pronostica i finalisti";
+"bonus.cat.semifinalists" = "Pronostica i semifinalisti";
+"bonus.cat.topScorer" = "Capocannoniere";
+"bonus.cat.mostAssists" = "Più assist";
+"bonus.cat.mostGoalsTeam" = "Più gol (squadra)";
+"bonus.cat.mostConceded" = "Più gol subiti";
+"bonus.cat.finalTable" = "Classifica finale";
+"bonus.cat.mostWoodwork" = "Più legni colpiti";
+"bonus.cat.mostCards" = "Più cartellini";
+"bonus.cat.mostCleanSheets" = "Più clean sheet";
+"bonusCat.groupSpecials" = "Speciali";
+"bonusCat.groupKO" = "Fasi a eliminazione";
+"bonusCat.groupWM" = "Mondiali / Europei";
+
+"bonusTipp.windowInfo" = "I pronostici bonus si aprono quando è definita la fase principale di una competizione e si chiudono automaticamente al fischio d'inizio della prima partita.";
+"bonusTipp.notAvailable" = "Non ancora disponibile (fase principale non definita): %@";
+"leagueBet.awaitingMainRound" = "La fase principale non ha ancora dati, quindi non sono ancora possibili pronostici.";
+"betting.saveFailed" = "Impossibile salvare il pronostico. Controlla la connessione e riprova.";
+"profile.deleteAccount.reauth" = "Accedi di nuovo, poi elimina di nuovo l'account.";
+"login.socialFailed" = "Accesso non riuscito. Riprova.";

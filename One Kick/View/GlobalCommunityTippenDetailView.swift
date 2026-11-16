@@ -23,9 +23,9 @@ struct GlobalCommunityTippenDetailView: View {
                     VStack(spacing: 16) {
                         Image(systemName: "globe.europe.africa.fill")
                             .font(.system(size: 50)).foregroundColor(.gray)
-                        Text("Keine Wettbewerbe ausgewählt")
+                        Text(LanguageManager.shared.t("globalTippen.noCompetitions"))
                             .font(.headline).foregroundColor(.white)
-                        Text("Wähle Ligen im Community-Tab aus.")
+                        Text(LanguageManager.shared.t("globalTippen.chooseHint"))
                             .font(.caption).foregroundColor(.gray)
                     }
                 } else {
@@ -46,11 +46,11 @@ struct GlobalCommunityTippenDetailView: View {
                     }
                 }
             }
-            .navigationTitle("Globale Community")
+            .navigationTitle(LanguageManager.shared.t("community.global"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Schließen") { dismiss() }.foregroundColor(.oneKickNeon)
+                    Button(LanguageManager.shared.t("action.close")) { dismiss() }.foregroundColor(.oneKickNeon)
                 }
             }
         }
@@ -80,10 +80,10 @@ struct GlobalCommunityTippenDetailView: View {
                     .font(.subheadline).bold()
                     .foregroundColor(.oneKickNeon)
                 if let rank = vm.rankByLeague[league] {
-                    Text("Platz \(rank)")
+                    Text("\(LanguageManager.shared.t("general.rank")) \(rank)")
                         .font(.caption).foregroundColor(.gray)
                 } else {
-                    Text("Noch keine Daten")
+                    Text(LanguageManager.shared.t("globalTippen.noData"))
                         .font(.caption).foregroundColor(.gray)
                 }
             }

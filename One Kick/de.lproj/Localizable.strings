@@ -71,6 +71,22 @@
 "tipping.place" = "Tipp abgeben";
 "tipping.edit" = "Tipp ändern";
 "tipping.liveInfo" = "Live-Info";
+"match.info" = "Info";
+"match.liveInfo" = "Live-Infos";
+"home.allOpenTips" = "Alle offenen Tipps";
+"home.exploreLeagues" = "Wettbewerbe entdecken";
+"openTips.tabOpen" = "Offene Tipps";
+"openTips.tabLive" = "Live-Spiele";
+"openTips.noLive" = "Aktuell keine Live-Spiele";
+"openTips.noOpen" = "Keine offenen Tipps";
+"compare.title" = "Tipp-Vergleich";
+"compare.cta" = "Tipps vergleichen";
+"compare.noTip" = "–";
+"compare.noGames" = "Noch keine getippten Spiele";
+"compare.colRank" = "Rang";
+"compare.colUser" = "Name";
+"compare.colTip" = "Tipp";
+"compare.colPoints" = "Punkte";
 "tipping.rounds" = "Runden";
 "tipping.infoOnly" = "Nur zur Information · kein Echtgeld";
 
@@ -104,7 +120,7 @@
 /* Community (Ergänzungen) */
 "community.of" = "von";
 "community.tipper" = "Tipper";
-"community.entered" = "Joined!";
+"community.entered" = "Beigetreten!";
 "community.joined" = "Beigetreten!";
 "community.enterCode" = "Gib den Einladungscode der Tipprunde ein.";
 "community.noLeagueDesc" = "Erstelle eine Tipprunde oder tritt einer bei.";
@@ -113,7 +129,7 @@
 "profile.badges.noneSelected" = "Noch keine Badges ausgewählt";
 "profile.badges.edit" = "Badges bearbeiten";
 "profile.badges.unlock" = "Badges freischalten";
-"profile.tapPhoto" = "Foto tippen zum Ändern";
+"profile.tapPhoto" = "Foto ändern";
 "profile.passwordReset.title" = "Passwort zurücksetzen";
 "profile.passwordReset.msg" = "Wir senden dir einen Link zum Zurücksetzen deines Passworts.";
 "profile.deleteAccount.title" = "Account wirklich löschen?";
@@ -221,3 +237,370 @@
 "poll.vote" = "Stimme";
 "poll.votes" = "Stimmen";
 "poll.empty" = "Aktuell keine Abstimmung";
+
+/* Community-Startmenü */
+"communityMenu.title" = "Was möchtest du tun?";
+"communityMenu.create.title" = "Eigene Liga gründen";
+"communityMenu.create.subtitle" = "Erstelle eine Tipprunde für deine Freunde";
+"communityMenu.join.title" = "Einer Liga beitreten";
+"communityMenu.join.subtitle" = "Tritt einer bestehenden Tipprunde bei";
+"communityMenu.global.title" = "Globaler Community beitreten";
+"communityMenu.global.subtitle" = "Messe dich mit allen App-Nutzern";
+
+/* Liga erstellen (Formular) */
+"createForm.nameLabel" = "Name der Liga";
+"createForm.namePlaceholder" = "z.B. Stammtisch Kickers";
+"createForm.competitions" = "Wettbewerbe";
+"createForm.selectCompetitions" = "Wettbewerbe auswählen";
+"createForm.noneSelected" = "Keine ausgewählt";
+"createForm.selectedSuffix" = "ausgewählt";
+"createForm.bonusTips" = "Bonus-Tipps";
+"createForm.selectBonusCats" = "Bonus-Kategorien auswählen";
+"createForm.noneActive" = "Keine aktiv";
+"createForm.activeSuffix" = "aktiv";
+"createForm.stakeLabel" = "Einsatz (Optional)";
+"createForm.stakePlaceholder" = "z.B. Ein Kasten Bier";
+"addCommunity.title" = "Neue Liga erstellen";
+"addCommunity.create" = "Erstellen";
+
+/* Tipp-Komponente (Match-Row) */
+"betting.finalResult" = "Endergebnis";
+"betting.noTip" = "Kein Tipp";
+"betting.tip" = "Tippen";
+"betting.change" = "Ändern";
+"betting.myTip" = "Mein Tipp";
+"betting.win" = "Sieg";
+
+/* Community-Onboarding */
+"onboarding.subtitle" = "Starte jetzt durch! Erstelle eine Runde, tritt Freunden bei oder stelle dich einer Challenge.";
+"onboarding.create" = "Community erstellen";
+"onboarding.join" = "Community beitreten";
+"onboarding.challenge" = "Challenge suchen";
+
+/* Live-Match-Info */
+"live.tab.events" = "Ereignisse";
+"live.tab.stats" = "Statistiken";
+"live.tab.ratings" = "Noten";
+"live.tab.myTips" = "Meine Tipps";
+"myTips.none" = "Du hast dieses Spiel in keiner Community getippt";
+"live.ht" = "HZ";
+"live.noEvents" = "Noch keine Ereignisse";
+"live.noEventsDesc" = "Ereignisse erscheinen sobald das Spiel läuft.";
+"live.noStats" = "Statistiken noch nicht verfügbar";
+"live.noRatings" = "Noten noch nicht verfügbar";
+"live.noRatingsDesc" = "Spielernoten erscheinen, sobald genug Spielzeit gespielt wurde.";
+"live.noLineup" = "Keine Aufstellung für dieses Team verfügbar.";
+
+/* Tipp-Popup */
+"betting.invalidInput" = "Bitte gültige Zahlen eingeben.";
+"betting.kickoffPassed" = "Das Spiel hat bereits begonnen – Tippen nicht mehr möglich.";
+"betting.crossCommunity" = "Community\nübergreifend tippen";
+"betting.onlyThisCommunity" = "Nur in dieser\nCommunity tippen";
+"betting.odds" = "Wettquoten";
+"betting.homeWin" = "Sieg Heim";
+"betting.awayWin" = "Sieg Ausw.";
+
+/* Login (Ergänzungen) */
+"login.displayNamePlaceholder" = "Anzeigename (wird öffentlich angezeigt)";
+"login.nameTaken" = "Der Name \"%@\" ist bereits vergeben. Bitte wähle einen anderen.";
+"login.resetDesc" = "Gib deine E-Mail-Adresse ein. Du erhältst einen Link zum Zurücksetzen deines Passworts.";
+"login.resetSent" = "E-Mail gesendet!";
+"login.resetSentDesc" = "Schau in dein Postfach und klicke auf den Link, um ein neues Passwort festzulegen.";
+"login.sendLink" = "Link senden";
+
+/* News (Ergänzungen) */
+"news.injuries" = "Verletzungen";
+"news.loadingX" = "Lade %@…";
+"news.noFavorites" = "Keine Favoriten gesetzt";
+"news.noInjuries" = "Keine Verletzungen gefunden";
+"news.noInjuriesDesc" = "Aktuell sind keine Verletzungen oder Sperren für deine aktiven Ligen bekannt.";
+"news.newPoll" = "Neue Abstimmung";
+"news.noneFoundX" = "Keine %@ gefunden";
+"news.addFavoritesHint" = "Füge Lieblingsteams oder Lieblingsligen in deinem Profil hinzu.";
+"news.noArticles" = "Aktuell sind keine Artikel verfügbar.";
+"news.readMore" = "Mehr lesen";
+
+/* E-Mail-Verifizierung */
+"emailVerify.title" = "E-Mail bestätigen";
+"emailVerify.sentTo" = "Wir haben eine Bestätigungsmail an";
+"emailVerify.instruction" = "gesendet. Klicke auf den Link in der Mail, um fortzufahren.";
+"emailVerify.notYet" = "Noch nicht verifiziert. Bitte prüfe dein Postfach.";
+"emailVerify.confirmed" = "Ich habe die Mail bestätigt";
+"emailVerify.resent" = "Mail wurde erneut gesendet.";
+"emailVerify.resend" = "Mail erneut senden";
+
+/* Statistik (Ergänzungen) */
+"stats.gamesX" = "%d Spiele";
+"stats.calculating" = "Statistiken werden berechnet…";
+"stats.calculatingDesc" = "Das kann beim ersten Mal etwas länger dauern.";
+"stats.empty" = "Noch keine Statistiken";
+"stats.emptyDesc" = "Sobald du deine ersten Tipps abgegeben hast und Spiele bewertet wurden, erscheinen hier deine Statistiken.";
+
+/* Profil (Ergänzungen 2) */
+"profile.crossCommunity.desc" = "Tipp automatisch in allen Communities mit gleicher Liga speichern";
+"profile.showOdds.desc" = "Quoten von Wettanbietern in der Spielübersicht einblenden";
+"profile.reminderTitle" = "Erinnerung vor Anpfiff";
+"profile.reminderHint" = "Mehrere Zeiten möglich. Du wirst nur erinnert, wenn du noch nicht getippt hast. Erinnerungen sind lautlos.";
+
+"welcome.favorites.title" = "Deine Favoriten";
+"welcome.favorites.subtitle" = "Wähle deine Lieblingsligen und -teams – so zeigen wir dir die spannendsten Spiele zuerst.";
+"welcome.reminders.title" = "Tipp-Erinnerungen";
+"welcome.reminders.subtitle" = "Wann sollen wir dich ans Tippen erinnern? Du kannst mehrere Zeiten wählen.";
+"welcome.next" = "Weiter";
+"welcome.back" = "Zurück";
+"welcome.finish" = "Bestätigen & Loslegen";
+"welcome.start" = "Loslegen";
+"welcome.howto.title" = "So funktioniert ONE Kick";
+"welcome.howto.subtitle" = "Das Wichtigste in Kürze.";
+"welcome.howto.communities.title" = "Communities & Tippen";
+"welcome.howto.communities.text" = "Tritt Runden mit Freunden bei und tippe die Spiele deiner Lieblingsligen.";
+"welcome.howto.live.title" = "Live verfolgen";
+"welcome.howto.live.text" = "Live-Ticker, Tabelle, Aufstellungen und der Tipp-Vergleich mit deiner Community – alles in Echtzeit.";
+"welcome.points.title" = "Punktesystem";
+"welcome.points.exact" = "Exaktes Ergebnis";
+"welcome.points.tendency" = "Richtige Tendenz (Sieger/Remis)";
+"welcome.points.diff" = "Richtige Tordifferenz";
+"welcome.points.goals" = "Je exakt getipptes Tor (Heim/Auswärts)";
+"welcome.points.ko" = "K.o.-Spiele: Es zählt das Ergebnis nach 120 Min. – bei Elfmeterschießen zählt Unentschieden.";
+
+"update.requiredTitle" = "Aktualisierung erforderlich";
+"update.requiredBody" = "Es ist eine neue Version von ONE Kick verfügbar. Bitte aktualisiere die App, um fortzufahren.";
+"update.optionalTitle" = "Update verfügbar";
+"update.optionalBody" = "Eine neue Version von ONE Kick ist verfügbar.";
+"update.now" = "Jetzt aktualisieren";
+"update.later" = "Später";
+"profile.currentName" = "Aktueller Anzeigename";
+"profile.newName" = "Neuer Anzeigename";
+"profile.namePlaceholder" = "z.B. BennyTippt";
+"profile.nameRule" = "3–20 Zeichen, muss eindeutig sein";
+"profile.saved" = "Gespeichert";
+
+/* Community (Ergänzungen 2) */
+"community.openTips" = "Offene Tipps";
+"community.createPrompt" = "Erstelle eine Liga!";
+"community.noEntries" = "Noch keine Einträge";
+"community.globalRankHint" = "Tippe in einer Community mit %@, um im globalen Ranking zu erscheinen.";
+
+/* Liga-Tippen / Bonus-Tipp-Sheet / Aufstellung / Chat */
+"leagueBet.round" = "RUNDE";
+"leagueBet.relegation" = "RELEGATION";
+"leagueBet.loadingGames" = "Spiele werden geladen...";
+"leagueBet.loadError" = "Konnte keine Spiele laden";
+"leagueBet.retry" = "Erneut versuchen";
+"leagueBet.noGames" = "Keine Spiele gefunden";
+"bonusTipp.locked" = "Tipps gesperrt";
+"bonusTipp.lockedDesc" = "Alle Ligen haben bereits begonnen.\nDie Bonus-Tipps sind in der Punkteübersicht für alle sichtbar.";
+"bonusTipp.leagueStarted" = "Diese Liga hat bereits begonnen – Bonus-Tipp nicht mehr änderbar.";
+"bonusTipp.lockedCount" = "%d Liga(en) bereits gestartet und gesperrt.";
+"bonusTipp.title" = "Bonus Tipps";
+"bonusTipp.notTipped" = "Noch nicht getippt";
+"bonusTipp.groupPlacements" = "Gruppen-Platzierungen";
+"lineup.notAvailable" = "Aufstellung noch nicht verfügbar";
+"lineup.notAvailableDesc" = "Aufstellungen werden in der Regel ca. 1 Stunde vor Anpfiff veröffentlicht.";
+"lineup.coach" = "Trainer";
+"lineup.startingXI" = "STARTELF";
+"lineup.substitutes" = "AUSWECHSELSPIELER";
+"chat.reportTitle" = "Nachricht melden?";
+"chat.reportMsg" = "Diese Nachricht wird als unangemessen markiert.";
+"chat.blockTitle" = "Nutzer blockieren?";
+"chat.blockMsg" = "Du siehst keine Nachrichten von %@ mehr.";
+"chat.empty" = "Noch keine Nachrichten";
+"chat.emptyDesc" = "Startet die Diskussion!";
+"chat.blockUser" = "Nutzer blockieren";
+"chat.termNotAllowed" = "Dieser Begriff ist nicht erlaubt.";
+"chat.messagePlaceholder" = "Nachricht...";
+
+/* Tipp-Erinnerungen */
+"reminder.label.h24" = "24 Stunden vorher";
+"reminder.label.h12" = "12 Stunden vorher";
+"reminder.label.h3" = "3 Stunden vorher";
+"reminder.label.h2" = "2 Stunden vorher";
+"reminder.label.h1" = "1 Stunde vorher";
+"reminder.label.m45" = "45 Minuten vorher";
+"reminder.label.m30" = "30 Minuten vorher";
+"reminder.label.m15" = "15 Minuten vorher";
+"reminder.label.m10" = "10 Minuten vorher";
+"reminder.label.m5" = "5 Minuten vorher";
+"reminder.title.submit" = "Noch nicht getippt!";
+"reminder.title.h3" = "Noch nicht getippt – Anpfiff in 3 Stunden";
+"reminder.title.h2" = "Noch nicht getippt – Anpfiff in 2 Stunden";
+"reminder.title.h1" = "Noch nicht getippt – Anpfiff in 1 Stunde";
+"reminder.title.m45" = "Noch nicht getippt – Anpfiff in 45 Minuten";
+"reminder.title.m30" = "Noch nicht getippt – Anpfiff in 30 Minuten";
+"reminder.title.m15" = "Noch nicht getippt – Anpfiff in 15 Minuten";
+"reminder.title.m10" = "Noch nicht getippt – Anpfiff in 10 Minuten";
+"reminder.title.m5" = "Noch nicht getippt – Anpfiff in 5 Minuten";
+
+/* Tippen / Spielerdetail / Punkte / Admin-Bonus */
+"tippen.codePlaceholder" = "z. B. ABCD-1234";
+"tippen.competition" = "Wettbewerb";
+"tippen.competitions" = "Wettbewerbe";
+"playerDetail.emptyTable" = "Hier erscheint die Ligatabelle, sobald Tipps abgegeben wurden.";
+"playerDetail.totalPointsX" = "%d Punkte gesamt";
+"punkteview.bonusPoints" = "Bonuspunkte";
+"adminBonus.noMembers" = "Noch keine Mitglieder mit Match-Tipps gefunden.";
+"adminBonus.selectMember" = "Mitglied auswählen";
+"adminBonus.fillTitle" = "Bonus-Tipps nachtragen";
+"adminBonus.navTitle" = "Bonus nachtragen";
+"adminBonus.proxyHint" = "Tipps werden stellvertretend eingetragen";
+"adminBonus.nothingToFill" = "Nichts nachzutragen";
+"adminBonus.allTipped" = "Dieses Mitglied hat alle aktiven Bonus-Kategorien vollständig getippt.";
+"adminBonus.forMemberX" = "Bonus für %@";
+
+/* Tabellen-Sheet */
+"standings.titleTable" = "%@ – Tabelle";
+"standings.titleGroups" = "%@ – Gruppen";
+"standings.noTable" = "Keine Tabelle verfügbar";
+"standings.noTableDesc" = "Für diesen Wettbewerb gibt es keine Tabellendaten.";
+"standings.noGroups" = "Keine Gruppendaten verfügbar";
+"standings.club" = "Verein";
+"standings.played" = "Sp";
+"standings.win" = "S";
+"standings.draw" = "U";
+"standings.lose" = "N";
+"standings.gd" = "TD";
+
+/* Bonus-Tipp-Sheets */
+"bonus.noTableData" = "Keine Tabellendaten verfügbar";
+"bonus.noPlayer" = "Kein Spieler gefunden";
+"bonus.choose" = "– wählen –";
+"bonus.current" = "Aktuell: %@";
+"bonus.searchPlayer" = "Spieler suchen …";
+"bonus.titleCategory" = "%@ – %@";
+"bonus.minChars" = "Mindestens %d Buchstaben eingeben";
+"bonus.saveAnyway" = "\"%@\" trotzdem speichern";
+"bonus.titleFinalTable" = "Endtabelle – %@";
+"bonus.reset" = "Zurücksetzen";
+"bonus.tableComplete" = "Tabelle vollständig!";
+"bonus.tapSaveToConfirm" = "Tippe auf Speichern um zu bestätigen.";
+"bonus.enterTeams" = "Mannschaften eingeben";
+"bonus.teamNamePlaceholder" = "Teamname …";
+"bonus.noGroupData" = "Noch keine Gruppendaten verfügbar";
+"bonus.groupsAppear" = "Die Gruppen erscheinen, sobald die Auslosung in den Tabellen verfügbar ist.";
+"bonus.groupsTippedX" = "%d/%d Gruppen getippt";
+"bonus.groupStageTable" = "Gruppenphase Tabelle";
+"bonus.placeX" = "%d. Platz";
+
+/* Community-Einstellungen */
+"settings.photo" = "Community-Foto";
+"settings.general" = "Allgemein";
+"settings.admin" = "Admin";
+"settings.bonusTips" = "Bonustipps";
+"settings.members" = "Mitglieder";
+"settings.inviteFriends" = "Freunde einladen";
+"settings.dangerZone" = "Gefahrenzone";
+"settings.roundName" = "Name der Runde";
+"settings.namePlaceholder" = "Name";
+"settings.addAdmin" = "Admin hinzufügen";
+"settings.addAdminDesc" = "Mitglied zusätzlich zum Admin machen";
+"settings.remove" = "Entfernen";
+"settings.transferAdmin" = "Admin weitergeben";
+"settings.transferAdminDesc" = "Ersteller-Rolle an ein Mitglied übergeben";
+"settings.manageLeagues" = "Ligen verwalten";
+"settings.leaguesActiveX" = "%d Ligen aktiv";
+"settings.manageBonus" = "Bonustipps verwalten";
+"settings.bonusDesc" = "Pro Liga & Pokal festlegen";
+"settings.fillLateDesc" = "Für spät beigetretene Mitglieder ausfüllen";
+"settings.enterResults" = "Bonus-Ergebnisse eintragen";
+"settings.enterResultsDesc" = "Korrekte Saison-Endantworten für Punkteberechnung";
+"settings.deleteCommunity" = "Community löschen";
+"settings.deleteConfirm" = "\"%@\" wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.";
+"settings.leaveCommunity" = "Community verlassen";
+"settings.leaveConfirm" = "Du wirst aus \"%@\" entfernt und siehst die Gruppe nicht mehr.";
+"settings.title" = "Einstellungen";
+"settings.makeAdminX" = "%@ zum Admin machen";
+"settings.transferConfirm" = "%@ wird neuer Admin. Du verlierst deine Admin-Rechte.";
+"settings.chooseNewAdmin" = "Neuen Admin wählen";
+"settings.bonusManageDesc" = "Wähle pro Liga & Pokal, welche Bonustipps verfügbar sind. Bei gestarteten Wettbewerben kannst du nur noch abwählen.";
+"settings.runningOnlyDeselect" = "Läuft bereits – nur Abwählen";
+"settings.noCategoriesActive" = "Keine Kategorien aktiv. Nach Start können keine mehr hinzugefügt werden.";
+"settings.chooseCompetitions" = "Wähle die Wettbewerbe für deine Tipprunde.";
+"settings.continueWithLeagues" = "Willst du mit diesen Ligen fortfahren?";
+"settings.noMoreMembers" = "Keine weiteren Mitglieder";
+
+/* Community erstellen / Foto / Globale Auswahl / Polls */
+"createCom.found" = "Jetzt gründen";
+"photo.takePhoto" = "Foto aufnehmen";
+"photo.choosePhoto" = "Aus Fotos auswählen";
+"photo.useFile" = "Datei verwenden";
+"globalSel.chooseLeagues" = "Wähle die Ligen, für die du im globalen Ranking mitspielen möchtest.";
+"globalSel.removeConfirm" = "Deine Punkte für \"%@\" werden aus der Globalen Community entfernt. Beim erneuten Hinzufügen startest du bei 0 Punkten.";
+"poll.create" = "Abstimmung erstellen";
+"poll.startButton" = "Starten";
+"poll.noGames" = "Keine Spiele verfügbar";
+"poll.allowMultiple" = "Mehrfachauswahl erlauben";
+
+/* Globale Tippen-Detail / Punkte-Erklärung / Notif-Prompt / Challenge / Poll */
+"globalTippen.noCompetitions" = "Keine Wettbewerbe ausgewählt";
+"globalTippen.chooseHint" = "Wähle Ligen im Community-Tab aus.";
+"globalTippen.noData" = "Noch keine Daten";
+"pointsExpl.perGame" = "PUNKTE PRO SPIEL";
+"pointsExpl.exact" = "Exakter Tipp (alles richtig): **maximal 7 Punkte** pro Spiel";
+"pointsExpl.bonus" = "BONUS-TIPPS (ZUSÄTZLICH)";
+"pointsExpl.title" = "Punkte-Erklärung";
+"pointsExpl.ko" = "K.O.-SPIELE";
+"pointsExpl.ko.body" = "Bei K.o.-Spielen zählt das Ergebnis nach 120 Minuten (inkl. Verlängerung). Das Elfmeterschießen wird nicht gewertet. Geht ein Spiel ins Elfmeterschießen, tippe auf Unentschieden.";
+"community.pointsInfo" = "Punkteberechnung";
+"notifPrompt.title" = "Verpasse keinen Tipp mehr";
+"notifPrompt.desc" = "Wir erinnern dich rechtzeitig vor Anpfiff, wenn du noch nicht getippt hast. Standard: **1 Stunde vorher** – jederzeit im Profil änderbar.";
+"notifPrompt.allow" = "Benachrichtigungen erlauben";
+"notifPrompt.later" = "Vielleicht später";
+"joinChallenge.newLeague" = "Neue Liga starten";
+"joinChallenge.createOpen" = "Liga erstellen & öffnen";
+"poll.closed" = "Geschlossen";
+"poll.apply" = "Anwenden ✓";
+
+/* Globale Liga / Favoriten / Comm-Ligen / Admin-Ergebnisse / BonusKat / Spielwoche / BonusCard */
+"globalLeague.matchdays" = "Spieltage";
+"globalLeague.ranking" = "Rangliste";
+"favorites.searchLeague" = "Liga durchsuchen";
+"favorites.noTableData" = "Keine Tabellendaten verfügbar.";
+"favorites.title" = "Favoriten";
+"commLeagues.chooseCompetition" = "Wettbewerb wählen";
+"commLeagues.bonusSubtitle" = "Saisontipps abgeben & Extra-Punkte sichern";
+"adminResults.title" = "Bonus-Ergebnisse";
+"adminResults.desc" = "Trage hier die echten Saisondergebnisse ein. Die Bonus-Punkte aller Spieler werden automatisch berechnet.";
+"bonusCat.title" = "Bonus-Tipps";
+"bonusCat.all" = "Alle";
+"spielwoche.noGames" = "Keine Spiele";
+"bonusCard.noCategories" = "Keine Kategorien";
+"bonusCard.started" = "Gestartet – Tipps aller sichtbar";
+
+/* Übersicht / Zuschneiden / Tipp-Popup / Beitreten */
+"allComm.titleX" = "Alle meine Ligen (%d)";
+"allComm.overview" = "Übersicht";
+"crop.hint" = "Verschieben & zoomen zum Zuschneiden";
+"crop.title" = "Foto zuschneiden";
+"tippPopup.yourTip" = "Dein Tipp";
+"tippPopup.enterResult" = "Gib dein Ergebnis ein";
+"joinComm.title" = "Liga beitreten oder gründen";
+"joinComm.createOpen" = "Erstellen & Öffnen";
+
+/* Badges */
+"badge.earnHint" = "Tippe mehr, erreiche Serien und erziele exakte Tipps um Badges zu verdienen.";
+"badge.unlockedToast" = "Badge freigeschaltet!";
+
+/* Bonus-Kategorie-Namen (Anzeige; Logik-IDs bleiben deutsch) */
+"bonus.cat.wmGroup" = "WM Gruppe %@";
+"bonus.cat.groupStage" = "Gruppenphase Tabelle";
+"bonus.cat.winner" = "Sieger tippen";
+"bonus.cat.finalists" = "Finalisten tippen";
+"bonus.cat.semifinalists" = "Halbfinalisten tippen";
+"bonus.cat.topScorer" = "Torschützenkönig";
+"bonus.cat.mostAssists" = "Meiste Vorlagen";
+"bonus.cat.mostGoalsTeam" = "Meiste Tore (Team)";
+"bonus.cat.mostConceded" = "Meiste Gegentore";
+"bonus.cat.finalTable" = "Endtabelle";
+"bonus.cat.mostWoodwork" = "Meiste Aluminium-Treffer";
+"bonus.cat.mostCards" = "Meiste Karten";
+"bonus.cat.mostCleanSheets" = "Meiste Zu-Null-Spiele";
+"bonusCat.groupSpecials" = "Specials";
+"bonusCat.groupKO" = "KO-Runden";
+"bonusCat.groupWM" = "WM / EM";
+
+"bonusTipp.windowInfo" = "Bonus-Tipps öffnen, sobald die Hauptrunde eines Wettbewerbs feststeht, und schließen automatisch mit dem Anpfiff des ersten Spiels.";
+"bonusTipp.notAvailable" = "Noch nicht verfügbar (Hauptrunde steht noch nicht fest): %@";
+"leagueBet.awaitingMainRound" = "Die Hauptrunde hat noch keine Daten, daher sind noch keine Tipps möglich.";
+"betting.saveFailed" = "Tipp konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.";
+"profile.deleteAccount.reauth" = "Bitte melde dich erneut an und lösche den Account dann noch einmal.";
+"login.socialFailed" = "Anmeldung fehlgeschlagen. Bitte erneut versuchen.";

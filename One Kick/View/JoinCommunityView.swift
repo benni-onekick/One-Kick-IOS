@@ -22,7 +22,7 @@ struct JoinCommunityView: View {
                 Color.oneKickBlack.ignoresSafeArea()
                 
                 VStack(spacing: 20) {
-                    Text("Liga beitreten oder gründen")
+                    Text(LanguageManager.shared.t("joinComm.title"))
                         .font(.title2).bold()
                         .foregroundColor(.white)
                         .padding(.top)
@@ -43,7 +43,7 @@ struct JoinCommunityView: View {
                             dismiss() // Fenster schließen
                         }
                     }) {
-                        Text("Erstellen & Öffnen")
+                        Text(LanguageManager.shared.t("joinComm.createOpen"))
                             .bold()
                             .frame(maxWidth: .infinity)
                             .padding()
@@ -58,7 +58,7 @@ struct JoinCommunityView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { dismiss() }
+                        Button(LanguageManager.shared.t("action.cancel")) { dismiss() }
                             .foregroundColor(.white)
                     }
                 }

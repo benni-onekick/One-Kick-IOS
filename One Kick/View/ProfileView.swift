@@ -21,6 +21,7 @@ struct ProfileView: View {
     @State private var passwordResetSent = false
     @State private var photoItem: PhotosPickerItem? = nil
     @State private var cropItem: CropItem? = nil
+    @State private var showPhotoViewer = false
     @State private var showDeleteAccountAlert = false
     @State private var isDeletingAccount = false
     @State private var deleteAccountError: String? = nil
@@ -91,7 +92,7 @@ struct ProfileView: View {
             }
             .overlay(alignment: .bottom) {
                 if passwordResetSent {
-                    Text("✓ E-Mail wurde gesendet")
+                    Text(lm.t("profile.passwordReset.sent"))
                         .font(.subheadline).bold()
                         .foregroundColor(.black)
                         .padding(.horizontal, 20).padding(.vertical, 12)
@@ -109,7 +110,10 @@ struct ProfileView: View {
 
     private var profileHeader: some View {
         VStack(spacing: 12) {
-            PhotosPicker(selection: $photoItem, matching: .images) {
+            // Foto antippen → groß ansehen
+            Button {
+                if userSettings.photoBase64 != nil { showPhotoViewer = true }
+            } label: {
                 ZStack(alignment: .bottomTrailing) {
                     AvatarView(
                         displayName: authManager.displayName ?? authManager.userEmail ?? "?",
@@ -132,24 +136,7 @@ struct ProfileView: View {
                         .offset(x: 2, y: 2)
                 }
             }
-            .onChange(of: photoItem) { _, item in
-                Task {
-                    guard let item,
-                          let data = try? await item.loadTransferable(type: Data.self),
-                          let uiImage = UIImage(data: data) else { return }
-                    await MainActor.run { cropItem = CropItem(image: uiImage) }
-                }
-            }
-            .fullScreenCover(item: $cropItem) { item in
-                ImageCropView(
-                    image: item.image,
-                    onCancel: { cropItem = nil },
-                    onCrop: { cropped in
-                        cropItem = nil
-                        saveProfilePhoto(cropped)
-                    }
-                )
-            }
+            .buttonStyle(.plain)
 
             VStack(spacing: 4) {
                 if let name = authManager.displayName, !name.isEmpty {
@@ -158,8 +145,13 @@ struct ProfileView: View {
                 }
                 Text(authManager.userEmail ?? "")
                     .font(.caption).foregroundColor(.gray)
-                Text(lm.t("profile.tapPhoto"))
-                    .font(.caption2).foregroundColor(.gray.opacity(0.6))
+
+                // Foto ändern → Mediathek
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Text(lm.t("profile.tapPhoto"))
+                        .font(.caption).bold().foregroundColor(.oneKickNeon)
+                        .padding(.top, 2)
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -167,6 +159,27 @@ struct ProfileView: View {
         .background(Color.oneKickDarkGray)
         .cornerRadius(20)
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.06), lineWidth: 1))
+        .onChange(of: photoItem) { _, item in
+            Task {
+                guard let item,
+                      let data = try? await item.loadTransferable(type: Data.self),
+                      let uiImage = UIImage(data: data) else { return }
+                await MainActor.run { cropItem = CropItem(image: uiImage) }
+            }
+        }
+        .fullScreenCover(item: $cropItem) { item in
+            ImageCropView(
+                image: item.image,
+                onCancel: { cropItem = nil },
+                onCrop: { cropped in
+                    cropItem = nil
+                    saveProfilePhoto(cropped)
+                }
+            )
+        }
+        .fullScreenCover(isPresented: $showPhotoViewer) {
+            FullScreenImageView(photoBase64: userSettings.photoBase64 ?? "")
+        }
     }
 
     // MARK: - Badges-Sektion
@@ -266,7 +279,7 @@ struct ProfileView: View {
                         Text(lm.t("profile.crossCommunity"))
                             .font(.subheadline)
                             .foregroundColor(.white)
-                        Text("Tipp automatisch in allen Communities mit gleicher Liga speichern")
+                        Text(lm.t("profile.crossCommunity.desc"))
                             .font(.caption)
                             .foregroundColor(.gray)
                             .fixedSize(horizontal: false, vertical: true)
@@ -288,7 +301,7 @@ struct ProfileView: View {
                         Text(lm.t("profile.showOdds"))
                             .font(.subheadline)
                             .foregroundColor(.white)
-                        Text("Quoten von Wettanbietern in der Spielübersicht einblenden")
+                        Text(lm.t("profile.showOdds.desc"))
                             .font(.caption)
                             .foregroundColor(.gray)
                             .fixedSize(horizontal: false, vertical: true)
@@ -479,6 +492,7 @@ struct ProfileView: View {
 // MARK: - Tipperinnerungen
 
 struct NotificationSettingsView: View {
+    @ObservedObject private var lm = LanguageManager.shared
     @State private var authStatus: UNAuthorizationStatus = .notDetermined
     @State private var selectedMinutes: Set<Int> = ReminderInterval.load()
 
@@ -499,7 +513,7 @@ struct NotificationSettingsView: View {
                 .padding(.top, 16)
             }
         }
-        .navigationTitle("Tipperinnerungen")
+        .navigationTitle(lm.t("profile.notifications"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await refreshStatus() }
     }
@@ -550,7 +564,7 @@ struct NotificationSettingsView: View {
 
     private var reminderSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Erinnerung vor Anpfiff")
+            Text(lm.t("profile.reminderTitle"))
                 .font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
                 .tracking(0.5).textCase(.uppercase).padding(.leading, 4)
 
@@ -579,7 +593,7 @@ struct NotificationSettingsView: View {
             .background(Color.oneKickDarkGray).cornerRadius(16)
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.06), lineWidth: 1))
 
-            Text("Mehrere Zeiten möglich. Du wirst nur erinnert, wenn du noch nicht getippt hast. Erinnerungen sind lautlos.")
+            Text(lm.t("profile.reminderHint"))
                 .font(.caption).foregroundColor(.gray).padding(.leading, 4)
         }
     }
@@ -607,6 +621,7 @@ struct EditDisplayNameView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var authManager: AuthManager
 
+    @ObservedObject private var lm = LanguageManager.shared
     @State private var newName = ""
     @State private var isChecking = false
     @State private var errorMessage: String?
@@ -622,7 +637,7 @@ struct EditDisplayNameView: View {
                     // Aktueller Name
                     if let current = authManager.displayName, !current.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Aktueller Anzeigename")
+                            Text(lm.t("profile.currentName"))
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(.gray).tracking(0.5).textCase(.uppercase)
                             Text(current)
@@ -636,11 +651,11 @@ struct EditDisplayNameView: View {
 
                     // Eingabefeld
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Neuer Anzeigename")
+                        Text(lm.t("profile.newName"))
                             .font(.system(size: 11, weight: .bold))
                             .foregroundColor(.gray).tracking(0.5).textCase(.uppercase)
 
-                        TextField("z.B. BennyTippt", text: $newName)
+                        TextField(lm.t("profile.namePlaceholder"), text: $newName)
                             .font(.body)
                             .foregroundColor(.white)
                             .padding(16)
@@ -658,7 +673,7 @@ struct EditDisplayNameView: View {
                                 Text(error)
                                     .font(.caption).foregroundColor(.orange)
                             } else {
-                                Text("3–20 Zeichen, muss eindeutig sein")
+                                Text(lm.t("profile.nameRule"))
                                     .font(.caption).foregroundColor(.gray)
                             }
                             Spacer()
@@ -674,10 +689,10 @@ struct EditDisplayNameView: View {
                             if isChecking {
                                 ProgressView().tint(.black)
                             } else if success {
-                                Label("Gespeichert", systemImage: "checkmark")
+                                Label(lm.t("profile.saved"), systemImage: "checkmark")
                                     .font(.headline).bold()
                             } else {
-                                Text("Speichern")
+                                Text(lm.t("action.save"))
                                     .font(.headline).bold()
                             }
                         }
@@ -693,11 +708,11 @@ struct EditDisplayNameView: View {
                 }
                 .padding(20)
             }
-            .navigationTitle("Anzeigename ändern")
+            .navigationTitle(lm.t("profile.changeName"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { dismiss() }.foregroundColor(.gray)
+                    Button(lm.t("action.cancel")) { dismiss() }.foregroundColor(.gray)
                 }
             }
         }

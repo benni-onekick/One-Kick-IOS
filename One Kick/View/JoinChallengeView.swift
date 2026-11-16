@@ -13,7 +13,7 @@ struct JoinChallengeView: View {
                 
                 VStack(spacing: 25) {
                     
-                    Text("Neue Liga starten")
+                    Text(LanguageManager.shared.t("joinChallenge.newLeague"))
                         .font(.title2).bold()
                         .foregroundColor(.white)
                         .padding(.top, 20)
@@ -26,7 +26,7 @@ struct JoinChallengeView: View {
                     
                     // Eingabe
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Name der Liga")
+                        Text(LanguageManager.shared.t("createForm.nameLabel"))
                             .font(.caption).foregroundColor(.gray).padding(.leading, 4)
                         
                         TextField("z.B. Bürogemeinschaft", text: $challengeName)
@@ -45,7 +45,7 @@ struct JoinChallengeView: View {
                             dismiss()
                         }
                     }) {
-                        Text("Liga erstellen & öffnen")
+                        Text(LanguageManager.shared.t("joinChallenge.createOpen"))
                             .font(.headline).bold()
                             .foregroundColor(.black)
                             .frame(maxWidth: .infinity)
@@ -59,7 +59,7 @@ struct JoinChallengeView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { dismiss() }.foregroundColor(.white)
+                        Button(LanguageManager.shared.t("action.cancel")) { dismiss() }.foregroundColor(.white)
                     }
                 }
             }

@@ -16,11 +16,15 @@ import GoogleSignIn
 #endif
 
 class AuthManager: ObservableObject {
+    @Published var isInitializing    = true
     @Published var isAuthenticated   = false
     @Published var isEmailVerified   = false
     @Published var userEmail: String?      = nil
     @Published var displayName: String?    = nil
     @Published var isFirstLogin: Bool      = false
+    @Published var needsOnboarding: Bool   = false
+    /// Fehler beim Apple-/Google-Login, wird in LoginView angezeigt.
+    @Published var socialLoginError: String? = nil
 
     private let db = Firestore.firestore()
 
@@ -33,6 +37,8 @@ class AuthManager: ObservableObject {
                 if !welcomed {
                     UserDefaults.standard.set(true, forKey: "welcomed_\(uid)")
                 }
+                // Onboarding wird nur bei Neu-Registrierungen gesetzt (signUp) → bestehende Nutzer = false.
+                self.needsOnboarding = UserDefaults.standard.bool(forKey: "needsOnboarding_\(uid)")
                 self.isAuthenticated = true
                 self.isEmailVerified = user.isEmailVerified
                 self.userEmail = user.email
@@ -45,6 +51,13 @@ class AuthManager: ObservableObject {
                 self.displayName       = nil
                 UserSettings.shared.clearPhoto()
             }
+            // Auth-Status ist geklärt → Splash beenden
+            self.isInitializing = false
+        }
+
+        // Sicherheitsnetz: Splash nie „hängen" lassen, falls der Listener ausbleibt
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            if self?.isInitializing == true { self?.isInitializing = false }
         }
     }
 
@@ -73,10 +86,14 @@ class AuthManager: ObservableObject {
                 let result = try await Auth.auth().createUser(withEmail: email, password: pass)
                 let uid    = result.user.uid
 
+                // Onboarding (Favoriten + Erinnerungen) nach der Registrierung anzeigen.
+                // Persistenter Flag überlebt den E-Mail-Verifizierungs-Schritt.
+                UserDefaults.standard.set(true, forKey: "needsOnboarding_\(uid)")
+                await MainActor.run { self.needsOnboarding = true }
+
                 // 3. Anzeigename in Firestore sichern
                 try await db.collection("users").document(uid).setData([
-                    "displayName": displayName,
-                    "email": email
+                    "displayName": displayName
                 ])
                 // Reservierungs-Dokument für Eindeutigkeit (lowercase key)
                 try await db.collection("usernames")
@@ -89,7 +106,10 @@ class AuthManager: ObservableObject {
 
                 // 5. Verifizierungsmail senden (Deutsch → landet seltener im Spam)
                 Auth.auth().languageCode = "de"
-                try? await result.user.sendEmailVerification()
+                do { try await result.user.sendEmailVerification() }
+                catch { AppLog.error("Verifizierungs-Mail fehlgeschlagen", error) }
+
+                AppEvent.signUp(method: "email")
 
                 await MainActor.run {
                     self.displayName     = displayName
@@ -100,6 +120,15 @@ class AuthManager: ObservableObject {
                 await MainActor.run { completion(error.localizedDescription) }
             }
         }
+    }
+
+    // MARK: - Onboarding abschließen
+    func completeOnboarding() {
+        if let uid = Auth.auth().currentUser?.uid {
+            UserDefaults.standard.set(false, forKey: "needsOnboarding_\(uid)")
+        }
+        needsOnboarding = false
+        AppEvent.onboardingComplete()
     }
 
     // MARK: - E-Mail-Verifizierung erneut senden
@@ -133,6 +162,17 @@ class AuthManager: ObservableObject {
         }
         let uid = user.uid
 
+        // Frische Anmeldung nötig? Vorab prüfen, BEVOR Daten gelöscht werden – sonst bleiben
+        // halb gelöschte Accounts zurück, wenn user.delete() an requiresRecentLogin scheitert.
+        if let lastSignIn = user.metadata.lastSignInDate,
+           Date().timeIntervalSince(lastSignIn) > 5 * 60 {
+            throw AccountDeletionError.requiresRecentLogin
+        }
+
+        // User-Doc vorab lesen: globale Ligen (für die Löschung der globalen Daten) VOR jeder Löschung holen.
+        let globalLeagues = (try? await db.collection("users").document(uid).getDocument())?
+            .data()?["globalCommunityLeagues"] as? [String] ?? []
+
         // 1. Alle Communities des Users laden
         let communitiesSnapshot = try await db.collection("communities")
             .whereField("memberIds", arrayContains: uid)
@@ -155,13 +195,48 @@ class AuthManager: ObservableObject {
             // BonusBet löschen
             try? await communityRef.collection("bonusBets").document(uid).delete()
 
+            // Eigene Chat-Nachrichten löschen — VOR dem Austragen (Lesen braucht Mitgliedschaft).
+            // Anonymisieren geht clientseitig nicht (Message-Update-Rule erlaubt nur `reported`).
+            if let msgs = try? await communityRef
+                .collection("messages")
+                .whereField("userId", isEqualTo: uid)
+                .getDocuments() {
+                for m in msgs.documents {
+                    try? await m.reference.delete()
+                }
+            }
+
             // User aus memberIds entfernen
             try? await communityRef.updateData([
                 "memberIds": FieldValue.arrayRemove([uid])
             ])
         }
 
-        // 2. User-Dokument löschen
+        // 1b. Globale Community-Daten löschen (Punkte + Tipps je Liga, WM-Score, blockierte Nutzer).
+        for league in globalLeagues {
+            try? await db.collection("globalCommunityPoints")
+                .document(GlobalBetManager.leagueKey(league))
+                .collection("scores").document(uid).delete()
+            if let gbets = try? await db.collection("globalCommunityBets")
+                .document(GlobalBetManager.leagueKey(league))
+                .collection("bets")
+                .whereField("userId", isEqualTo: uid)
+                .getDocuments() {
+                for b in gbets.documents {
+                    try? await b.reference.delete()
+                }
+            }
+        }
+        try? await db.collection("globalWmScores").document(uid).delete()
+
+        if let blocked = try? await db.collection("users").document(uid)
+            .collection("blockedUsers").getDocuments() {
+            for b in blocked.documents {
+                try? await b.reference.delete()
+            }
+        }
+
+        // 2. User-Dokument löschen (entfernt auch fcmToken)
         try? await db.collection("users").document(uid).delete()
 
         // 3. Username-Reservierung löschen
@@ -170,7 +245,11 @@ class AuthManager: ObservableObject {
         }
 
         // 4. Firebase Auth User löschen (muss zuletzt passieren)
-        try await user.delete()
+        do {
+            try await user.delete()
+        } catch let error as NSError where error.code == AuthErrorCode.requiresRecentLogin.rawValue {
+            throw AccountDeletionError.requiresRecentLogin
+        }
     }
 
     // MARK: - Verifizierungsstatus neu laden
@@ -191,6 +270,8 @@ class AuthManager: ObservableObject {
 
     // MARK: - Passwort zurücksetzen
     func sendPasswordReset(email: String, completion: @escaping (String?) -> Void) {
+        // Reset-Mail in der App-Sprache zustellen (wie bei der Verifizierungs-Mail).
+        Auth.auth().languageCode = LanguageManager.shared.currentLanguage
         Auth.auth().sendPasswordReset(withEmail: email) { error in
             completion(error?.localizedDescription)
         }
@@ -216,7 +297,7 @@ class AuthManager: ObservableObject {
 
         // setData(merge: true) statt updateData – erstellt Dokument falls noch keins existiert
         try await db.collection("users").document(user.uid)
-            .setData(["displayName": newName, "email": user.email ?? ""], merge: true)
+            .setData(["displayName": newName], merge: true)
         try await db.collection("usernames")
             .document(newName.lowercased()).setData(["uid": user.uid])
 
@@ -294,9 +375,10 @@ class AuthManager: ObservableObject {
             let email  = cred.email ?? authResult.user.email ?? ""
             await ensureUserInFirestore(uid: authResult.user.uid,
                                         displayName: name.isEmpty ? "Nutzer" : name,
-                                        email: email)
+                                        email: email, method: "apple")
         } catch {
-            print("Apple Firebase sign-in Fehler: \(error.localizedDescription)")
+            AppLog.error("Apple-Login fehlgeschlagen", error)
+            socialLoginError = LanguageManager.shared.t("login.socialFailed")
         }
     }
 
@@ -322,18 +404,26 @@ class AuthManager: ObservableObject {
             let name  = result.user.profile?.name  ?? "Nutzer"
             let email = result.user.profile?.email ?? authResult.user.email ?? ""
             await ensureUserInFirestore(uid: authResult.user.uid,
-                                        displayName: name, email: email)
+                                        displayName: name, email: email, method: "google")
         } catch {
-            print("Google sign-in Fehler: \(error.localizedDescription)")
+            // Abbruch durch den Nutzer ist kein Fehler.
+            if (error as NSError).code != GIDSignInError.canceled.rawValue {
+                AppLog.error("Google-Login fehlgeschlagen", error)
+                socialLoginError = LanguageManager.shared.t("login.socialFailed")
+            }
         }
     }
     #endif
 
     // MARK: - Neuen Social-Login-Nutzer in Firestore anlegen (nur beim ersten Mal)
 
-    private func ensureUserInFirestore(uid: String, displayName proposedName: String, email: String) async {
+    private func ensureUserInFirestore(uid: String, displayName proposedName: String, email: String, method: String) async {
         let doc = try? await db.collection("users").document(uid).getDocument()
-        guard doc?.exists == false else { return }
+        guard doc?.exists == false else { return }   // bestehender Nutzer → nichts tun
+
+        // Neuer Social-Login-Nutzer: Onboarding anzeigen (analog zur E-Mail-Registrierung).
+        UserDefaults.standard.set(true, forKey: "needsOnboarding_\(uid)")
+        await MainActor.run { self.needsOnboarding = true }
 
         // Einzigartigen Anzeigenamen sicherstellen
         var name = proposedName
@@ -342,8 +432,25 @@ class AuthManager: ObservableObject {
             name = "\(proposedName)\(counter)"
             counter += 1
         }
-        try? await db.collection("users").document(uid).setData(["displayName": name, "email": email])
+        try? await db.collection("users").document(uid).setData(["displayName": name])
         try? await db.collection("usernames").document(name.lowercased()).setData(["uid": uid])
+
+        AppEvent.signUp(method: method)
+
         await MainActor.run { self.displayName = name }
+    }
+}
+
+enum AccountDeletionError: LocalizedError {
+    case requiresRecentLogin
+
+    var errorDescription: String? {
+        switch self {
+        case .requiresRecentLogin:
+            // errorDescription ist nonisolated, LanguageManager aber @MainActor – daher Bundle direkt laden.
+            let lang = UserDefaults.standard.string(forKey: "appLanguage") ?? "de"
+            let bundle = Bundle.main.path(forResource: lang, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+            return bundle.localizedString(forKey: "profile.deleteAccount.reauth", value: nil, table: "Localizable")
+        }
     }
 }

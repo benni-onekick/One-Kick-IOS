@@ -19,6 +19,7 @@ struct StatsData: Codable {
     var avgPointsPerTip: Double = 0
     var correctWinner: Int = 0
     var correctDraw: Int = 0
+    var actualDraws: Int = 0          // Spiele, die tatsächlich unentschieden ausgingen
     var exactScore: Int = 0
     var correctHomeGoals: Int = 0
     var correctAwayGoals: Int = 0
@@ -48,6 +49,17 @@ struct PointEntry: Codable, Identifiable {
     let date: Date
     let cumulativePoints: Int
     let matchPoints: Int
+}
+
+/// Ein einmal gewertetes (abgeschlossenes) Tipp-Spiel. Wird persistent gesammelt (Union, nie schrumpfen),
+/// damit „bewertete Spiele" stabil bleibt und bei Netzwerk-/Rate-Limit-Aussetzern nicht fällt.
+struct EvaluatedFixture: Codable {
+    let league: String
+    let date: Date
+    let tipHome: Int
+    let tipAway: Int
+    let goalsHome: Int
+    let goalsAway: Int
 }
 
 // MARK: - ViewModel
@@ -111,26 +123,30 @@ class StatistikViewModel: ObservableObject {
     private func compute(communities: [CommunityModel]) async -> StatsData {
         guard let userId = Auth.auth().currentUser?.uid else { return StatsData() }
 
-        // 1. Alle Tipps aus allen Communities laden (kein Dedup — gleiche Partie aus 2 Communities zählt 2x)
-        var allBets: [(fixtureId: Int, tip: (home: Int, away: Int))] = []
-        await withTaskGroup(of: [Int: (home: Int, away: Int)].self) { group in
+        // 1. Alle Tipps aus allen Communities laden (kein Dedup — gleiche Partie aus 2 Communities zählt 2x).
+        //    Community-ID mitführen → Schlüssel "<cid>|<fixtureId>" hält die Mehrfachzählung.
+        var allBets: [(cid: String, fixtureId: Int, tip: (home: Int, away: Int))] = []
+        await withTaskGroup(of: (String, [Int: (home: Int, away: Int)]).self) { group in
             for community in communities {
                 guard let cid = community.id else { continue }
-                group.addTask { await self.fetchBets(communityId: cid, userId: userId) }
+                group.addTask { (cid, await self.fetchBets(communityId: cid, userId: userId)) }
             }
-            for await bets in group {
-                for (k, v) in bets { allBets.append((fixtureId: k, tip: v)) }
+            for await (cid, bets) in group {
+                for (k, v) in bets { allBets.append((cid: cid, fixtureId: k, tip: v)) }
             }
         }
 
-        guard !allBets.isEmpty else { return StatsData() }
+        // Keine Bets ladbar (Netzwerkfehler) → gesammelten Stand zeigen statt auf 0 zu fallen.
+        guard !allBets.isEmpty else { return buildStats(from: loadEvaluatedCache(), totalTips: 0) }
 
         // 2. Alle Saisonspiele pro Liga laden (1 API-Call pro Liga)
         let allLeagueNames = Set(communities.flatMap { $0.activeLeagues })
         var fixtureMap: [Int: MatchData] = [:]
         var leagueForFixture: [Int: String] = [:]
 
-        let seasonStart = "\(APIConfig.currentSeason)-01-01"
+        // 1. Juni = Frische-Saison-Stichtag (spiegelt Server SEASON_START), einheitlich zur Rangliste;
+        // WM 2026 (ab 11. Juni) bleibt voll, alte 2025/26-Spiele fallen im Date-Range-Fallback raus.
+        let seasonStart = "\(APIConfig.currentSeason)-06-01"
         let seasonEnd   = "\(APIConfig.currentSeason + 1)-06-30"
 
         await withTaskGroup(of: ([MatchData], String).self) { group in
@@ -181,22 +197,42 @@ class StatistikViewModel: ObservableObject {
             }
         }
 
-        // 3. Statistiken berechnen
-        var data = StatsData()
-        data.totalTips = allBets.count
-
-        var leagueAcc: [String: (pts: Int, evaluated: Int)] = [:]
-        var timeEntries: [(date: Date, pts: Int)] = []
+        // 3. Frisch abgeschlossene Tipp-Spiele in den persistenten Cache mergen (Union, nie schrumpfen).
+        //    Frisch überschreibt (Ergebnis-Korrekturen); nicht gefundene/laufende bleiben erhalten.
+        var evaluated = loadEvaluatedCache()
         let iso = ISO8601DateFormatter()
         let finishedStatuses: Set<String> = ["FT", "AET", "PEN", "AWD", "WO"]
-
-        for (fixtureId, tip) in allBets {
+        for (cid, fixtureId, tip) in allBets {
             guard let match = fixtureMap[fixtureId],
                   finishedStatuses.contains(match.fixture.status.short),
                   let aH = match.goals.home,
                   let aA = match.goals.away else { continue }
+            let league = leagueForFixture[fixtureId] ?? match.league.name
+            let date = iso.date(from: match.fixture.date) ?? Date()
+            evaluated["\(cid)|\(fixtureId)"] = EvaluatedFixture(
+                league: league, date: date,
+                tipHome: tip.home, tipAway: tip.away, goalsHome: aH, goalsAway: aA
+            )
+        }
+        saveEvaluatedCache(evaluated)
 
-            data.evaluatedTips += 1
+        // 4. Statistiken aus dem gesammelten (monotonen) Set berechnen.
+        return buildStats(from: evaluated, totalTips: allBets.count)
+    }
+
+    /// Berechnet alle Kennzahlen aus dem gesammelten Set gewerteter Spiele. Datenquelle ist rein der
+    /// persistente Cache → stabil und monoton (unabhängig von momentaner API-Verfügbarkeit).
+    private func buildStats(from evaluated: [String: EvaluatedFixture], totalTips: Int) -> StatsData {
+        var data = StatsData()
+        data.totalTips = totalTips
+        data.evaluatedTips = evaluated.count
+
+        var leagueAcc: [String: (pts: Int, evaluated: Int)] = [:]
+        var timeEntries: [(date: Date, pts: Int)] = []
+
+        for ev in evaluated.values {
+            let tip = (home: ev.tipHome, away: ev.tipAway)
+            let aH = ev.goalsHome, aA = ev.goalsAway
             let pts = calcPoints(tip: tip, aH: aH, aA: aA)
             data.totalPoints += pts
 
@@ -205,22 +241,20 @@ class StatistikViewModel: ObservableObject {
             let tr = td > 0 ? 1 : (td < 0 ? -1 : 0)
             let ar = ad > 0 ? 1 : (ad < 0 ? -1 : 0)
 
-            if tr == ar                        { data.correctWinner += 1 }
-            if td == 0 && ad == 0              { data.correctDraw   += 1 }
+            if tr == ar                         { data.correctWinner += 1 }
+            if ad == 0                          { data.actualDraws  += 1 }
+            if td == 0 && ad == 0               { data.correctDraw   += 1 }
             if tip.home == aH && tip.away == aA { data.exactScore   += 1 }
-            if tip.home == aH                  { data.correctHomeGoals += 1 }
-            if tip.away == aA                  { data.correctAwayGoals += 1 }
-            if td == ad                        { data.correctGoalDiff  += 1 }
+            if tip.home == aH                   { data.correctHomeGoals += 1 }
+            if tip.away == aA                   { data.correctAwayGoals += 1 }
+            if td == ad                         { data.correctGoalDiff  += 1 }
 
-            let league = leagueForFixture[fixtureId] ?? match.league.name
-            var entry = leagueAcc[league] ?? (pts: 0, evaluated: 0)
+            var entry = leagueAcc[ev.league] ?? (pts: 0, evaluated: 0)
             entry.pts += pts
             entry.evaluated += 1
-            leagueAcc[league] = entry
+            leagueAcc[ev.league] = entry
 
-            if let date = iso.date(from: match.fixture.date) {
-                timeEntries.append((date: date, pts: pts))
-            }
+            timeEntries.append((date: ev.date, pts: pts))
         }
 
         data.avgPointsPerTip = data.evaluatedTips > 0
@@ -301,6 +335,23 @@ class StatistikViewModel: ObservableObject {
         guard let d = UserDefaults.standard.data(forKey: cacheKey),
               let dec = try? JSONDecoder().decode(StatsData.self, from: d) else { return nil }
         return dec
+    }
+
+    private var evaluatedCacheKey: String {
+        let uid = Auth.auth().currentUser?.uid ?? "anon"
+        return "statsEvaluated_v1_\(uid)"
+    }
+
+    private func loadEvaluatedCache() -> [String: EvaluatedFixture] {
+        guard let d = UserDefaults.standard.data(forKey: evaluatedCacheKey),
+              let dec = try? JSONDecoder().decode([String: EvaluatedFixture].self, from: d) else { return [:] }
+        return dec
+    }
+
+    private func saveEvaluatedCache(_ map: [String: EvaluatedFixture]) {
+        if let enc = try? JSONEncoder().encode(map) {
+            UserDefaults.standard.set(enc, forKey: evaluatedCacheKey)
+        }
     }
 }
 
@@ -411,7 +462,7 @@ struct StatistikView: View {
                 praezisionCard(
                     title: LanguageManager.shared.t("stats.draw"),
                     count: s.correctDraw,
-                    total: s.evaluatedTips,
+                    total: s.actualDraws,
                     color: Color(red: 0.6, green: 0.6, blue: 1.0)
                 )
                 praezisionCard(
@@ -553,7 +604,7 @@ struct StatistikView: View {
                             Text(String(format: "%.1f Ø/Spiel", avg))
                                 .font(.system(size: 13, weight: .black))
                                 .foregroundColor(idx == 0 ? .oneKickNeon : .white)
-                            Text("\(entry.evaluated) Spiele")
+                            Text(String(format: LanguageManager.shared.t("stats.gamesX"), entry.evaluated))
                                 .font(.system(size: 10))
                                 .foregroundColor(.gray)
                         }
@@ -635,9 +686,9 @@ struct StatistikView: View {
     private var loadingView: some View {
         VStack(spacing: 14) {
             ProgressView().tint(.oneKickNeon).scaleEffect(1.2)
-            Text("Statistiken werden berechnet…")
+            Text(LanguageManager.shared.t("stats.calculating"))
                 .font(.caption).foregroundColor(.gray)
-            Text("Das kann beim ersten Mal etwas länger dauern.")
+            Text(LanguageManager.shared.t("stats.calculatingDesc"))
                 .font(.system(size: 10)).foregroundColor(.gray.opacity(0.6))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -649,9 +700,9 @@ struct StatistikView: View {
             Image(systemName: "chart.xyaxis.line")
                 .font(.system(size: 50))
                 .foregroundColor(.gray.opacity(0.4))
-            Text("Noch keine Statistiken")
+            Text(LanguageManager.shared.t("stats.empty"))
                 .font(.headline).bold().foregroundColor(.white)
-            Text("Sobald du deine ersten Tipps abgegeben hast und Spiele bewertet wurden, erscheinen hier deine Statistiken.")
+            Text(LanguageManager.shared.t("stats.emptyDesc"))
                 .font(.caption).foregroundColor(.gray)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)

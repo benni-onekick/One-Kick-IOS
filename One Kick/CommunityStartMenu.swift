@@ -10,6 +10,7 @@ struct CommunityStartMenu: View {
     
     // NEU: Hier holen wir uns den Manager rein, um mit Firebase zu sprechen
     @EnvironmentObject var manager: CommunityManager
+    @ObservedObject private var lm = LanguageManager.shared
     
     @State private var showCreateCommunity = false
     @State private var showJoinCommunity = false
@@ -21,7 +22,7 @@ struct CommunityStartMenu: View {
                 Color.oneKickBlack.ignoresSafeArea()
                 
                 VStack(spacing: 20) {
-                    Text("Was möchtest du tun?")
+                    Text(lm.t("communityMenu.title"))
                         .font(.title2)
                         .bold()
                         .foregroundColor(.white)
@@ -34,9 +35,9 @@ struct CommunityStartMenu: View {
                             Image(systemName: "plus.circle.fill")
                                 .font(.title)
                             VStack(alignment: .leading) {
-                                Text("Eigene Liga gründen")
+                                Text(lm.t("communityMenu.create.title"))
                                     .font(.headline)
-                                Text("Erstelle eine Tipprunde für deine Freunde")
+                                Text(lm.t("communityMenu.create.subtitle"))
                                     .font(.caption)
                                     .foregroundColor(.gray)
                             }
@@ -56,9 +57,9 @@ struct CommunityStartMenu: View {
                             Image(systemName: "person.3.fill")
                                 .font(.title)
                             VStack(alignment: .leading) {
-                                Text("Einer Liga beitreten")
+                                Text(lm.t("communityMenu.join.title"))
                                     .font(.headline)
-                                Text("Tritt einer bestehenden Tipprunde bei")
+                                Text(lm.t("communityMenu.join.subtitle"))
                                     .font(.caption)
                                     .foregroundColor(.gray)
                             }
@@ -78,9 +79,9 @@ struct CommunityStartMenu: View {
                             Image(systemName: "globe.europe.africa.fill")
                                 .font(.title)
                             VStack(alignment: .leading) {
-                                Text("Globaler Community beitreten")
+                                Text(lm.t("communityMenu.global.title"))
                                     .font(.headline)
-                                Text("Messe dich mit allen App-Nutzern")
+                                Text(lm.t("communityMenu.global.subtitle"))
                                     .font(.caption)
                                     .foregroundColor(.gray)
                             }
@@ -101,7 +102,7 @@ struct CommunityStartMenu: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Schließen") { dismiss() }
+                    Button(lm.t("action.close")) { dismiss() }
                         .foregroundColor(.gray)
                 }
             }

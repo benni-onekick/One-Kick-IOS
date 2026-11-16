@@ -21,3 +21,12 @@ scripts/node_modules/
 
 # Firebase Admin Service-Account-Keys (geheim!)
 *-firebase-adminsdk-*.json
+
+# API-Keys (geheim!) – nur Secrets.example.xcconfig wird eingecheckt
+Secrets.xcconfig
+
+# Firebase iOS-Client-Config (optional ignorieren, siehe SECRETS-SETUP.md)
+# GoogleService-Info.plist
+
+# Node-Abhängigkeiten der Firebase-Functions (per npm install wiederherstellbar)
+functions/node_modules/

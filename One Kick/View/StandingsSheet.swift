@@ -48,11 +48,11 @@ struct StandingsSheet: View {
             } else {
                 NavigationStack {
                     content
-                        .navigationTitle("\(leagueName) – Tabelle")
+                        .navigationTitle(String(format: LanguageManager.shared.t("standings.titleTable"), leagueName))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
-                                Button("Schließen") { dismiss() }.foregroundColor(.oneKickNeon)
+                                Button(LanguageManager.shared.t("action.close")) { dismiss() }.foregroundColor(.oneKickNeon)
                             }
                         }
                 }
@@ -82,9 +82,9 @@ struct StandingsSheet: View {
                     VStack(spacing: 12) {
                         Image(systemName: "tablecells")
                             .font(.system(size: 40)).foregroundColor(.gray)
-                        Text("Keine Tabelle verfügbar")
+                        Text(LanguageManager.shared.t("standings.noTable"))
                             .font(.headline).foregroundColor(.white)
-                        Text("Für diesen Wettbewerb gibt es keine Tabellendaten.")
+                        Text(LanguageManager.shared.t("standings.noTableDesc"))
                             .font(.caption).foregroundColor(.gray)
                             .multilineTextAlignment(.center).padding(.horizontal)
                     }
@@ -109,13 +109,13 @@ struct StandingsSheet: View {
                             // Spaltenüberschriften
                             HStack {
                                 Text("#").frame(width: 28, alignment: .center)
-                                Text("Verein").frame(maxWidth: .infinity, alignment: .leading)
-                                Text("Sp").frame(width: 28, alignment: .center)
-                                Text("S").frame(width: 24, alignment: .center)
-                                Text("U").frame(width: 24, alignment: .center)
-                                Text("N").frame(width: 24, alignment: .center)
-                                Text("TD").frame(width: 34, alignment: .center)
-                                Text("Pkt").frame(width: 36, alignment: .center)
+                                Text(LanguageManager.shared.t("standings.club")).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(LanguageManager.shared.t("standings.played")).frame(width: 28, alignment: .center)
+                                Text(LanguageManager.shared.t("standings.win")).frame(width: 24, alignment: .center)
+                                Text(LanguageManager.shared.t("standings.draw")).frame(width: 24, alignment: .center)
+                                Text(LanguageManager.shared.t("standings.lose")).frame(width: 24, alignment: .center)
+                                Text(LanguageManager.shared.t("standings.gd")).frame(width: 34, alignment: .center)
+                                Text(LanguageManager.shared.t("general.pts")).frame(width: 36, alignment: .center)
                             }
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(.gray)
@@ -304,23 +304,28 @@ struct GroupStandingsSheet: View {
 
     @Environment(\.dismiss) var dismiss
     @State private var groups: [[StandingEntry]] = []
-    @State private var selectedGroupIndex: Int = 0
     @State private var isLoading = true
 
     private let service = APIFootballService()
 
-    private var currentGroup: [StandingEntry] {
-        guard selectedGroupIndex < groups.count else { return [] }
-        return groups[selectedGroupIndex]
+    private func fullGroupName(at index: Int) -> String {
+        guard let raw = groups[index].first?.group, !raw.isEmpty else {
+            return "\(LanguageManager.shared.t("tipping.groups")) \(index + 1)"
+        }
+        return localizedGroupName(raw)
     }
 
-    private func groupName(at index: Int) -> String {
-        if let raw = groups[index].first?.group {
-            // "Group A" → "Gr. A", "Gruppe A" → "Gr. A"
-            let parts = raw.split(separator: " ")
-            return parts.count >= 2 ? "Gr. \(parts.last!)" : raw
-        }
-        return "Gr. \(index + 1)"
+    /// UEFA-Ligaphase (36 Teams in EINER Tabelle) statt klassischer Gruppen — betrifft Titel und
+    /// Gruppen-Überschrift, die sonst „– Gruppen" bzw. den rohen API-Namen zeigen würden.
+    private var isLeaguePhase: Bool {
+        guard groups.count == 1, let raw = groups.first?.first?.group?.lowercased() else { return false }
+        return raw.hasPrefix("league phase") || raw.hasPrefix("league stage")
+    }
+
+    private var sheetTitle: String {
+        isLeaguePhase
+            ? "\(leagueName) – \(localizedRoundName("League Phase"))"
+            : String(format: LanguageManager.shared.t("standings.titleGroups"), leagueName)
     }
 
     var body: some View {
@@ -330,11 +335,11 @@ struct GroupStandingsSheet: View {
             } else {
                 NavigationStack {
                     content
-                        .navigationTitle("\(leagueName) – Gruppen")
+                        .navigationTitle(sheetTitle)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
-                                Button("Schließen") { dismiss() }.foregroundColor(.oneKickNeon)
+                                Button(LanguageManager.shared.t("action.close")) { dismiss() }.foregroundColor(.oneKickNeon)
                             }
                         }
                 }
@@ -357,67 +362,59 @@ struct GroupStandingsSheet: View {
                     VStack(spacing: 12) {
                         Image(systemName: "tablecells")
                             .font(.system(size: 40)).foregroundColor(.gray)
-                        Text("Keine Gruppendaten verfügbar")
+                        Text(LanguageManager.shared.t("standings.noGroups"))
                             .font(.headline).foregroundColor(.white)
                     }
                 } else {
-                    VStack(spacing: 0) {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(groups.indices, id: \.self) { i in
-                                    Button(action: { selectedGroupIndex = i }) {
-                                        Text(groupName(at: i))
-                                            .font(.system(size: 13, weight: .bold))
-                                            .foregroundColor(selectedGroupIndex == i ? .black : .white)
-                                            .padding(.horizontal, 14).padding(.vertical, 7)
-                                            .background(selectedGroupIndex == i
-                                                        ? Color.oneKickNeon
-                                                        : Color.oneKickDarkGray)
-                                            .cornerRadius(16)
+                    // Alle Gruppen untereinander – nur vertikales Scrollen (wie Android)
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(groups.indices, id: \.self) { gi in
+                                let group = groups[gi]
+
+                                // Gruppen-Titel
+                                Text(fullGroupName(at: gi))
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .padding(.top, gi == 0 ? 12 : 24)
+                                    .padding(.bottom, 8)
+
+                                // Spaltenüberschriften
+                                HStack {
+                                    Text("#").frame(width: 28, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.club")).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(LanguageManager.shared.t("standings.played")).frame(width: 28, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.win")).frame(width: 24, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.draw")).frame(width: 24, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.lose")).frame(width: 24, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.gd")).frame(width: 34, alignment: .center)
+                                    Text(LanguageManager.shared.t("general.pts")).frame(width: 36, alignment: .center)
+                                }
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(.gray)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+
+                                Rectangle()
+                                    .fill(Color.white.opacity(0.1))
+                                    .frame(height: 0.5)
+
+                                ForEach(Array(group.enumerated()), id: \.element.team.id) { i, entry in
+                                    let display = StandingDisplayEntry(id: entry.team.id, rank: entry.rank, entry: entry)
+                                    StandingRowView(displayEntry: display, leagueID: leagueID)
+
+                                    if i < group.count - 1 {
+                                        Rectangle()
+                                            .fill(Color.white.opacity(0.06))
+                                            .frame(height: 0.5)
+                                            .padding(.horizontal, 8)
                                     }
                                 }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
                         }
-
-                        Rectangle()
-                            .fill(Color.white.opacity(0.1))
-                            .frame(height: 0.5)
-
-                        // Spaltenüberschriften
-                        HStack {
-                            Text("#").frame(width: 28, alignment: .center)
-                            Text("Verein").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Sp").frame(width: 28, alignment: .center)
-                            Text("S").frame(width: 24, alignment: .center)
-                            Text("U").frame(width: 24, alignment: .center)
-                            Text("N").frame(width: 24, alignment: .center)
-                            Text("TD").frame(width: 34, alignment: .center)
-                            Text("Pkt").frame(width: 36, alignment: .center)
-                        }
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.gray)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-
-                        Rectangle()
-                            .fill(Color.white.opacity(0.1))
-                            .frame(height: 0.5)
-
-                        ScrollView {
-                            ForEach(Array(currentGroup.enumerated()), id: \.element.team.id) { i, entry in
-                                let display = StandingDisplayEntry(id: entry.team.id, rank: entry.rank, entry: entry)
-                                StandingRowView(displayEntry: display, leagueID: leagueID)
-
-                                if i < currentGroup.count - 1 {
-                                    Rectangle()
-                                        .fill(Color.white.opacity(0.06))
-                                        .frame(height: 0.5)
-                                        .padding(.horizontal, 8)
-                                }
-                            }
-                        }
+                        .padding(.bottom, 24)
                     }
                 }
             }

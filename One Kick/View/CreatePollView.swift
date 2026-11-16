@@ -3,8 +3,7 @@ import SwiftUI
 private let allBonusCategoriesForPoll = [
     "Torschützenkönig", "Meiste Vorlagen", "Meiste Tore (Team)",
     "Meiste Gegentore", "Endtabelle", "Finalisten tippen",
-    "Halbfinalisten tippen", "Meiste Aluminium-Treffer",
-    "Meiste Karten", "Meiste Zu-Null-Spiele"
+    "Halbfinalisten tippen", "Meiste Zu-Null-Spiele"
 ]
 
 struct CreatePollView: View {
@@ -77,15 +76,15 @@ struct CreatePollView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Abstimmung erstellen")
+                    Text(LanguageManager.shared.t("poll.create"))
                         .font(.headline).bold().foregroundColor(.white)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Abbrechen") { dismiss() }
+                    Button(LanguageManager.shared.t("action.cancel")) { dismiss() }
                         .foregroundColor(.gray)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Starten") { createAndDismiss() }
+                    Button(LanguageManager.shared.t("poll.startButton")) { createAndDismiss() }
                         .font(.headline)
                         .foregroundColor(canCreate ? .oneKickNeon : .gray)
                         .disabled(!canCreate)
@@ -164,7 +163,7 @@ struct CreatePollView: View {
                 }
             }
             if availableMatches.isEmpty {
-                Text("Keine Spiele verfügbar").font(.caption).foregroundColor(.gray)
+                Text(LanguageManager.shared.t("poll.noGames")).font(.caption).foregroundColor(.gray)
             } else {
                 sectionHeader("Welche Spiele sollen tippbar sein?")
                 ForEach(Array(availableMatches.prefix(20).enumerated()), id: \.offset) { idx, match in

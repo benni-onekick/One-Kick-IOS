@@ -11,6 +11,8 @@ import Combine
 @MainActor
 class LeagueBettingViewModel: ObservableObject {
     @Published var matches: [MatchData] = []
+    /// True, wenn die Hauptrunde des Wettbewerbs noch keine Daten hat (Vorrunde/Quali) → spezieller Hinweis.
+    @Published var awaitingMainRound = false
     @Published var myBets: [Int: (home: Int, away: Int)] = [:]
     @Published var odds: [Int: MatchWinnerOdds] = [:]
     @Published var isLoading = false
@@ -20,6 +22,8 @@ class LeagueBettingViewModel: ObservableObject {
     // KO-Modus (Pokal, CL, etc.)
     @Published var allRounds: [String] = []
     @Published var currentRoundIndex: Int = 0
+    // Anzeige-Label der aktuellen KO-Runde (inkl. „Qualifikation – Runde N" für UEFA/UWCL-Quali).
+    @Published var currentRoundLabel: String = ""
 
     // Relegations-Runden (erscheinen nach Spieltag maxMatchday)
     @Published var relegationRounds: [String] = []
@@ -80,6 +84,7 @@ class LeagueBettingViewModel: ObservableObject {
         self.activeLeagues = activeLeagues
         isLoading = true
         errorMessage = nil
+        awaitingMainRound = false
 
         // Virtuelle Relegations-Liga: strukturelle Klassifizierung via classifyRounds + Whitelist
         if leagueID == 9999 {
@@ -109,7 +114,7 @@ class LeagueBettingViewModel: ObservableObject {
                     }
                 }
             }
-            matches = pool.sorted { $0.fixture.date < $1.fixture.date }
+            matches = pool.sortedLiveFirst()
             isLoading = false
             await loadBets()
             await loadOdds()
@@ -117,12 +122,20 @@ class LeagueBettingViewModel: ObservableObject {
         }
 
         if maxMatchday == 0 {
-            // KO-Liga: alle Runden laden, aktuelle bestimmen
-            let rounds = await service.fetchAllRounds(for: leagueID)
+            // KO-Liga: alle tippbaren Runden laden (UEFA-Quali ausgeschlossen), aktuelle bestimmen
+            let rounds = await service.tippableRounds(for: leagueID)
             allRounds = rounds
-            let (currentRound, _) = await service.determineDisplayRound(for: leagueID, maxMatchday: 999)
-            currentRoundIndex = rounds.firstIndex(of: currentRound) ?? max(0, rounds.count - 1)
-            await loadRound(allRounds[safe: currentRoundIndex] ?? currentRound)
+            if rounds.isEmpty {
+                // Hauptrunde noch nicht terminiert (Vorrunde/Quali) → Tippen erst ab der Hauptrunde
+                matches = []
+                awaitingMainRound = true
+            } else {
+                awaitingMainRound = false
+                let (currentRound, _) = await service.determineDisplayRound(for: leagueID, maxMatchday: 999)
+                currentRoundIndex = rounds.firstIndex(of: currentRound) ?? max(0, rounds.count - 1)
+                await loadRound(allRounds[safe: currentRoundIndex] ?? rounds[currentRoundIndex])
+                await refreshRoundLabel()
+            }
         } else {
             let (round, matchday) = await service.determineDisplayRound(for: leagueID, maxMatchday: maxMatchday)
 
@@ -184,23 +197,28 @@ class LeagueBettingViewModel: ObservableObject {
         currentRoundIndex = clamped
         guard let round = allRounds[safe: clamped] else { return }
         await loadRound(round)
+        await refreshRoundLabel()
         await loadBets()
         await loadOdds()
+    }
+
+    /// Setzt `currentRoundLabel`: sofort der normale localizedRoundName, dann ggf. „Qualifikation – Runde N"
+    /// (async), falls es eine laufende UEFA/UWCL-Quali-Runde ist.
+    private func refreshRoundLabel() async {
+        let round = currentRoundName
+        currentRoundLabel = localizedRoundName(round)
+        if let ql = await service.qualifyingRoundLabel(leagueID: leagueID, currentRound: round) {
+            currentRoundLabel = ql
+        }
     }
 
     private func loadRound(_ round: String) async {
         isLoading = true
         errorMessage = nil
-        do {
-            matches = try await service.fetchMatches(for: leagueID, round: round)
-                .sorted { $0.fixture.date < $1.fixture.date }
-        } catch {
-            let msg = (error as? URLError)?.code == .badServerResponse
-                ? "API-Limit erreicht – bitte kurz warten und erneut versuchen."
-                : error.localizedDescription
-            errorMessage = msg
-            matches = []
-        }
+        // Ausfallsichere Variante (Memory- + Disk- + Stale-Fallback) statt roher fetchMatches:
+        // ein transienter Miss (Timeout/429) liefert so keine leere Liste mehr beim ersten Öffnen.
+        matches = await service.fetchMatchesForRoundCached(leagueID, round: round)
+            .sortedLiveFirst()
         isLoading = false
     }
 
@@ -234,20 +252,19 @@ struct LeagueBettingView: View {
     var subtitle: String? = nil
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject var lm: LanguageManager
     @StateObject private var viewModel = LeagueBettingViewModel()
 
     @State private var showBettingPopup = false
+    @State private var showPointsInfo = false
     @State private var selectedMatchForPopup: MatchData?
 
-    @State private var showStandingsSheet = false
-    @State private var showGroupStandingsSheet = false
-    @State private var selectedMatchForLineup: MatchData?
     @State private var selectedMatchForLiveInfo: MatchData?
 
-    private let groupStageLeagueNames: Set<String> = [
-        "Weltmeisterschaft", "Europameisterschaft", "Nations League"
-    ]
+    // Tickt, damit der „Ändern"/„Tippen"-Button am Anpfiff verschwindet, auch wenn die Ansicht offen bleibt.
+    @State private var now = Date()
+    private let clock = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
@@ -261,33 +278,12 @@ struct LeagueBettingView: View {
                                 .frame(width: 40, height: 40).background(Color.oneKickDarkGray).clipShape(Circle())
                         }
                         Spacer()
-                        if !viewModel.isKOLeague {
-                            Button(action: {
-                                HapticManager.instance.impact(style: .light)
-                                showStandingsSheet = true
-                            }) {
-                                Text(lm.t("tipping.table"))
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(.black)
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .background(Color.oneKickNeon)
-                                    .cornerRadius(20)
-                            }
-                        } else if groupStageLeagueNames.contains(leagueName) {
-                            Button(action: {
-                                HapticManager.instance.impact(style: .light)
-                                showGroupStandingsSheet = true
-                            }) {
-                                Text(lm.t("tipping.groups"))
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(.black)
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .background(Color.oneKickNeon)
-                                    .cornerRadius(20)
-                            }
-                        } else {
-                            Color.clear.frame(width: 40, height: 40)
+                        // Punkteberechnung-Info (gleicher Stil wie CommunityView).
+                        Button(action: { showPointsInfo = true }) {
+                            HStack(spacing: 4) { Image(systemName: "info.circle"); Text(lm.t("community.pointsInfo")) }
+                                .font(.caption.bold()).foregroundColor(.oneKickNeon)
                         }
+                        .offset(y: 14)
                     }
                     VStack(spacing: 2) {
                         Text(leagueName).font(.headline).bold().foregroundColor(.white)
@@ -303,7 +299,7 @@ struct LeagueBettingView: View {
                         if viewModel.isKOLeague {
                             // KO-Liga: Runden-Navigation mit Namen
                             VStack(spacing: 8) {
-                                Text("RUNDE").font(.system(size: 10, weight: .bold))
+                                Text(lm.t("leagueBet.round")).font(.system(size: 10, weight: .bold))
                                     .foregroundColor(.oneKickNeon).tracking(1)
                                 HStack(spacing: 20) {
                                     Button(action: {
@@ -314,7 +310,7 @@ struct LeagueBettingView: View {
                                     }
                                     .disabled(viewModel.currentRoundIndex <= 0 || viewModel.isLoading)
 
-                                    Text(localizedRoundName(viewModel.currentRoundName))
+                                    Text(viewModel.currentRoundLabel)
                                         .font(.headline).bold().foregroundColor(.white)
                                         .multilineTextAlignment(.center)
                                         .frame(width: 140)
@@ -333,7 +329,7 @@ struct LeagueBettingView: View {
                             // Reguläre Liga: Spieltag-Navigation (inkl. Relegation nach maxMatchday)
                             VStack(spacing: 8) {
                                 if viewModel.isInRelegation {
-                                    Text("RELEGATION")
+                                    Text(lm.t("leagueBet.relegation"))
                                         .font(.system(size: 10, weight: .bold))
                                         .foregroundColor(.orange).tracking(1)
                                         .padding(.horizontal, 8).padding(.vertical, 3)
@@ -371,7 +367,7 @@ struct LeagueBettingView: View {
                         }
 
                         VStack(spacing: 12) {
-                            Text(viewModel.isKOLeague ? localizedRoundName(viewModel.currentRoundName) : (maxMatchday > 0 ? (viewModel.isInRelegation ? "Relegation · \(viewModel.currentRoundDisplayLabel)" : "Spieltag \(viewModel.currentMatchday)") : "Aktuelle Spiele"))
+                            Text(viewModel.isKOLeague ? viewModel.currentRoundLabel : (maxMatchday > 0 ? (viewModel.isInRelegation ? "Relegation · \(viewModel.currentRoundDisplayLabel)" : "Spieltag \(viewModel.currentMatchday)") : "Aktuelle Spiele"))
                                 .font(.headline).bold().foregroundColor(.white)
                                 .frame(maxWidth: .infinity, alignment: .center)
                                 .padding(.horizontal)
@@ -397,19 +393,26 @@ struct LeagueBettingView: View {
             }
         }
         .navigationBarHidden(true)
-        .sheet(isPresented: $showStandingsSheet) {
-            StandingsSheet(leagueID: leagueID, leagueName: leagueName)
-        }
-        .sheet(isPresented: $showGroupStandingsSheet) {
-            GroupStandingsSheet(leagueID: leagueID, leagueName: leagueName)
-        }
-        .sheet(item: $selectedMatchForLineup) { match in
-            LineupSheet(match: match)
-        }
         .sheet(item: $selectedMatchForLiveInfo) { match in
             LiveMatchView(match: match)
         }
+        .sheet(isPresented: $showPointsInfo) {
+            PointsExplanationView()
+        }
         .onAppear {
+            Task {
+                await viewModel.loadCurrentMatchday(
+                    for: leagueID,
+                    maxMatchday: maxMatchday,
+                    communityId: community.id ?? "",
+                    activeLeagues: Array(community.activeLeagues)
+                )
+            }
+        }
+        .onReceive(clock) { now = $0 }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            now = Date()
             Task {
                 await viewModel.loadCurrentMatchday(
                     for: leagueID,
@@ -426,14 +429,14 @@ struct LeagueBettingView: View {
         if viewModel.isLoading {
             VStack(spacing: 10) {
                 ProgressView().tint(.oneKickNeon)
-                Text("Spiele werden geladen...").font(.caption).foregroundColor(.gray)
+                Text(lm.t("leagueBet.loadingGames")).font(.caption).foregroundColor(.gray)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 40)
 
         } else if let errorMessage = viewModel.errorMessage {
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 40)).foregroundColor(.orange)
-                Text("Konnte keine Spiele laden").font(.headline).bold().foregroundColor(.white)
+                Text(lm.t("leagueBet.loadError")).font(.headline).bold().foregroundColor(.white)
                 Text(errorMessage).font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
                 Button(action: {
                     Task {
@@ -445,7 +448,7 @@ struct LeagueBettingView: View {
                         )
                     }
                 }) {
-                    Text("Erneut versuchen").font(.caption).bold()
+                    Text(lm.t("leagueBet.retry")).font(.caption).bold()
                         .padding(.horizontal, 16).padding(.vertical, 8)
                         .background(Color.oneKickNeon).foregroundColor(.black).cornerRadius(8)
                 }
@@ -456,46 +459,29 @@ struct LeagueBettingView: View {
         } else if viewModel.matches.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "sportscourt").font(.system(size: 40)).foregroundColor(.gray)
-                Text("Keine Spiele gefunden").font(.headline).bold().foregroundColor(.white)
-                Text(maxMatchday > 0
-                     ? "Für Spieltag \(viewModel.currentMatchday) gibt es keine Daten."
-                     : "Aktuell keine Spiele verfügbar.")
+                Text(lm.t("leagueBet.noGames")).font(.headline).bold().foregroundColor(.white)
+                Text(viewModel.awaitingMainRound
+                     ? lm.t("leagueBet.awaitingMainRound")
+                     : (maxMatchday > 0
+                        ? "Für Spieltag \(viewModel.currentMatchday) gibt es keine Daten."
+                        : "Aktuell keine Spiele verfügbar."))
                     .font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal)
 
         } else {
             ForEach(viewModel.matches, id: \.fixture.id) { match in
-                let isLiveMatch = ["1H","2H","HT","ET","P","LIVE"].contains(match.fixture.status.short)
-                VStack(spacing: 6) {
-                    ApiMatchRow(
-                        match: match,
-                        onTapTip: {
-                            selectedMatchForPopup = match
-                            showBettingPopup = true
-                        },
-                        myTip: viewModel.myBets[match.fixture.id],
-                        odds: viewModel.odds[match.fixture.id],
-                        onLiveInfo: isLiveMatch ? { selectedMatchForLiveInfo = match } : nil
-                    )
-
-                    Button(action: {
-                        HapticManager.instance.impact(style: .light)
-                        selectedMatchForLineup = match
-                    }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "person.3.fill")
-                                .font(.system(size: 10))
-                            Text(lm.t("tipping.lineup"))
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .foregroundColor(.gray)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(Color.oneKickDarkGray.opacity(0.5))
-                        .cornerRadius(10)
-                    }
-                }
+                ApiMatchRow(
+                    match: match,
+                    onTapTip: {
+                        selectedMatchForPopup = match
+                        showBettingPopup = true
+                    },
+                    myTip: viewModel.myBets[match.fixture.id],
+                    odds: viewModel.odds[match.fixture.id],
+                    onLiveInfo: { selectedMatchForLiveInfo = match },
+                    now: now
+                )
                 .padding(.horizontal)
             }
         }

@@ -137,9 +137,8 @@ struct LeagueMapper {
     // MLS + Saudi laufen nach Kalenderjahr → season=2026, alle anderen nach Saison-Startjahr
     static func getSeason(for leagueID: Int) -> Int {
         switch leagueID {
-        case 253: return 2026  // MLS
+        case 253: return 2026  // MLS (Kalenderjahr; ab Jan 2027 → 2027)
         case 1:   return 2026  // Weltmeisterschaft 2026
-        case 525: return 2025  // Frauen Champions League 2025/26
         default:  return APIConfig.currentSeason
         }
     }
@@ -266,6 +265,13 @@ struct LeagueMapper {
             case 11...12: return .relegation
             default:     return nil
             }
+        case 2, 3, 848: // Champions / Europa / Conference League — Ligaphase mit 36 Teams
+            switch rank {
+            case 1...8:   return .knockoutDirect     // direkt ins Achtelfinale
+            case 9...24:  return .knockoutPlayoff    // Zwischenrunden-Playoffs
+            case 25...36: return .eliminated
+            default:      return nil
+            }
         case 82: // 1. Frauen-Bundesliga
             switch rank {
             case 1...2:  return .championsLeague
@@ -334,6 +340,10 @@ enum QualificationZone: Hashable {
     case promotionPlayoff
     case relegationPlayoff
     case relegation
+    // UEFA-Ligaphase (36 Teams): direkt weiter / Playoff-Runde / raus
+    case knockoutDirect
+    case knockoutPlayoff
+    case eliminated
 
     var color: Color {
         switch self {
@@ -344,6 +354,9 @@ enum QualificationZone: Hashable {
         case .promotionPlayoff:  return Color(red: 0.6,  green: 0.85, blue: 0.0)
         case .relegationPlayoff: return Color(red: 1.0,  green: 0.65, blue: 0.0)
         case .relegation:        return Color(red: 0.85, green: 0.20, blue: 0.2)
+        case .knockoutDirect:    return Color(red: 0.0,  green: 0.70, blue: 0.48)
+        case .knockoutPlayoff:   return Color(red: 1.0,  green: 0.65, blue: 0.0)
+        case .eliminated:        return Color(red: 0.85, green: 0.20, blue: 0.2)
         }
     }
 
@@ -356,6 +369,9 @@ enum QualificationZone: Hashable {
         case .promotionPlayoff:  return "Aufstiegs-Playoff"
         case .relegationPlayoff: return "Relegations-Playoff"
         case .relegation:        return "Abstieg"
+        case .knockoutDirect:    return "Achtelfinale"
+        case .knockoutPlayoff:   return "Playoffs"
+        case .eliminated:        return "Ausgeschieden"
         }
     }
 }
@@ -373,6 +389,19 @@ class CommunityLeaguesViewModel: ObservableObject {
 
     func load(community: CommunityModel) async {
         guard let cid = community.id else { return }
+
+        // Sofort den letzten bekannten Stand zeigen (kein Popping / kein Neuladen bei Rückkehr) —
+        // die frischen Werte werden unten gebündelt EINMAL gesetzt.
+        let cachedDetail = OpenTipsCache.shared.getDetail(for: cid)
+        if let cachedDetail {
+            openTipsPerLeague = cachedDetail.leagues
+            openBonusTips = cachedDetail.bonus
+        }
+        // counts aus dem Cache vorbelegen → eine Liga, deren Fetch gerade leer/rate-limitiert ist,
+        // behält ihren letzten bekannten Wert statt fälschlich auf 0/leer zu fallen.
+        var counts: [String: Int] = cachedDetail?.leagues ?? [:]
+        var live: Set<String> = []
+
         let bettedIds = await betManager.loadBets(communityId: cid)
         let liveStatuses: Set<String> = ["1H", "2H", "HT", "ET", "P", "LIVE"]
         let playoffKw = ["relegation", "playoff", "play-off", "barrage", "qualifying",
@@ -380,10 +409,11 @@ class CommunityLeaguesViewModel: ObservableObject {
         let intraLeaguePatterns = ["championship round", "relegation round",
                                    "championship group", "relegation group"]
         func isPlayoff(_ round: String, lid: Int = 0) -> Bool {
+            // Nur Ligen mit echtem Relegations-Playoff filtern. UEFA-Quali/MLS/Saudi haben keine
+            // auszuschließende Playoff-Runde → deren „Qualifying"/„Playoff"-Runden sind normale Tipprunden.
+            guard lid != 0, LeagueMapper.hasRelegationPlayoff(leagueID: lid) else { return false }
             let lower = round.lowercased()
-            if !LeagueMapper.hasRelegationPlayoff(leagueID: lid) {
-                if intraLeaguePatterns.contains(where: { lower.contains($0) }) { return false }
-            }
+            if intraLeaguePatterns.contains(where: { lower.contains($0) }) { return false }
             return playoffKw.contains { lower.contains($0) }
         }
         func matchdayNum(_ round: String) -> Int {
@@ -400,11 +430,20 @@ class CommunityLeaguesViewModel: ObservableObject {
             let max = LeagueMapper.getMaxMatchday(for: leagueName)
             let result = await api.determineDisplayRoundWithMatches(for: lid, maxMatchday: max)
 
+            // Gegateter Wettbewerb (UEFA-Quali / Pokal-Vorrunde) ohne tippbare Hauptrunde → das Gate in
+            // _computeDisplayRound liefert einen LEEREN Rundennamen. Autoritativ 0 setzen (NICHT den stale
+            // Cache-Seed behalten). Nur der Gate-Pfad erzeugt ""; Fallbacks liefern immer einen echten Namen.
+            if result.round.isEmpty {
+                counts[leagueName] = 0
+                openTipsPerLeague = counts   // progressiv
+                continue
+            }
+
             func isEffectivelyPlayoff(_ r: String) -> Bool {
+                // Liga ohne echten Relegations-Playoff (UEFA-Quali/MLS/Saudi) → keine auszuschließende Runde.
+                guard LeagueMapper.hasRelegationPlayoff(leagueID: lid) else { return false }
                 let lower = r.lowercased()
-                if !LeagueMapper.hasRelegationPlayoff(leagueID: lid) {
-                    if intraLeaguePatterns.contains(where: { lower.contains($0) }) { return false }
-                }
+                if intraLeaguePatterns.contains(where: { lower.contains($0) }) { return false }
                 return isPlayoff(r, lid: lid) || (max > 0 && matchdayNum(r) > max)
             }
             var classifiedPlayoffRounds: Set<String> = []
@@ -425,23 +464,38 @@ class CommunityLeaguesViewModel: ObservableObject {
             let allMatchesArePlayoff = !result.matches.isEmpty &&
                 result.matches.allSatisfy { isRelegationOrPlayoff($0.league.round ?? result.round) }
             guard !isRelegationOrPlayoff(result.round) && !allMatchesArePlayoff else {
-                openTipsPerLeague[leagueName] = 0
+                counts[leagueName] = 0
                 if LeagueMapper.hasRelegationPlayoff(leagueID: lid) {
                     playoffMatchesByLeagueId[lid] = result.matches
                 }
+                openTipsPerLeague = counts   // progressiv
                 continue
             }
 
-            let open = result.matches.filter {
-                ["NS", "TBD"].contains($0.fixture.status.short) &&
-                !bettedIds.contains($0.fixture.id) &&
-                !isRelegationOrPlayoff($0.league.round ?? "")
+            // Veraltete NS-Fixtures (Status NS, aber Anpfiff > 3h her — alte Saison / nicht aktualisiert)
+            // nicht als offen zählen, damit Detail-Zahl == Übersicht bleibt (keine Fluktuation).
+            let staleCutoff = Date().addingTimeInterval(-3 * 3600)
+            let isoFmt = ISO8601DateFormatter()
+            let open = result.matches.filter { m in
+                guard ["NS", "TBD"].contains(m.fixture.status.short),
+                      !bettedIds.contains(m.fixture.id),
+                      !isRelegationOrPlayoff(m.league.round ?? "") else { return false }
+                if let ko = isoFmt.date(from: m.fixture.date), ko < staleCutoff { return false }
+                return true
             }.count
-            openTipsPerLeague[leagueName] = open
+            // Nur bei echten Fetch-Daten überschreiben — sonst (leerer/rate-limitierter Fetch) den
+            // letzten bekannten Wert aus dem Cache-Seed behalten statt fälschlich auf 0 zu fallen.
+            if !result.matches.isEmpty {
+                counts[leagueName] = open
+            }
 
             if result.matches.contains(where: { liveStatuses.contains($0.fixture.status.short) }) {
-                liveLeagues.insert(leagueName)
+                live.insert(leagueName)
             }
+            // Progressiv: Zähler + Live-Badge dieser Liga sofort sichtbar machen, statt alle erst
+            // am Ende gebündelt (sonst „erst leer, dann nach 10–30 s alles auf einmal").
+            openTipsPerLeague = counts
+            liveLeagues = live
         }
 
         if community.activeLeagues.contains("Relegation") {
@@ -475,27 +529,33 @@ class CommunityLeaguesViewModel: ObservableObject {
                     }.count
                 }
             }
-            openTipsPerLeague["Relegation"] = relegationOpen
+            counts["Relegation"] = relegationOpen
         }
 
-        // Bonus-Tipps zählen (nur für Ligen, deren erster Spieltag noch nicht begonnen hat)
-        if let myId = Auth.auth().currentUser?.uid, let cid = community.id {
+        // Bonus-Tipps zählen (nur für Ligen mit offener Bonus-Freischaltung)
+        var bonusCount = 0
+        if let myId = Auth.auth().currentUser?.uid {
             let bonusManager = BonusBetManager()
             let answers = await bonusManager.loadBonusAnswers(communityId: cid, userId: myId)
-            var bonusCount = 0
             for leagueName in community.activeLeagues where LeagueMapper.getID(for: leagueName) != 9999 {
                 let lid = LeagueMapper.getID(for: leagueName)
                 let maxMd = LeagueMapper.getMaxMatchday(for: leagueName)
-                let result = await api.determineDisplayRoundWithMatches(for: lid, maxMatchday: maxMd)
-                // Bonus nur zählen wenn noch kein Spiel begonnen hat
-                let bonusUnlocked = result.matches.allSatisfy { ["NS", "TBD"].contains($0.fixture.status.short) }
+                // Bonus nur zählen, wenn die Bonus-Freischaltung offen ist — DIESELBE Quelle wie die
+                // Bonus-Sperre (bonusLockedCached), sonst Zähler ≠ tatsächlich editierbare Ligen.
+                let bonusUnlocked = !(await api.bonusLockedCached(leagueID: lid, maxMatchday: maxMd))
                 guard bonusUnlocked else { continue }
                 let activeCatSet = community.activeBonusCats(for: leagueName)
                 let cats = bonusCategoriesForLeague(leagueName, activeCategorySet: activeCatSet)
                 bonusCount += cats.filter { (answers["\(leagueName)|\($0)"] ?? "").isEmpty }.count
             }
-            openBonusTips = bonusCount
         }
+
+        // Frische Werte gebündelt EINMAL setzen (kein Popping) + für sofortiges Anzeigen beim nächsten
+        // Öffnen cachen.
+        openTipsPerLeague = counts
+        liveLeagues = live
+        openBonusTips = bonusCount
+        OpenTipsCache.shared.storeDetail(OpenTipsDetail(leagues: counts, bonus: bonusCount), for: cid)
     }
 }
 
@@ -522,7 +582,7 @@ struct CommunityLeaguesView: View {
                     Spacer()
                     VStack(spacing: 2) {
                         Text(community.name).font(.headline).bold().foregroundColor(.white)
-                        Text("Wettbewerb wählen").font(.caption).foregroundColor(.gray)
+                        Text(LanguageManager.shared.t("commLeagues.chooseCompetition")).font(.caption).foregroundColor(.gray)
                     }
                     Spacer()
                     Color.clear.frame(width: 40, height: 40)
@@ -585,9 +645,9 @@ struct CommunityLeaguesView: View {
                                     .clipShape(Circle())
 
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text("Bonus Tipps")
+                                    Text(LanguageManager.shared.t("bonusTipp.title"))
                                         .font(.headline).foregroundColor(.white)
-                                    Text("Saisontipps abgeben & Extra-Punkte sichern")
+                                    Text(LanguageManager.shared.t("commLeagues.bonusSubtitle"))
                                         .font(.caption).foregroundColor(.gray)
                                 }
 

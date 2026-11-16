@@ -18,10 +18,13 @@ struct BettingPopupView: View {
     @EnvironmentObject var communityManager: CommunityManager
 
     @AppStorage("showOdds") private var showOdds = true
+    @ObservedObject private var lm = LanguageManager.shared
     @State private var homeTip: String = ""
     @State private var awayTip: String = ""
     @State private var isSaving = false
     @State private var inputError = false
+    @State private var kickoffPassed = false
+    @State private var saveError = false
     @State private var onlyThisCommunity = false
 
     private let betManager = BetManager()
@@ -49,7 +52,7 @@ struct BettingPopupView: View {
         let iso = ISO8601DateFormatter()
         guard let date = iso.date(from: match.fixture.date) else { return "" }
         let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "de_DE")
+        fmt.locale = Locale(identifier: lm.currentLanguage)
         fmt.dateFormat = "EE. dd.MM. – HH:mm 'Uhr'"
         return fmt.string(from: date)
     }
@@ -64,7 +67,7 @@ struct BettingPopupView: View {
                 VStack(spacing: 12) {
                     // HEADER
                     VStack(spacing: 4) {
-                        Text("Tipp abgeben")
+                        Text(lm.t("tipping.place"))
                             .font(.title2).bold().foregroundColor(.white)
                         Text(matchDateTime)
                             .font(.caption).foregroundColor(.gray)
@@ -95,8 +98,20 @@ struct BettingPopupView: View {
                     .padding(.vertical, 6)
 
                     if inputError {
-                        Text("Bitte gültige Zahlen eingeben.")
+                        Text(lm.t("betting.invalidInput"))
                             .font(.caption).foregroundColor(.orange)
+                    }
+
+                    if kickoffPassed {
+                        Text(lm.t("betting.kickoffPassed"))
+                            .font(.caption).foregroundColor(.orange)
+                            .multilineTextAlignment(.center)
+                    }
+
+                    if saveError {
+                        Text(lm.t("betting.saveFailed"))
+                            .font(.caption).foregroundColor(.red)
+                            .multilineTextAlignment(.center)
                     }
 
                     // ÜBERGREIFENDES TIPPEN BANNER
@@ -110,7 +125,7 @@ struct BettingPopupView: View {
                             HapticManager.instance.impact(style: .light)
                             isPresented = false
                         }) {
-                            Text("Abbrechen")
+                            Text(lm.t("action.cancel"))
                                 .font(.subheadline).bold().foregroundColor(.white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
@@ -122,7 +137,7 @@ struct BettingPopupView: View {
                                 if isSaving {
                                     ProgressView().tint(.black)
                                 } else {
-                                    Text("Speichern").font(.subheadline).bold().foregroundColor(.black)
+                                    Text(lm.t("action.save")).font(.subheadline).bold().foregroundColor(.black)
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -147,20 +162,36 @@ struct BettingPopupView: View {
             .shadow(color: .black.opacity(0.3), radius: 20)
             .padding(.horizontal, 20)
         }
+        .task { await prefillExistingTip() }
+    }
+
+    /// Vorhandenen Tipp laden und die Felder vorbefüllen, damit beim Ändern der aktuelle
+    /// Stand sichtbar ist (statt leerer Felder → kein Missverständnis „neuer Tipp wird addiert").
+    private func prefillExistingTip() async {
+        guard homeTip.isEmpty, awayTip.isEmpty else { return }
+        let existing: (home: Int, away: Int)?
+        if let league = globalLeague {
+            existing = await GlobalBetManager().loadGlobalBets(league: league)[match.fixture.id]
+        } else {
+            existing = await betManager.loadMyBet(communityId: communityId, fixtureId: match.fixture.id)
+        }
+        guard let bet = existing else { return }
+        homeTip = String(bet.home)
+        awayTip = String(bet.away)
     }
 
     @ViewBuilder
     private var crossCommunityBanner: some View {
         HStack(spacing: 8) {
             communityTile(
-                label: "Community\nübergreifend tippen",
+                label: lm.t("betting.crossCommunity"),
                 active: !onlyThisCommunity
             ) {
                 onlyThisCommunity = false
             }
 
             communityTile(
-                label: "Nur in dieser\nCommunity tippen",
+                label: lm.t("betting.onlyThisCommunity"),
                 active: onlyThisCommunity
             ) {
                 onlyThisCommunity = true
@@ -198,7 +229,7 @@ struct BettingPopupView: View {
             HStack(spacing: 5) {
                 Image(systemName: "chart.bar.fill")
                     .font(.system(size: 10)).foregroundColor(.oneKickNeon)
-                Text("Wettquoten")
+                Text(lm.t("betting.odds"))
                     .font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
                 Spacer()
             }
@@ -222,26 +253,26 @@ struct BettingPopupView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(format: "%.2f", o.home))
                         .font(.system(size: 13, weight: .bold)).foregroundColor(.gray)
-                    Text("Sieg Heim")
+                    Text(lm.t("betting.homeWin"))
                         .font(.system(size: 9)).foregroundColor(.gray.opacity(0.7))
                 }
                 Spacer()
                 VStack(alignment: .center, spacing: 1) {
                     Text(String(format: "%.2f", o.draw))
                         .font(.system(size: 13, weight: .semibold)).foregroundColor(.gray)
-                    Text("Unentschieden")
+                    Text(lm.t("stats.draw"))
                         .font(.system(size: 9)).foregroundColor(.gray.opacity(0.7))
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(String(format: "%.2f", o.away))
                         .font(.system(size: 13, weight: .bold)).foregroundColor(.gray)
-                    Text("Sieg Ausw.")
+                    Text(lm.t("betting.awayWin"))
                         .font(.system(size: 9)).foregroundColor(.gray.opacity(0.7))
                 }
             }
         }
-        Text("Nur zur Information · kein Echtgeld")
+        Text(lm.t("tipping.infoOnly"))
             .font(.system(size: 9)).foregroundColor(.gray.opacity(0.5))
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.top, 2)
@@ -272,7 +303,7 @@ struct BettingPopupView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Fertig") {
+                    Button(lm.t("action.done")) {
                         UIApplication.shared.sendAction(
                             #selector(UIResponder.resignFirstResponder),
                             to: nil, from: nil, for: nil
@@ -291,20 +322,39 @@ struct BettingPopupView: View {
             return
         }
         inputError = false
+
+        // Spicken-Schutz: nach Anpfiff ist kein Tipp mehr erlaubt (Server-Regel lehnt es ohnehin ab).
+        let kickoff = ISO8601DateFormatter().date(from: match.fixture.date) ?? Date()
+        guard Date() < kickoff else {
+            kickoffPassed = true
+            HapticManager.instance.impact(style: .light)
+            return
+        }
+        kickoffPassed = false
+        saveError = false
+
         isSaving = true
         HapticManager.instance.impact(style: .medium)
 
         // Globaler Modus: Tipp nur in der Globalen Community speichern
         if let league = globalLeague {
             Task {
-                try? await GlobalBetManager().saveGlobalBet(
-                    league: league,
-                    fixtureId: match.fixture.id,
-                    homeGoals: home,
-                    awayGoals: away
-                )
-                isPresented = false
-                onSaved?()
+                do {
+                    try await GlobalBetManager().saveGlobalBet(
+                        league: league,
+                        fixtureId: match.fixture.id,
+                        homeGoals: home,
+                        awayGoals: away,
+                        kickoff: kickoff
+                    )
+                    isPresented = false
+                    onSaved?()
+                } catch {
+                    AppLog.error("Globaler Tipp speichern fehlgeschlagen (\(league), Fixture \(match.fixture.id))", error)
+                    isSaving = false
+                    saveError = true
+                    HapticManager.instance.notification(type: .error)
+                }
             }
             return
         }
@@ -313,16 +363,20 @@ struct BettingPopupView: View {
             ? affectedCommunityIds
             : [communityId]
 
-        let kickoff = ISO8601DateFormatter().date(from: match.fixture.date) ?? Date()
-
         Task {
-            await betManager.saveBetToMultipleCommunities(
+            let failed = await betManager.saveBetToMultipleCommunities(
                 fixtureId: match.fixture.id,
                 communityIds: ids,
                 homeGoals: home,
                 awayGoals: away,
                 kickoff: kickoff
             )
+            guard failed.isEmpty else {
+                isSaving = false
+                saveError = true
+                HapticManager.instance.notification(type: .error)
+                return
+            }
             isPresented = false
             onSaved?()
             for cid in ids {
@@ -331,6 +385,20 @@ struct BettingPopupView: View {
                     object: nil,
                     userInfo: ["communityId": cid]
                 )
+            }
+            // Übergreifend in die Globale Community spiegeln, wenn die Liga dort aktiv ist.
+            let leagueName = LeagueMapper.getName(for: match.league.id) ?? match.league.name
+            let globalManager = GlobalBetManager()
+            if await globalManager.myGlobalLeagues().contains(leagueName) {
+                do { try await globalManager.saveGlobalBet(
+                    league: leagueName,
+                    fixtureId: match.fixture.id,
+                    homeGoals: home,
+                    awayGoals: away,
+                    kickoff: kickoff
+                ) } catch {
+                    AppLog.error("Spiegelung in Globale Community fehlgeschlagen (\(leagueName))", error)
+                }
             }
         }
     }

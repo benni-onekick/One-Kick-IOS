@@ -26,21 +26,21 @@ struct CommunityChatView: View {
             inputBar
         }
         .background(Color.oneKickBlack)
-        .alert("Nachricht melden?", isPresented: $showReportAlert, presenting: reportTarget) { msg in
-            Button("Melden", role: .destructive) {
+        .alert(LanguageManager.shared.t("chat.reportTitle"), isPresented: $showReportAlert, presenting: reportTarget) { msg in
+            Button(LanguageManager.shared.t("action.report"), role: .destructive) {
                 viewModel.reportMessage(communityId: communityId, messageId: msg.id)
             }
-            Button("Abbrechen", role: .cancel) {}
+            Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
         } message: { _ in
-            Text("Diese Nachricht wird als unangemessen markiert.")
+            Text(LanguageManager.shared.t("chat.reportMsg"))
         }
-        .alert("Nutzer blockieren?", isPresented: $showBlockAlert, presenting: blockTarget) { msg in
-            Button("Blockieren", role: .destructive) {
+        .alert(LanguageManager.shared.t("chat.blockTitle"), isPresented: $showBlockAlert, presenting: blockTarget) { msg in
+            Button(LanguageManager.shared.t("action.block"), role: .destructive) {
                 Task { await viewModel.blockUser(uid: msg.userId) }
             }
-            Button("Abbrechen", role: .cancel) {}
+            Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
         } message: { msg in
-            Text("Du siehst keine Nachrichten von \(msg.displayName) mehr.")
+            Text(String(format: LanguageManager.shared.t("chat.blockMsg"), msg.displayName))
         }
         .task { await viewModel.loadBlockedUsers() }
         .sheet(isPresented: $showCreatePoll) {
@@ -63,9 +63,9 @@ struct CommunityChatView: View {
             Spacer()
             VStack(spacing: 12) {
                 Text("💬").font(.system(size: 40))
-                Text("Noch keine Nachrichten")
+                Text(LanguageManager.shared.t("chat.empty"))
                     .font(.system(size: 15, weight: .medium)).foregroundColor(.gray)
-                Text("Startet die Diskussion!")
+                Text(LanguageManager.shared.t("chat.emptyDesc"))
                     .font(.caption).foregroundColor(.gray.opacity(0.6))
             }
             Spacer()
@@ -92,13 +92,13 @@ struct CommunityChatView: View {
                                                 reportTarget = msg
                                                 showReportAlert = true
                                             } label: {
-                                                Label("Melden", systemImage: "flag")
+                                                Label(LanguageManager.shared.t("action.report"), systemImage: "flag")
                                             }
                                             Button(role: .destructive) {
                                                 blockTarget = msg
                                                 showBlockAlert = true
                                             } label: {
-                                                Label("Nutzer blockieren", systemImage: "person.crop.circle.badge.xmark")
+                                                Label(LanguageManager.shared.t("chat.blockUser"), systemImage: "person.crop.circle.badge.xmark")
                                             }
                                         }
                                     }
@@ -112,9 +112,11 @@ struct CommunityChatView: View {
                     if let last = viewModel.messages.last {
                         withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
                     }
+                    ChatUnreadManager.shared.markRead(communityId)   // neue Nachrichten beim Lesen = gelesen
                 }
                 .onAppear {
                     if let last = viewModel.messages.last { proxy.scrollTo(last.id, anchor: .bottom) }
+                    ChatUnreadManager.shared.markRead(communityId)   // Chat geöffnet → Badge zurücksetzen
                 }
             }
         }
@@ -125,7 +127,7 @@ struct CommunityChatView: View {
     private var inputBar: some View {
         VStack(spacing: 0) {
             if profanityError {
-                Text("Dieser Begriff ist nicht erlaubt.")
+                Text(LanguageManager.shared.t("chat.termNotAllowed"))
                     .font(.caption).foregroundColor(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.vertical, 6)
@@ -162,7 +164,7 @@ struct CommunityChatView: View {
 
                 ZStack(alignment: .topLeading) {
                     if inputText.isEmpty {
-                        Text("Nachricht...")
+                        Text(LanguageManager.shared.t("chat.messagePlaceholder"))
                             .foregroundColor(.gray).font(.system(size: 14))
                             .padding(.top, 8).padding(.leading, 4)
                     }

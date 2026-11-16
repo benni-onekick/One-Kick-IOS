@@ -29,7 +29,7 @@ struct GlobalCommunityLeagueSelectionView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Wähle die Ligen, für die du im globalen Ranking mitspielen möchtest.")
+                        Text(LanguageManager.shared.t("globalSel.chooseLeagues"))
                             .font(.caption)
                             .foregroundColor(.gray)
                             .padding(.horizontal)
@@ -84,28 +84,28 @@ struct GlobalCommunityLeagueSelectionView: View {
                     }
                 }
             }
-            .navigationTitle("Globale Community")
+            .navigationTitle(LanguageManager.shared.t("community.global"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { dismiss() }.foregroundColor(.white)
+                    Button(LanguageManager.shared.t("action.cancel")) { dismiss() }.foregroundColor(.white)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: save) {
                         if isSaving { ProgressView().tint(.oneKickNeon).scaleEffect(0.8) }
-                        else { Text("Speichern").bold().foregroundColor(.oneKickNeon) }
+                        else { Text(LanguageManager.shared.t("action.save")).bold().foregroundColor(.oneKickNeon) }
                     }
                     .disabled(isSaving)
                 }
             }
             .alert("Liga entfernen?", isPresented: $showRemoveAlert) {
-                Button("Entfernen", role: .destructive) {
+                Button(LanguageManager.shared.t("settings.remove"), role: .destructive) {
                     selected.remove(leagueToRemove)
                 }
-                Button("Abbrechen", role: .cancel) {}
+                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
             } message: {
-                Text("Deine Punkte für \"\(leagueToRemove)\" werden aus der Globalen Community entfernt. Beim erneuten Hinzufügen startest du bei 0 Punkten.")
+                Text(String(format: LanguageManager.shared.t("globalSel.removeConfirm"), leagueToRemove))
             }
         }
         .task {

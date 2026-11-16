@@ -7,10 +7,18 @@
 //
 
 import SwiftUI
+import Combine
+import FirebaseAuth
 
 struct GlobalLeagueBettingView: View {
     let leagueName: String
     @ObservedObject var globalVM: GlobalCommunityViewModel
+    /// Wenn gesetzt: read-only Ansicht der Tipps dieses Mitglieds (Fremd-Ansicht aus der Rangliste).
+    var viewingUserId: String? = nil
+    var viewingName: String? = nil
+    private var isViewingOther: Bool { viewingUserId != nil }
+    /// Beim Ansehen des eigenen Eintrags greift der Spicken-Filter nicht.
+    private var isSelf: Bool { viewingUserId == Auth.auth().currentUser?.uid }
 
     private let api = APIFootballService()
     private var leagueID: Int { LeagueMapper.getID(for: leagueName) }
@@ -24,9 +32,16 @@ struct GlobalLeagueBettingView: View {
     @State private var allRounds: [String] = []  // KO
     @State private var currentRoundIndex = 0
     @State private var currentRoundName = ""
+    @State private var currentRoundLabel = ""
     @State private var isLoading = true
     @State private var showPopup = false
     @State private var selectedMatch: MatchData?
+    @State private var selectedMatchForLiveInfo: MatchData?
+
+    // Tickt, damit der „Ändern"/„Tippen"-Button am Anpfiff verschwindet, auch wenn die Ansicht offen bleibt.
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var now = Date()
+    private let clock = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
@@ -42,18 +57,25 @@ struct GlobalLeagueBettingView: View {
                     } else if matches.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "sportscourt").font(.system(size: 40)).foregroundColor(.gray)
-                            Text("Keine Spiele gefunden").font(.headline).bold().foregroundColor(.white)
+                            Text(LanguageManager.shared.t("leagueBet.noGames")).font(.headline).bold().foregroundColor(.white)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 40)
                     } else {
                         ForEach(matches, id: \.fixture.id) { match in
+                            let started = !["NS", "TBD"].contains(match.fixture.status.short)
                             ApiMatchRow(
                                 match: match,
-                                onTapTip: {
+                                onTapTip: isViewingOther ? nil : {
                                     selectedMatch = match
                                     showPopup = true
                                 },
-                                myTip: myBets[match.fixture.id]
+                                // Fremd-Ansicht: Tipp erst ab Anpfiff sichtbar (Spicken-Schutz);
+                                // eigener Eintrag bleibt immer sichtbar.
+                                myTip: (isViewingOther && !isSelf)
+                                    ? (started ? myBets[match.fixture.id] : nil)
+                                    : myBets[match.fixture.id],
+                                onLiveInfo: { selectedMatchForLiveInfo = match },
+                                now: now
                             )
                             .padding(.horizontal, 16)
                         }
@@ -79,6 +101,15 @@ struct GlobalLeagueBettingView: View {
             }
         }
         .task { await loadCurrent() }
+        .onReceive(clock) { now = $0 }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            now = Date()
+            Task { await loadCurrent() }
+        }
+        .sheet(item: $selectedMatchForLiveInfo) { LiveMatchView(match: $0) }
+        .navigationTitle(isViewingOther ? (viewingName ?? "Tipps") : leagueName)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Navigation Header
@@ -91,7 +122,7 @@ struct GlobalLeagueBettingView: View {
                     CircleButton(icon: "chevron.left", enabled: currentRoundIndex > 0)
                 }.disabled(currentRoundIndex <= 0 || isLoading)
 
-                Text(localizedRoundName(currentRoundName))
+                Text(currentRoundLabel)
                     .font(.headline).bold().foregroundColor(.white)
                     .multilineTextAlignment(.center).frame(minWidth: 140)
 
@@ -102,14 +133,14 @@ struct GlobalLeagueBettingView: View {
             .padding(.vertical, 10)
         } else {
             VStack(spacing: 8) {
-                Text("SPIELTAG").font(.system(size: 10, weight: .bold))
+                Text(LanguageManager.shared.t("league.matchdayHeader")).font(.system(size: 10, weight: .bold))
                     .foregroundColor(.oneKickNeon).tracking(1)
                 HStack(spacing: 20) {
                     Button(action: { Task { await loadMatchday(currentMatchday - 1) } }) {
                         CircleButton(icon: "chevron.left", enabled: currentMatchday > 1)
                     }.disabled(currentMatchday <= 1 || isLoading)
 
-                    Text("Spieltag \(currentMatchday)")
+                    Text("\(LanguageManager.shared.t("tipping.matchday")) \(currentMatchday)")
                         .font(.headline).bold().foregroundColor(.white)
                         .frame(width: 120)
 
@@ -126,19 +157,22 @@ struct GlobalLeagueBettingView: View {
 
     private func loadCurrent() async {
         isLoading = true
-        myBets = await globalVM.loadGlobalBets(for: leagueName)
+        myBets = isViewingOther
+            ? await globalVM.loadGlobalBets(for: leagueName, userId: viewingUserId!)
+            : await globalVM.loadGlobalBets(for: leagueName)
         if isKO {
             allRounds = await api.fetchAllRounds(for: leagueID)
             let (round, _) = await api.determineDisplayRound(for: leagueID, maxMatchday: 999)
             currentRoundIndex = allRounds.firstIndex(of: round) ?? max(0, allRounds.count - 1)
             currentRoundName = allRounds[safe: currentRoundIndex] ?? round
             matches = ((try? await api.fetchMatches(for: leagueID, round: currentRoundName)) ?? [])
-                .sorted { $0.fixture.date < $1.fixture.date }
+                .sortedLiveFirst()
+            await refreshRoundLabel()
         } else {
             let r = await api.determineDisplayRoundWithMatches(for: leagueID, maxMatchday: maxMatchday)
             currentMatchday = r.matchday
             roundTemplate = r.round.replacingOccurrences(of: "\(r.matchday)", with: "{n}")
-            matches = r.matches.sorted { $0.fixture.date < $1.fixture.date }
+            matches = r.matches.sortedLiveFirst()
         }
         isLoading = false
     }
@@ -149,7 +183,7 @@ struct GlobalLeagueBettingView: View {
         isLoading = true
         let round = roundTemplate.replacingOccurrences(of: "{n}", with: "\(clamped)")
         matches = ((try? await api.fetchMatches(for: leagueID, round: round)) ?? [])
-            .sorted { $0.fixture.date < $1.fixture.date }
+            .sortedLiveFirst()
         isLoading = false
     }
 
@@ -160,7 +194,16 @@ struct GlobalLeagueBettingView: View {
         currentRoundName = round
         isLoading = true
         matches = ((try? await api.fetchMatches(for: leagueID, round: round)) ?? [])
-            .sorted { $0.fixture.date < $1.fixture.date }
+            .sortedLiveFirst()
+        await refreshRoundLabel()
         isLoading = false
+    }
+
+    /// Setzt `currentRoundLabel`: normaler localizedRoundName, bei laufender UEFA/UWCL-Quali „Qualifikation – Runde N".
+    private func refreshRoundLabel() async {
+        currentRoundLabel = localizedRoundName(currentRoundName)
+        if let ql = await api.qualifyingRoundLabel(leagueID: leagueID, currentRound: currentRoundName) {
+            currentRoundLabel = ql
+        }
     }
 }

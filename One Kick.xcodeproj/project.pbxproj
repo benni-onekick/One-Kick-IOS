@@ -12,9 +12,11 @@
 		B307BD502FBB0D6500E776C0 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B307BD4F2FBB0D6400E776C0 /* UserNotifications.framework */; };
 		B307BD522FBB0D6500E776C0 /* UserNotificationsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B307BD512FBB0D6500E776C0 /* UserNotificationsUI.framework */; };
 		B307BD5C2FBB0D6500E776C0 /* TipNotificationExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B307BD4D2FBB0D6400E776C0 /* TipNotificationExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B355B3EF30A9C15800DA6FA2 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = B355B3EE30A9C15800DA6FA2 /* FirebaseCrashlytics */; };
 		B3A10A0B2FCECCAC006E655D /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = B3A10A0A2FCECCAC006E655D /* FirebaseMessaging */; };
 		B3D60F962FD08C60008D2757 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = B3D60F952FD08C60008D2757 /* GoogleSignIn */; };
 		B3D60F982FD08C60008D2757 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = B3D60F972FD08C60008D2757 /* GoogleSignInSwift */; };
+		B3F576702FEBC52B008CC9D2 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = B3F5766F2FEBC52B008CC9D2 /* FirebaseAnalytics */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -24,6 +26,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = B307BD4C2FBB0D6400E776C0;
 			remoteInfo = TipNotificationExtension;
+		};
+		B355B4DF30AB031000DA6FA2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B3FBDA302EF02BCC00198DD6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B3FBDA372EF02BCC00198DD6;
+			remoteInfo = "One Kick";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -45,6 +54,8 @@
 		B307BD4D2FBB0D6400E776C0 /* TipNotificationExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TipNotificationExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B307BD4F2FBB0D6400E776C0 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
 		B307BD512FBB0D6500E776C0 /* UserNotificationsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotificationsUI.framework; path = System/Library/Frameworks/UserNotificationsUI.framework; sourceTree = SDKROOT; };
+		B355B4DB30AB030F00DA6FA2 /* One KickTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "One KickTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B3F481902FE007EE00E84589 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		B3FBDA382EF02BCC00198DD6 /* One Kick.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "One Kick.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		B3FBDA992EF09ABC00198DD6 /* firestore.rules */ = {isa = PBXFileReference; lastKnownFileType = text; path = firestore.rules; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -68,6 +79,11 @@
 			path = TipNotificationExtension;
 			sourceTree = "<group>";
 		};
+		B355B4DC30AB031000DA6FA2 /* One KickTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "One KickTests";
+			sourceTree = "<group>";
+		};
 		B3FBDA3A2EF02BCC00198DD6 /* One Kick */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "One Kick";
@@ -85,12 +101,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B355B4D830AB030F00DA6FA2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B3FBDA352EF02BCC00198DD6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				B3D60F982FD08C60008D2757 /* GoogleSignInSwift in Frameworks */,
 				B3A10A0B2FCECCAC006E655D /* FirebaseMessaging in Frameworks */,
+				B3F576702FEBC52B008CC9D2 /* FirebaseAnalytics in Frameworks */,
+				B355B3EF30A9C15800DA6FA2 /* FirebaseCrashlytics in Frameworks */,
 				B3D60F962FD08C60008D2757 /* GoogleSignIn in Frameworks */,
 				B30569372F76F50E0018A25F /* FirebaseAuth in Frameworks */,
 				B30569392F76F50E0018A25F /* FirebaseFirestore in Frameworks */,
@@ -112,9 +137,11 @@
 		B3FBDA2F2EF02BCC00198DD6 = {
 			isa = PBXGroup;
 			children = (
+				B3F481902FE007EE00E84589 /* Secrets.xcconfig */,
 				B3FBDA992EF09ABC00198DD6 /* firestore.rules */,
 				B3FBDA3A2EF02BCC00198DD6 /* One Kick */,
 				B307BD532FBB0D6500E776C0 /* TipNotificationExtension */,
+				B355B4DC30AB031000DA6FA2 /* One KickTests */,
 				B307BD4E2FBB0D6400E776C0 /* Frameworks */,
 				B3FBDA392EF02BCC00198DD6 /* Products */,
 			);
@@ -125,6 +152,7 @@
 			children = (
 				B3FBDA382EF02BCC00198DD6 /* One Kick.app */,
 				B307BD4D2FBB0D6400E776C0 /* TipNotificationExtension.appex */,
+				B355B4DB30AB030F00DA6FA2 /* One KickTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -154,6 +182,29 @@
 			productReference = B307BD4D2FBB0D6400E776C0 /* TipNotificationExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B355B4DA30AB030F00DA6FA2 /* One KickTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B355B4E330AB031000DA6FA2 /* Build configuration list for PBXNativeTarget "One KickTests" */;
+			buildPhases = (
+				B355B4D730AB030F00DA6FA2 /* Sources */,
+				B355B4D830AB030F00DA6FA2 /* Frameworks */,
+				B355B4D930AB030F00DA6FA2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B355B4E030AB031000DA6FA2 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B355B4DC30AB031000DA6FA2 /* One KickTests */,
+			);
+			name = "One KickTests";
+			packageProductDependencies = (
+			);
+			productName = "One KickTests";
+			productReference = B355B4DB30AB030F00DA6FA2 /* One KickTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		B3FBDA372EF02BCC00198DD6 /* One Kick */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = B3FBDA432EF02BCE00198DD6 /* Build configuration list for PBXNativeTarget "One Kick" */;
@@ -178,6 +229,8 @@
 				B3A10A0A2FCECCAC006E655D /* FirebaseMessaging */,
 				B3D60F952FD08C60008D2757 /* GoogleSignIn */,
 				B3D60F972FD08C60008D2757 /* GoogleSignInSwift */,
+				B3F5766F2FEBC52B008CC9D2 /* FirebaseAnalytics */,
+				B355B3EE30A9C15800DA6FA2 /* FirebaseCrashlytics */,
 			);
 			productName = "One Kick";
 			productReference = B3FBDA382EF02BCC00198DD6 /* One Kick.app */;
@@ -190,11 +243,15 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2650;
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2610;
 				TargetAttributes = {
 					B307BD4C2FBB0D6400E776C0 = {
 						CreatedOnToolsVersion = 26.5;
+					};
+					B355B4DA30AB030F00DA6FA2 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = B3FBDA372EF02BCC00198DD6;
 					};
 					B3FBDA372EF02BCC00198DD6 = {
 						CreatedOnToolsVersion = 26.1.1;
@@ -227,12 +284,20 @@
 			targets = (
 				B3FBDA372EF02BCC00198DD6 /* One Kick */,
 				B307BD4C2FBB0D6400E776C0 /* TipNotificationExtension */,
+				B355B4DA30AB030F00DA6FA2 /* One KickTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B307BD4B2FBB0D6400E776C0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B355B4D930AB030F00DA6FA2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -256,6 +321,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B355B4D730AB030F00DA6FA2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B3FBDA342EF02BCC00198DD6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -271,6 +343,11 @@
 			target = B307BD4C2FBB0D6400E776C0 /* TipNotificationExtension */;
 			targetProxy = B307BD5A2FBB0D6500E776C0 /* PBXContainerItemProxy */;
 		};
+		B355B4E030AB031000DA6FA2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B3FBDA372EF02BCC00198DD6 /* One Kick */;
+			targetProxy = B355B4DF30AB031000DA6FA2 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -279,19 +356,19 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TipNotificationExtension/TipNotificationExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TipNotificationExtension/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TipNotificationExtension;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.17;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick.TipNotificationExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -308,19 +385,19 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TipNotificationExtension/TipNotificationExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TipNotificationExtension/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TipNotificationExtension;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.17;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick.TipNotificationExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -329,6 +406,48 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B355B4E130AB031000DA6FA2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-KickTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/One Kick.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/One Kick";
+			};
+			name = Debug;
+		};
+		B355B4E230AB031000DA6FA2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-KickTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/One Kick.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/One Kick";
 			};
 			name = Release;
 		};
@@ -453,12 +572,13 @@
 		};
 		B3FBDA442EF02BCE00198DD6 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B3F481902FE007EE00E84589 /* Secrets.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "One Kick/One Kick.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -474,7 +594,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.17;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -488,12 +608,13 @@
 		};
 		B3FBDA452EF02BCE00198DD6 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B3F481902FE007EE00E84589 /* Secrets.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "One Kick/One Kick.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -509,13 +630,14 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.17;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -529,6 +651,15 @@
 			buildConfigurations = (
 				B307BD5F2FBB0D6500E776C0 /* Debug */,
 				B307BD602FBB0D6500E776C0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B355B4E330AB031000DA6FA2 /* Build configuration list for PBXNativeTarget "One KickTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B355B4E130AB031000DA6FA2 /* Debug */,
+				B355B4E230AB031000DA6FA2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -583,6 +714,11 @@
 			package = B30569352F76F50E0018A25F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFirestore;
 		};
+		B355B3EE30A9C15800DA6FA2 /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B30569352F76F50E0018A25F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
 		B3A10A0A2FCECCAC006E655D /* FirebaseMessaging */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B30569352F76F50E0018A25F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
@@ -597,6 +733,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B3D60F942FD08C60008D2757 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignInSwift;
+		};
+		B3F5766F2FEBC52B008CC9D2 /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B30569352F76F50E0018A25F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -21,7 +21,9 @@ struct CreateCommunityForm: View {
     var onLogoTap: () -> Void
     var onLeaguesTap: () -> Void
     var onBonusCategoriesTap: () -> Void
-    
+
+    @ObservedObject private var lm = LanguageManager.shared
+
     var body: some View {
         ScrollView {
             VStack(spacing: 25) {
@@ -65,11 +67,11 @@ struct CreateCommunityForm: View {
                 
                 // 2. NAME EINGABE
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Name der Liga")
+                    Text(lm.t("createForm.nameLabel"))
                         .font(.caption).foregroundColor(.gray)
                         .padding(.leading, 4)
-                    
-                    TextField("z.B. Stammtisch Kickers", text: $groupName)
+
+                    TextField(lm.t("createForm.namePlaceholder"), text: $groupName)
                         .padding()
                         .background(Color.oneKickDarkGray)
                         .cornerRadius(12)
@@ -80,7 +82,7 @@ struct CreateCommunityForm: View {
                 
                 // 3. WETTBEWERBE WÄHLEN
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Wettbewerbe")
+                    Text(lm.t("createForm.competitions"))
                         .font(.caption).foregroundColor(.gray)
                         .padding(.leading, 4)
                     
@@ -90,12 +92,12 @@ struct CreateCommunityForm: View {
                     }) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Wettbewerbe auswählen")
+                                Text(lm.t("createForm.selectCompetitions"))
                                     .font(.headline)
                                     .foregroundColor(.white)
-                                
+
                                 // Zeigt an, wie viele gewählt wurden
-                                Text(selectedLeagues.isEmpty ? "Keine ausgewählt" : "\(selectedLeagues.count) ausgewählt")
+                                Text(selectedLeagues.isEmpty ? lm.t("createForm.noneSelected") : "\(selectedLeagues.count) \(lm.t("createForm.selectedSuffix"))")
                                     .font(.caption)
                                     .foregroundColor(.oneKickNeon)
                             }
@@ -112,7 +114,7 @@ struct CreateCommunityForm: View {
                 
                 // 4. BONUS-TIPPS WÄHLEN
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Bonus-Tipps")
+                    Text(lm.t("createForm.bonusTips"))
                         .font(.caption).foregroundColor(.gray)
                         .padding(.leading, 4)
 
@@ -122,12 +124,12 @@ struct CreateCommunityForm: View {
                     }) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Bonus-Kategorien auswählen")
+                                Text(lm.t("createForm.selectBonusCats"))
                                     .font(.headline)
                                     .foregroundColor(.white)
                                 Text(selectedBonusCategories.isEmpty
-                                     ? "Keine aktiv"
-                                     : "\(selectedBonusCategories.count) aktiv")
+                                     ? lm.t("createForm.noneActive")
+                                     : "\(selectedBonusCategories.count) \(lm.t("createForm.activeSuffix"))")
                                     .font(.caption)
                                     .foregroundColor(.oneKickNeon)
                             }
@@ -144,11 +146,11 @@ struct CreateCommunityForm: View {
 
                 // 5. EINSATZ (Optionales Feld)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Einsatz (Optional)")
+                    Text(lm.t("createForm.stakeLabel"))
                         .font(.caption).foregroundColor(.gray)
                         .padding(.leading, 4)
-                    
-                    TextField("z.B. Ein Kasten Bier", text: $groupStake)
+
+                    TextField(lm.t("createForm.stakePlaceholder"), text: $groupStake)
                         .padding()
                         .background(Color.oneKickDarkGray)
                         .cornerRadius(12)

@@ -125,7 +125,7 @@ struct BadgePickerSheet: View {
                                 Image(systemName: "trophy").font(.system(size: 40)).foregroundColor(.gray)
                                 Text(lm.t("badge.noneYet"))
                                     .font(.subheadline).foregroundColor(.gray)
-                                Text("Tippe mehr, erreiche Serien und erziele exakte Tipps um Badges zu verdienen.")
+                                Text(lm.t("badge.earnHint"))
                                     .font(.caption).foregroundColor(.gray.opacity(0.7))
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal)
@@ -263,7 +263,7 @@ struct BadgeUnlockedToast: View {
         HStack(spacing: 12) {
             BadgeIcon(badge: badge, size: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Badge freigeschaltet!")
+                Text(LanguageManager.shared.t("badge.unlockedToast"))
                     .font(.caption.bold()).foregroundColor(.oneKickNeon)
                 Text(badge.name)
                     .font(.subheadline.bold()).foregroundColor(.white)

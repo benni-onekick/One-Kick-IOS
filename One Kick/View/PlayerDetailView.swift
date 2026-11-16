@@ -24,7 +24,7 @@ struct LeagueLeaderboardView: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     HStack {
-                        Text("Tabelle")
+                        Text(LanguageManager.shared.t("tipping.table"))
                             .font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
                             .tracking(1).textCase(.uppercase)
                         if hasLive { LiveBadge() }
@@ -37,8 +37,8 @@ struct LeagueLeaderboardView: View {
                     if rankings.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "person.3").font(.system(size: 40)).foregroundColor(.gray)
-                            Text("Noch keine Tipps").font(.headline).foregroundColor(.white)
-                            Text("Hier erscheint die Ligatabelle, sobald Tipps abgegeben wurden.")
+                            Text(LanguageManager.shared.t("punkteview.noTips")).font(.headline).foregroundColor(.white)
+                            Text(LanguageManager.shared.t("playerDetail.emptyTable"))
                                 .font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 60).padding(.horizontal)
@@ -102,7 +102,7 @@ struct LeagueLeaderboardView: View {
                 Text("\(entry.totalPoints)")
                     .font(.system(size: 18, weight: .black))
                     .foregroundColor(isCurrentUser ? .oneKickNeon : .white)
-                Text("Pkt")
+                Text(LanguageManager.shared.t("general.pts"))
                     .font(.system(size: 10, weight: .bold)).foregroundColor(.gray)
             }
 
@@ -173,7 +173,7 @@ struct PlayerDetailView: View {
 
             Spacer()
 
-            Text("\(league.points) Pkt")
+            Text("\(league.points) \(LanguageManager.shared.t("general.pts"))")
                 .font(.subheadline).bold()
                 .foregroundColor(.oneKickNeon)
 
@@ -205,7 +205,7 @@ struct PlayerDetailView: View {
                         Text(entry.displayName)
                             .font(.title2).bold()
                             .foregroundColor(isCurrentUser ? .oneKickNeon : .white)
-                        Text("\(entry.totalPoints) Punkte gesamt")
+                        Text(String(format: LanguageManager.shared.t("playerDetail.totalPointsX"), entry.totalPoints))
                             .font(.subheadline).foregroundColor(.gray)
 
                         if !userSelectedBadges.isEmpty {
@@ -220,7 +220,7 @@ struct PlayerDetailView: View {
                     }
 
                     HStack {
-                        Text("Ligen")
+                        Text(LanguageManager.shared.t("punkteview.leagues"))
                             .font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
                             .tracking(1).textCase(.uppercase)
                         Spacer()
@@ -305,7 +305,7 @@ struct PlayerMatchTipsView: View {
         }
         // Innerhalb einer Runde chronologisch (Fr → Sa → So), Runden aufsteigend
         // Leere Runden werden herausgefiltert (API-Platzhalter ohne Spiele)
-        return dict.map { (round: $0.key, matches: $0.value.sorted { $0.fixture.date < $1.fixture.date }) }
+        return dict.map { (round: $0.key, matches: $0.value.sortedLiveFirst()) }
                    .filter { !$0.matches.isEmpty }
                    .sorted { roundNumber($0.round) < roundNumber($1.round) }
     }
@@ -361,7 +361,7 @@ struct PlayerMatchTipsView: View {
                     } else if grouped.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "sportscourt").font(.system(size: 40)).foregroundColor(.gray)
-                            Text("Keine Spiele gefunden")
+                            Text(LanguageManager.shared.t("leagueBet.noGames"))
                                 .font(.headline).foregroundColor(.white)
                             Text(loadFailed
                                  ? "Daten konnten nicht geladen werden."
@@ -372,7 +372,7 @@ struct PlayerMatchTipsView: View {
                                 Button(action: {
                                     Task { await loadAllMatches() }
                                 }) {
-                                    Text("Erneut versuchen")
+                                    Text(LanguageManager.shared.t("leagueBet.retry"))
                                         .font(.caption.bold())
                                         .padding(.horizontal, 16).padding(.vertical, 8)
                                         .background(Color.oneKickNeon)
@@ -387,14 +387,14 @@ struct PlayerMatchTipsView: View {
                         // Spieltag-Navigation
                         VStack(spacing: 8) {
                             if currentRoundIsRelegation {
-                                Text("RELEGATION")
+                                Text(LanguageManager.shared.t("leagueBet.relegation"))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundColor(.orange).tracking(1)
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(Color.orange.opacity(0.15))
                                     .cornerRadius(6)
                             } else {
-                                Text("SPIELTAG")
+                                Text(LanguageManager.shared.t("league.matchdayHeader"))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundColor(.oneKickNeon).tracking(1)
                             }
@@ -453,21 +453,30 @@ struct PlayerMatchTipsView: View {
         isLoading = true
         loadFailed = false
         let lid = LeagueMapper.getID(for: leagueName)
-        let from = "\(APIConfig.currentSeason)-01-01"
-        // Saison-Ende: API liefert nur season=currentSeason Spiele – erweitertes Datum ist safe
-        let to = "\(APIConfig.currentSeason + 1)-06-30"
+        let max = LeagueMapper.getMaxMatchday(for: leagueName)
 
-        // Parallel: historische Matches + kommende Runden (Relegation-Rückspiel etc.)
-        async let historical = api.fetchMatchesByDateRange(for: lid, from: from, to: to)
-        async let upcoming = api.fetchCurrentAndUpcomingMatches(for: lid)
-        let (hist, upc) = await (historical, upcoming)
-
+        // ALLE Spiele laden (auch ungetippte). KO/Turnier (z. B. WM) pro Runde – zuverlässig & gecacht,
+        // weil fetchAllSeasonFixtures dort unvollständig/stale sein kann. Liga: Saison-Fixtures.
         var merged: [Int: MatchData] = [:]
-        for m in hist { merged[m.fixture.id] = m }
-        for m in upc  { merged[m.fixture.id] = m }  // upcoming überschreibt mit frischeren Daten
+        if max == 0 {
+            for round in await api.fetchAllRounds(for: lid) {
+                for m in await api.fetchMatchesForRoundCached(lid, round: round) { merged[m.fixture.id] = m }
+            }
+        } else {
+            for m in await api.fetchAllSeasonFixtures(for: lid) { merged[m.fixture.id] = m }
+        }
         allLeagueMatches = Array(merged.values)
         loadFailed = allLeagueMatches.isEmpty
         isLoading = false
+
+        // Standardmäßig den AKTUELLEN Spieltag öffnen (nicht den letzten geladenen) –
+        // nur beim ersten Laden, damit manuelles Blättern nicht überschrieben wird.
+        if currentGroupIndex == nil {
+            let (currentRound, _) = await api.determineDisplayRound(for: lid, maxMatchday: max == 0 ? 999 : max)
+            if let idx = grouped.firstIndex(where: { $0.round == currentRound }) {
+                currentGroupIndex = idx
+            }
+        }
     }
 }
 

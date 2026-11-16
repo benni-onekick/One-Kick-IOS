@@ -11,10 +11,18 @@ service cloud.firestore {
     }
 
     // GLOBALE COMMUNITY – Tipps (jeder liest die Liga, schreibt nur eigene Tipps)
+    // Spicken-Schutz wie bei Community-Tipps: nur vor Anpfiff setzen/ändern.
     match /globalCommunityBets/{leagueKey}/bets/{betId} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-                            && request.resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.kickoff is timestamp
+                    && request.time < request.resource.data.kickoff;
+      allow update: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && resource.data.kickoff is timestamp
+                    && request.time < resource.data.kickoff
+                    && request.resource.data.kickoff == resource.data.kickoff;
       allow delete: if request.auth != null
                     && resource.data.userId == request.auth.uid;
     }
@@ -36,6 +44,13 @@ service cloud.firestore {
                          || request.auth.token.email == "benni.diedrich@gmail.com" );
       allow delete: if request.auth != null
                     && request.auth.token.email == "benni.diedrich@gmail.com";
+    }
+
+    // APP-KONFIG (Update-Gate) – jeder liest (auch vor Login), nur der Entwickler schreibt.
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email == "benni.diedrich@gmail.com";
     }
 
     // USERS
@@ -90,18 +105,31 @@ service cloud.firestore {
                     && resource.data.adminId == request.auth.uid;
 
       // BETS – Mitglieder lesen die Tipps ihrer Community.
-      // Hinweis: Der serverseitige Spicken-Schutz (kickoff <= request.time) ist vorerst
-      // deaktiviert, bis (a) 1.5+ breit verteilt ist und (b) die kickoff-Query unter der
-      // strengen Regel verifiziert wurde. Spicken-Schutz läuft solange über die UI-Sperre der App.
+      // Serverseitiger Spicken-Schutz: Tipps dürfen nur vor Anpfiff (kickoff) gesetzt/geändert
+      // werden. Die kickoff-Zeit wird beim Speichern mitgeschrieben und darf beim Ändern nicht
+      // verschoben werden. Lesen bleibt unverändert (keine Query betroffen).
       match /bets/{betId} {
         allow read: if request.auth != null
                     && request.auth.uid in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds;
         allow create: if request.auth != null
-                      && request.resource.data.userId == request.auth.uid;
+                      && request.resource.data.userId == request.auth.uid
+                      && request.resource.data.kickoff is timestamp
+                      && request.time < request.resource.data.kickoff;
         allow update: if request.auth != null
-                      && resource.data.userId == request.auth.uid;
+                      && resource.data.userId == request.auth.uid
+                      && resource.data.kickoff is timestamp
+                      && request.time < resource.data.kickoff
+                      && request.resource.data.kickoff == resource.data.kickoff;
         allow delete: if request.auth != null
                       && resource.data.userId == request.auth.uid;
+      }
+
+      // SCORES – server-autoritative Match-Punkte (ohne Bonus), geschrieben von der Cloud
+      // Function (Admin-SDK umgeht Rules). Mitglieder lesen nur; Clients dürfen nie schreiben.
+      match /scores/{uid} {
+        allow read: if request.auth != null
+                    && request.auth.uid in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds;
+        allow write: if false;
       }
 
       // BONUS BETS: Mitglieder schreiben ihren eigenen Tipp (Doc-ID = uid), Admin/Co-Admin für alle.

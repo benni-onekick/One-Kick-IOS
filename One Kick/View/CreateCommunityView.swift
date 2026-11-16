@@ -47,7 +47,7 @@ struct CreateCommunityView: View {
                 // Fester Button am unteren Rand – bewegt sich NICHT mit der Tastatur
                 VStack(spacing: 0) {
                     Button(action: createCommunity) {
-                        Text("Jetzt gründen")
+                        Text(LanguageManager.shared.t("createCom.found"))
                             .font(.headline).bold()
                             .foregroundColor(canCreate ? .black : .gray)
                             .frame(maxWidth: .infinity)
@@ -67,18 +67,18 @@ struct CreateCommunityView: View {
                     .background(Color.oneKickBlack)
                 }
             }
-            .navigationTitle("Community erstellen")
+            .navigationTitle(LanguageManager.shared.t("onboarding.create"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { onDismiss() }.foregroundColor(.white)
+                    Button(LanguageManager.shared.t("action.cancel")) { onDismiss() }.foregroundColor(.white)
                 }
             }
             .confirmationDialog("Logo auswählen", isPresented: $showImageSourceDialog) {
-                Button("Foto aufnehmen") { showCamera = true }
-                Button("Aus Fotos auswählen") { showPhotoPicker = true }
-                Button("Datei verwenden") { showFileImporter = true }
-                Button("Abbrechen", role: .cancel) { }
+                Button(LanguageManager.shared.t("photo.takePhoto")) { showCamera = true }
+                Button(LanguageManager.shared.t("photo.choosePhoto")) { showPhotoPicker = true }
+                Button(LanguageManager.shared.t("photo.useFile")) { showFileImporter = true }
+                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) { }
             }
             .fullScreenCover(isPresented: $showCamera) {
                 ImagePicker(selectedImage: $communityLogo, sourceType: .camera).ignoresSafeArea()

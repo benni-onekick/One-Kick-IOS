@@ -71,6 +71,22 @@
 "tipping.place" = "Afgiv tip";
 "tipping.edit" = "Ret tip";
 "tipping.liveInfo" = "Live-info";
+"match.info" = "Info";
+"match.liveInfo" = "Live-info";
+"home.allOpenTips" = "Alle åbne tips";
+"home.exploreLeagues" = "Udforsk turneringer";
+"openTips.tabOpen" = "Åbne tips";
+"openTips.tabLive" = "Live-kampe";
+"openTips.noLive" = "Ingen live-kampe lige nu";
+"openTips.noOpen" = "Ingen åbne tips";
+"compare.title" = "Tip-sammenligning";
+"compare.cta" = "Sammenlign tips";
+"compare.noTip" = "–";
+"compare.noGames" = "Endnu ingen tippede kampe";
+"compare.colRank" = "Plads";
+"compare.colUser" = "Navn";
+"compare.colTip" = "Tip";
+"compare.colPoints" = "Point";
 "tipping.rounds" = "Runder";
 "tipping.infoOnly" = "Kun til information · ingen rigtige penge";
 
@@ -113,7 +129,7 @@
 "profile.badges.noneSelected" = "Ingen badges valgt endnu";
 "profile.badges.edit" = "Rediger badges";
 "profile.badges.unlock" = "Lås badges op";
-"profile.tapPhoto" = "Tryk på billedet for at ændre";
+"profile.tapPhoto" = "Skift billede";
 "profile.passwordReset.title" = "Nulstil adgangskode";
 "profile.passwordReset.msg" = "Vi sender dig et link til at nulstille din adgangskode.";
 "profile.deleteAccount.title" = "Vil du virkelig slette kontoen?";
@@ -221,3 +237,370 @@
 "poll.vote" = "stemme";
 "poll.votes" = "stemmer";
 "poll.empty" = "Ingen afstemninger lige nu";
+
+/* Community-startmenu */
+"communityMenu.title" = "Hvad vil du gøre?";
+"communityMenu.create.title" = "Opret din egen liga";
+"communityMenu.create.subtitle" = "Opret en tipperunde for dine venner";
+"communityMenu.join.title" = "Tilmeld dig en liga";
+"communityMenu.join.subtitle" = "Deltag i en eksisterende tipperunde";
+"communityMenu.global.title" = "Tilmeld dig det globale fællesskab";
+"communityMenu.global.subtitle" = "Mål dig med alle app-brugere";
+
+/* Opret liga (formular) */
+"createForm.nameLabel" = "Ligaens navn";
+"createForm.namePlaceholder" = "f.eks. Stambordet Kickers";
+"createForm.competitions" = "Turneringer";
+"createForm.selectCompetitions" = "Vælg turneringer";
+"createForm.noneSelected" = "Ingen valgt";
+"createForm.selectedSuffix" = "valgt";
+"createForm.bonusTips" = "Bonustips";
+"createForm.selectBonusCats" = "Vælg bonuskategorier";
+"createForm.noneActive" = "Ingen aktive";
+"createForm.activeSuffix" = "aktive";
+"createForm.stakeLabel" = "Indsats (valgfrit)";
+"createForm.stakePlaceholder" = "f.eks. En kasse øl";
+"addCommunity.title" = "Opret ny liga";
+"addCommunity.create" = "Opret";
+
+/* Tip-komponent (kamprække) */
+"betting.finalResult" = "Slutresultat";
+"betting.noTip" = "Intet tip";
+"betting.tip" = "Tip";
+"betting.change" = "Ret";
+"betting.myTip" = "Mit tip";
+"betting.win" = "Sejr";
+
+/* Community-onboarding */
+"onboarding.subtitle" = "Kom i gang nu! Opret en runde, deltag med venner eller tag en udfordring.";
+"onboarding.create" = "Opret fællesskab";
+"onboarding.join" = "Tilmeld dig fællesskab";
+"onboarding.challenge" = "Find en udfordring";
+
+/* Live-kampinfo */
+"live.tab.events" = "Begivenheder";
+"live.tab.stats" = "Statistik";
+"live.tab.ratings" = "Karakterer";
+"live.tab.myTips" = "Mine tips";
+"myTips.none" = "Du har ikke tippet denne kamp i nogen community";
+"live.ht" = "PAUSE";
+"live.noEvents" = "Ingen begivenheder endnu";
+"live.noEventsDesc" = "Begivenheder vises, når kampen er i gang.";
+"live.noStats" = "Statistik endnu ikke tilgængelig";
+"live.noRatings" = "Karakterer endnu ikke tilgængelige";
+"live.noRatingsDesc" = "Spillerkarakterer vises, når der er spillet nok spilletid.";
+"live.noLineup" = "Ingen opstilling tilgængelig for dette hold.";
+
+/* Tip-popup */
+"betting.invalidInput" = "Indtast gyldige tal.";
+"betting.kickoffPassed" = "Kampen er allerede begyndt – tip er lukket.";
+"betting.crossCommunity" = "Tip på tværs af\nalle fællesskaber";
+"betting.onlyThisCommunity" = "Tip kun i\ndette fællesskab";
+"betting.odds" = "Odds";
+"betting.homeWin" = "Hjemmesejr";
+"betting.awayWin" = "Udesejr";
+
+/* Login (tilføjelser) */
+"login.displayNamePlaceholder" = "Visningsnavn (vises offentligt)";
+"login.nameTaken" = "Navnet \"%@\" er allerede taget. Vælg et andet.";
+"login.resetDesc" = "Indtast din e-mailadresse. Du modtager et link til at nulstille din adgangskode.";
+"login.resetSent" = "E-mail sendt!";
+"login.resetSentDesc" = "Tjek din indbakke og klik på linket for at oprette en ny adgangskode.";
+"login.sendLink" = "Send link";
+
+/* Nyheder (tilføjelser) */
+"news.injuries" = "Skader";
+"news.loadingX" = "Indlæser %@…";
+"news.noFavorites" = "Ingen favoritter angivet";
+"news.noInjuries" = "Ingen skader fundet";
+"news.noInjuriesDesc" = "Der kendes i øjeblikket ingen skader eller karantæner for dine aktive ligaer.";
+"news.newPoll" = "Ny afstemning";
+"news.noneFoundX" = "Ingen %@ fundet";
+"news.addFavoritesHint" = "Tilføj favorithold eller -ligaer i din profil.";
+"news.noArticles" = "Der er ingen artikler tilgængelige i øjeblikket.";
+"news.readMore" = "Læs mere";
+
+/* E-mailbekræftelse */
+"emailVerify.title" = "Bekræft e-mail";
+"emailVerify.sentTo" = "Vi har sendt en bekræftelsesmail til";
+"emailVerify.instruction" = "Klik på linket i e-mailen for at fortsætte.";
+"emailVerify.notYet" = "Endnu ikke bekræftet. Tjek din indbakke.";
+"emailVerify.confirmed" = "Jeg har bekræftet e-mailen";
+"emailVerify.resent" = "E-mail sendt igen.";
+"emailVerify.resend" = "Send e-mail igen";
+
+/* Statistik (tilføjelser) */
+"stats.gamesX" = "%d kampe";
+"stats.calculating" = "Beregner statistik…";
+"stats.calculatingDesc" = "Det kan tage lidt længere tid første gang.";
+"stats.empty" = "Ingen statistik endnu";
+"stats.emptyDesc" = "Når du har afgivet dine første tips, og kampe er blevet vurderet, vises din statistik her.";
+
+/* Profil (tilføjelser 2) */
+"profile.crossCommunity.desc" = "Gem automatisk tippet i alle fællesskaber med samme liga";
+"profile.showOdds.desc" = "Vis bookmakerodds i kampoversigten";
+"profile.reminderTitle" = "Påmindelse før kampstart";
+"profile.reminderHint" = "Flere tidspunkter muligt. Du mindes kun, hvis du endnu ikke har tippet. Påmindelser er lydløse.";
+
+"welcome.favorites.title" = "Dine favoritter";
+"welcome.favorites.subtitle" = "Vælg dine yndlingsligaer og -hold – så viser vi dig de mest spændende kampe først.";
+"welcome.reminders.title" = "Tip-påmindelser";
+"welcome.reminders.subtitle" = "Hvornår skal vi minde dig om at tippe? Du kan vælge flere tidspunkter.";
+"welcome.next" = "Videre";
+"welcome.back" = "Tilbage";
+"welcome.finish" = "Bekræft & kom i gang";
+"welcome.start" = "Kom i gang";
+"welcome.howto.title" = "Sådan fungerer ONE Kick";
+"welcome.howto.subtitle" = "Det vigtigste kort fortalt.";
+"welcome.howto.communities.title" = "Communities & tip";
+"welcome.howto.communities.text" = "Deltag i grupper med venner og tip kampene i dine yndlingsligaer.";
+"welcome.howto.live.title" = "Følg live";
+"welcome.howto.live.text" = "Live-ticker, tabel, opstillinger og tip-sammenligningen med din community – alt i realtid.";
+"welcome.points.title" = "Pointsystem";
+"welcome.points.exact" = "Eksakt resultat";
+"welcome.points.tendency" = "Rigtig tendens (vinder/uafgjort)";
+"welcome.points.diff" = "Rigtig målforskel";
+"welcome.points.goals" = "Pr. præcist tippet mål (hjemme/ude)";
+"welcome.points.ko" = "K.o.-kampe: resultatet efter 120 min tæller – straffespark betyder uafgjort.";
+
+"update.requiredTitle" = "Opdatering påkrævet";
+"update.requiredBody" = "Der er en ny version af ONE Kick. Opdatér appen for at fortsætte.";
+"update.optionalTitle" = "Opdatering tilgængelig";
+"update.optionalBody" = "Der er en ny version af ONE Kick.";
+"update.now" = "Opdatér nu";
+"update.later" = "Senere";
+"profile.currentName" = "Nuværende visningsnavn";
+"profile.newName" = "Nyt visningsnavn";
+"profile.namePlaceholder" = "f.eks. BennyTipper";
+"profile.nameRule" = "3–20 tegn, skal være unikt";
+"profile.saved" = "Gemt";
+
+/* Fællesskab (tilføjelser 2) */
+"community.openTips" = "Åbne tips";
+"community.createPrompt" = "Opret en liga!";
+"community.noEntries" = "Ingen poster endnu";
+"community.globalRankHint" = "Tip i et fællesskab med %@ for at vises i den globale rangliste.";
+
+/* Ligatips / bonus-sheet / opstilling / chat */
+"leagueBet.round" = "RUNDE";
+"leagueBet.relegation" = "NEDRYKNING";
+"leagueBet.loadingGames" = "Indlæser kampe...";
+"leagueBet.loadError" = "Kunne ikke indlæse kampe";
+"leagueBet.retry" = "Prøv igen";
+"leagueBet.noGames" = "Ingen kampe fundet";
+"bonusTipp.locked" = "Tips låst";
+"bonusTipp.lockedDesc" = "Alle ligaer er allerede startet.\nBonustips er synlige for alle i pointoversigten.";
+"bonusTipp.leagueStarted" = "Denne liga er allerede begyndt – bonustip kan ikke længere ændres.";
+"bonusTipp.lockedCount" = "%d liga(er) allerede startet og låst.";
+"bonusTipp.title" = "Bonustips";
+"bonusTipp.notTipped" = "Endnu ikke tippet";
+"bonusTipp.groupPlacements" = "Gruppeplaceringer";
+"lineup.notAvailable" = "Opstilling endnu ikke tilgængelig";
+"lineup.notAvailableDesc" = "Opstillinger offentliggøres normalt ca. 1 time før kampstart.";
+"lineup.coach" = "Træner";
+"lineup.startingXI" = "STARTOPSTILLING";
+"lineup.substitutes" = "INDSKIFTERE";
+"chat.reportTitle" = "Rapportér besked?";
+"chat.reportMsg" = "Denne besked markeres som upassende.";
+"chat.blockTitle" = "Blokér bruger?";
+"chat.blockMsg" = "Du ser ikke længere beskeder fra %@.";
+"chat.empty" = "Ingen beskeder endnu";
+"chat.emptyDesc" = "Start diskussionen!";
+"chat.blockUser" = "Blokér bruger";
+"chat.termNotAllowed" = "Dette udtryk er ikke tilladt.";
+"chat.messagePlaceholder" = "Besked...";
+
+/* Tip-påmindelser */
+"reminder.label.h24" = "24 timer før";
+"reminder.label.h12" = "12 timer før";
+"reminder.label.h3" = "3 timer før";
+"reminder.label.h2" = "2 timer før";
+"reminder.label.h1" = "1 time før";
+"reminder.label.m45" = "45 minutter før";
+"reminder.label.m30" = "30 minutter før";
+"reminder.label.m15" = "15 minutter før";
+"reminder.label.m10" = "10 minutter før";
+"reminder.label.m5" = "5 minutter før";
+"reminder.title.submit" = "Du har ikke tippet endnu!";
+"reminder.title.h3" = "Du har ikke tippet endnu – 3 timer til kampstart";
+"reminder.title.h2" = "Du har ikke tippet endnu – 2 timer til kampstart";
+"reminder.title.h1" = "Du har ikke tippet endnu – 1 time til kampstart";
+"reminder.title.m45" = "Du har ikke tippet endnu – 45 minutter til kampstart";
+"reminder.title.m30" = "Du har ikke tippet endnu – 30 minutter til kampstart";
+"reminder.title.m15" = "Du har ikke tippet endnu – 15 minutter til kampstart";
+"reminder.title.m10" = "Du har ikke tippet endnu – 10 minutter til kampstart";
+"reminder.title.m5" = "Du har ikke tippet endnu – 5 minutter til kampstart";
+
+/* Tips / spillerdetalje / point / admin-bonus */
+"tippen.codePlaceholder" = "f.eks. ABCD-1234";
+"tippen.competition" = "turnering";
+"tippen.competitions" = "turneringer";
+"playerDetail.emptyTable" = "Ligatabellen vises her, når der er afgivet tips.";
+"playerDetail.totalPointsX" = "%d point i alt";
+"punkteview.bonusPoints" = "Bonuspoint";
+"adminBonus.noMembers" = "Ingen medlemmer med kamptips fundet endnu.";
+"adminBonus.selectMember" = "Vælg medlem";
+"adminBonus.fillTitle" = "Tilføj bonustips";
+"adminBonus.navTitle" = "Tilføj bonus";
+"adminBonus.proxyHint" = "Tips indtastes på vegne af medlemmet";
+"adminBonus.nothingToFill" = "Intet at tilføje";
+"adminBonus.allTipped" = "Dette medlem har tippet alle aktive bonuskategorier fuldt ud.";
+"adminBonus.forMemberX" = "Bonus til %@";
+
+/* Stilling-ark */
+"standings.titleTable" = "%@ – Tabel";
+"standings.titleGroups" = "%@ – Grupper";
+"standings.noTable" = "Ingen tabel tilgængelig";
+"standings.noTableDesc" = "Der er ingen tabeldata for denne turnering.";
+"standings.noGroups" = "Ingen gruppedata tilgængelig";
+"standings.club" = "Klub";
+"standings.played" = "K";
+"standings.win" = "S";
+"standings.draw" = "U";
+"standings.lose" = "T";
+"standings.gd" = "MF";
+
+/* Bonus-tip-ark */
+"bonus.noTableData" = "Ingen tabeldata tilgængelig";
+"bonus.noPlayer" = "Ingen spiller fundet";
+"bonus.choose" = "– vælg –";
+"bonus.current" = "Aktuel: %@";
+"bonus.searchPlayer" = "Søg spiller …";
+"bonus.titleCategory" = "%@ – %@";
+"bonus.minChars" = "Indtast mindst %d bogstaver";
+"bonus.saveAnyway" = "Gem \"%@\" alligevel";
+"bonus.titleFinalTable" = "Sluttabel – %@";
+"bonus.reset" = "Nulstil";
+"bonus.tableComplete" = "Tabel komplet!";
+"bonus.tapSaveToConfirm" = "Tryk på Gem for at bekræfte.";
+"bonus.enterTeams" = "Indtast hold";
+"bonus.teamNamePlaceholder" = "Holdnavn …";
+"bonus.noGroupData" = "Endnu ingen gruppedata";
+"bonus.groupsAppear" = "Grupperne vises, når lodtrækningen er tilgængelig i tabellerne.";
+"bonus.groupsTippedX" = "%d/%d grupper tippet";
+"bonus.groupStageTable" = "Gruppespil-tabel";
+"bonus.placeX" = "%d. plads";
+
+/* Fællesskabsindstillinger */
+"settings.photo" = "Fællesskabsbillede";
+"settings.general" = "Generelt";
+"settings.admin" = "Admin";
+"settings.bonusTips" = "Bonustips";
+"settings.members" = "Medlemmer";
+"settings.inviteFriends" = "Inviter venner";
+"settings.dangerZone" = "Farezone";
+"settings.roundName" = "Rundens navn";
+"settings.namePlaceholder" = "Navn";
+"settings.addAdmin" = "Tilføj admin";
+"settings.addAdminDesc" = "Gør medlem til yderligere admin";
+"settings.remove" = "Fjern";
+"settings.transferAdmin" = "Overdrag admin";
+"settings.transferAdminDesc" = "Overdrag opretterrollen til et medlem";
+"settings.manageLeagues" = "Administrer ligaer";
+"settings.leaguesActiveX" = "%d ligaer aktive";
+"settings.manageBonus" = "Administrer bonustips";
+"settings.bonusDesc" = "Indstil pr. liga og pokal";
+"settings.fillLateDesc" = "Udfyld for sent tilmeldte medlemmer";
+"settings.enterResults" = "Indtast bonusresultater";
+"settings.enterResultsDesc" = "Korrekte sæsonafslutningssvar til pointberegning";
+"settings.deleteCommunity" = "Slet fællesskab";
+"settings.deleteConfirm" = "\"%@\" slettes permanent. Dette kan ikke fortrydes.";
+"settings.leaveCommunity" = "Forlad fællesskab";
+"settings.leaveConfirm" = "Du fjernes fra \"%@\" og ser ikke længere gruppen.";
+"settings.title" = "Indstillinger";
+"settings.makeAdminX" = "Gør %@ til admin";
+"settings.transferConfirm" = "%@ bliver den nye admin. Du mister dine admin-rettigheder.";
+"settings.chooseNewAdmin" = "Vælg ny admin";
+"settings.bonusManageDesc" = "Vælg pr. liga og pokal, hvilke bonustips der er tilgængelige. For startede turneringer kan du kun fravælge.";
+"settings.runningOnlyDeselect" = "Kører allerede – kun fravælg";
+"settings.noCategoriesActive" = "Ingen kategorier aktive. Der kan ikke tilføjes flere efter start.";
+"settings.chooseCompetitions" = "Vælg turneringerne til din tipperunde.";
+"settings.continueWithLeagues" = "Fortsæt med disse ligaer?";
+"settings.noMoreMembers" = "Ingen andre medlemmer";
+
+/* Opret fællesskab / foto / global udvælgelse / afstemninger */
+"createCom.found" = "Opret nu";
+"photo.takePhoto" = "Tag foto";
+"photo.choosePhoto" = "Vælg fra fotos";
+"photo.useFile" = "Brug fil";
+"globalSel.chooseLeagues" = "Vælg de ligaer, du vil spille med i den globale rangliste.";
+"globalSel.removeConfirm" = "Dine point for \"%@\" fjernes fra det globale fællesskab. Hvis du tilføjer den igen, starter du på 0 point.";
+"poll.create" = "Opret afstemning";
+"poll.startButton" = "Start";
+"poll.noGames" = "Ingen kampe tilgængelige";
+"poll.allowMultiple" = "Tillad flervalg";
+
+/* Global tipdetalje / point forklaret / notif / udfordring / afstemning */
+"globalTippen.noCompetitions" = "Ingen turneringer valgt";
+"globalTippen.chooseHint" = "Vælg ligaer i Community-fanen.";
+"globalTippen.noData" = "Ingen data endnu";
+"pointsExpl.perGame" = "POINT PR. KAMP";
+"pointsExpl.exact" = "Eksakt tip (alt korrekt): **op til 7 point** pr. kamp";
+"pointsExpl.bonus" = "BONUSTIPS (YDERLIGERE)";
+"pointsExpl.title" = "Point forklaret";
+"pointsExpl.ko" = "K.O.-KAMPE";
+"pointsExpl.ko.body" = "I k.o.-kampe tæller resultatet efter 120 minutter (inkl. forlænget spilletid). Straffesparkskonkurrencen tæller ikke med. Går en kamp til straffespark, så tip uafgjort.";
+"community.pointsInfo" = "Sådan beregnes point";
+"notifPrompt.title" = "Gå aldrig glip af et tip";
+"notifPrompt.desc" = "Vi minder dig i god tid før kampstart, hvis du endnu ikke har tippet. Standard: **1 time før** – kan altid ændres i din profil.";
+"notifPrompt.allow" = "Tillad notifikationer";
+"notifPrompt.later" = "Måske senere";
+"joinChallenge.newLeague" = "Start en ny liga";
+"joinChallenge.createOpen" = "Opret og åbn liga";
+"poll.closed" = "Lukket";
+"poll.apply" = "Anvend ✓";
+
+/* Global liga / favoritter / comm-ligaer / admin-resultater / bonuskat / spilleuge / bonuskort */
+"globalLeague.matchdays" = "Spilledage";
+"globalLeague.ranking" = "Rangliste";
+"favorites.searchLeague" = "Søg liga";
+"favorites.noTableData" = "Ingen tabeldata tilgængelig.";
+"favorites.title" = "Favoritter";
+"commLeagues.chooseCompetition" = "Vælg turnering";
+"commLeagues.bonusSubtitle" = "Afgiv sæsontips & sikr ekstra point";
+"adminResults.title" = "Bonusresultater";
+"adminResults.desc" = "Indtast de rigtige sæsonresultater her. Alle spilleres bonuspoint beregnes automatisk.";
+"bonusCat.title" = "Bonustips";
+"bonusCat.all" = "Alle";
+"spielwoche.noGames" = "Ingen kampe";
+"bonusCard.noCategories" = "Ingen kategorier";
+"bonusCard.started" = "Startet – alles tips synlige";
+
+/* Oversigt / beskæring / tip-popup / deltag */
+"allComm.titleX" = "Alle mine ligaer (%d)";
+"allComm.overview" = "Oversigt";
+"crop.hint" = "Flyt og zoom for at beskære";
+"crop.title" = "Beskær foto";
+"tippPopup.yourTip" = "Dit tip";
+"tippPopup.enterResult" = "Indtast dit resultat";
+"joinComm.title" = "Deltag eller opret en liga";
+"joinComm.createOpen" = "Opret & åbn";
+
+/* Badges */
+"badge.earnHint" = "Tip mere, opbyg serier og ram eksakte tips for at optjene badges.";
+"badge.unlockedToast" = "Badge låst op!";
+
+/* Bonuskategori-navne */
+"bonus.cat.wmGroup" = "Gruppe %@";
+"bonus.cat.groupStage" = "Gruppespil-tabel";
+"bonus.cat.winner" = "Tip vinderen";
+"bonus.cat.finalists" = "Tip finalisterne";
+"bonus.cat.semifinalists" = "Tip semifinalisterne";
+"bonus.cat.topScorer" = "Topscorer";
+"bonus.cat.mostAssists" = "Flest assists";
+"bonus.cat.mostGoalsTeam" = "Flest mål (hold)";
+"bonus.cat.mostConceded" = "Flest indkasserede mål";
+"bonus.cat.finalTable" = "Sluttabel";
+"bonus.cat.mostWoodwork" = "Flest stolpe/overligger";
+"bonus.cat.mostCards" = "Flest kort";
+"bonus.cat.mostCleanSheets" = "Flest clean sheets";
+"bonusCat.groupSpecials" = "Specials";
+"bonusCat.groupKO" = "Knockout-runder";
+"bonusCat.groupWM" = "VM / EM";
+
+"bonusTipp.windowInfo" = "Bonusbud åbner, når en turnerings hovedrunde er fastlagt, og lukker automatisk ved første kamps start.";
+"bonusTipp.notAvailable" = "Endnu ikke tilgængelig (hovedrunde ikke fastlagt): %@";
+"leagueBet.awaitingMainRound" = "Hovedrunden har endnu ingen data, så der kan endnu ikke afgives bud.";
+"betting.saveFailed" = "Tippet kunne ikke gemmes. Tjek din forbindelse og prøv igen.";
+"profile.deleteAccount.reauth" = "Log ind igen, og slet derefter kontoen igen.";
+"login.socialFailed" = "Login mislykkedes. Prøv igen.";

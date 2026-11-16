@@ -33,10 +33,45 @@ struct MatchLeague: Codable {
     let round: String?
 }
 
+/// Punkte für einen Tipp gegen den aktuellen Spielstand (`match.goals`, live oder final).
+/// Identisch zur Wertung in `ApiMatchRow.calculatePoints`: +1 je richtige Toranzahl,
+/// +2 gleiche Tordifferenz, +3 gleiche Tendenz (Sieg/Unentschieden/Niederlage).
+func tipPoints(tip: (home: Int, away: Int), match: MatchData) -> Int {
+    guard let aH = match.goals.home, let aA = match.goals.away else { return 0 }
+    var pts = 0
+    if tip.home == aH { pts += 1 }
+    if tip.away == aA { pts += 1 }
+    let td = tip.home - tip.away, ad = aH - aA
+    if td == ad { pts += 2 }
+    if td.signum() == ad.signum() { pts += 3 }
+    return pts
+}
+
+extension Array where Element == MatchData {
+    /// Sortiert: Live-Spiele zuerst, dann kommende (NS/TBD), dann bereits gespielte;
+    /// innerhalb jeder Gruppe chronologisch nach Anstoßzeit.
+    func sortedLiveFirst() -> [MatchData] {
+        let live: Set<String> = ["1H", "2H", "HT", "ET", "P", "LIVE", "BT", "SUSP", "INT"]
+        let upcoming: Set<String> = ["NS", "TBD", "PST"]
+        func rank(_ s: String) -> Int { live.contains(s) ? 0 : (upcoming.contains(s) ? 1 : 2) }
+        return sorted {
+            let ra = rank($0.fixture.status.short), rb = rank($1.fixture.status.short)
+            return ra != rb ? ra < rb : $0.fixture.date < $1.fixture.date
+        }
+    }
+}
+
 struct FixtureDetails: Codable {
     let id: Int
     let date: String
     let status: FixtureStatus
+    let venue: FixtureVenue?
+    let referee: String?
+}
+
+struct FixtureVenue: Codable {
+    let name: String?
+    let city: String?
 }
 
 struct FixtureStatus: Codable {
@@ -105,7 +140,7 @@ struct StandingGoals: Codable {
 
 // MARK: - Wettquoten
 
-struct MatchWinnerOdds {
+struct MatchWinnerOdds: Codable {
     let home: Double   // Dezimalquote, z.B. 1.85
     let draw: Double
     let away: Double
@@ -246,6 +281,24 @@ struct PlayerBasicInfo: Codable, Identifiable {
     let name: String
 }
 
+// /players/squads?team= → aktueller Kader (für die Zwei-Schritt-Spielerauswahl der Bonus-Tipps).
+struct APISquadResponse: Codable {
+    let response: [SquadTeamData]
+}
+
+struct SquadTeamData: Codable {
+    let players: [PlayerBasicInfo]
+}
+
+// /teams?league=&season= → alle Teams eines Wettbewerbs (zuverlässig auch für Pokale ohne Tabelle).
+struct APITeamsResponse: Codable {
+    let response: [TeamWrapper]
+}
+
+struct TeamWrapper: Codable {
+    let team: StandingTeam
+}
+
 // MARK: - Match Events
 
 struct APIEventsResponse: Codable {
@@ -326,4 +379,55 @@ private struct AnyStat {
     let description: String
     init(_ i: Int)    { description = "\(i)" }
     init(_ s: String) { description = s }
+}
+
+// MARK: - Spielerstatistiken (fixtures/players) – Noten, Tore, Vorlagen, Karten
+
+struct APIPlayersStatsResponse: Codable {
+    let response: [TeamPlayersStats]
+}
+
+struct TeamPlayersStats: Codable {
+    let team: LineupTeam
+    let players: [PlayerStatsWrapper]
+}
+
+struct PlayerStatsWrapper: Codable {
+    let player: StatPlayerRef
+    let statistics: [PlayerStatLine]
+}
+
+struct StatPlayerRef: Codable {
+    let id: Int
+    let name: String
+}
+
+struct PlayerStatLine: Codable {
+    let games: StatGames?
+    let goals: StatGoals?
+    let cards: StatCards?
+}
+
+struct StatGames: Codable {
+    let rating: String?
+    let minutes: Int?
+}
+
+struct StatGoals: Codable {
+    let total: Int?
+    let assists: Int?
+}
+
+struct StatCards: Codable {
+    let yellow: Int?
+    let red: Int?
+}
+
+/// Schlanke, pro Spieler aggregierte Statistik für die UI.
+struct PlayerMatchStat {
+    let rating: Double?
+    let goals: Int
+    let assists: Int
+    let yellow: Int
+    let red: Int
 }

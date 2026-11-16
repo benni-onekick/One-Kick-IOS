@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import Combine
 
 struct AllOpenGamesView: View {
     let matches: [MatchData]
@@ -14,6 +15,10 @@ struct AllOpenGamesView: View {
     @State private var showPopup = false
     @State private var selectedMatchForPopup: MatchData?
     @State private var odds: [Int: MatchWinnerOdds] = [:]
+
+    // Tickt, damit der „Tippen"-Button am Anpfiff verschwindet, auch wenn die Ansicht offen bleibt.
+    @State private var now = Date()
+    private let clock = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
@@ -32,7 +37,7 @@ struct AllOpenGamesView: View {
 
                     Spacer()
 
-                    Text("Offene Tipps")
+                    Text(LanguageManager.shared.t("community.openTips"))
                         .font(.headline).bold()
                         .foregroundColor(.white)
 
@@ -51,7 +56,8 @@ struct AllOpenGamesView: View {
                                     selectedMatchForPopup = match
                                     showPopup = true
                                 },
-                                odds: odds[match.fixture.id]
+                                odds: odds[match.fixture.id],
+                                now: now
                             )
                         }
                     }
@@ -71,6 +77,7 @@ struct AllOpenGamesView: View {
         }
         .navigationBarHidden(true)
         .task { await loadOdds() }
+        .onReceive(clock) { now = $0 }
     }
 
     private func loadOdds() async {

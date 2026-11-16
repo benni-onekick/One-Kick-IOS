@@ -32,8 +32,6 @@ struct BonusScoringEngine {
              "Meiste Vorlagen",
              "Meiste Tore (Team)",
              "Meiste Gegentore",
-             "Meiste Aluminium-Treffer",
-             "Meiste Karten",
              "Meiste Zu-Null-Spiele":
             return user.lowercased() == correct.lowercased() ? 10 : 0
 

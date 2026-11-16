@@ -18,7 +18,7 @@ struct AllCommunitiesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     
-                    Text("Alle meine Ligen (\(manager.communities.count))")
+                    Text(String(format: LanguageManager.shared.t("allComm.titleX"), manager.communities.count))
                         .font(.headline)
                         .foregroundColor(.gray)
                         .padding(.top, 20)
@@ -36,8 +36,9 @@ struct AllCommunitiesView: View {
                     .padding(.horizontal)
                 }
             }
-            .navigationTitle("Übersicht")
+            .navigationTitle(LanguageManager.shared.t("allComm.overview"))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .task { await CommunityRankStore.shared.refresh(manager.communities) }
     }
 }

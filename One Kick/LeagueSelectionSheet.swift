@@ -65,11 +65,11 @@ struct LeagueSelectionSheet: View {
                     .padding(.vertical, 8)
                 }
             }
-            .navigationTitle("Wettbewerbe")
+            .navigationTitle(LanguageManager.shared.t("createForm.competitions"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") {
+                    Button(LanguageManager.shared.t("action.done")) {
                         HapticManager.instance.impact(style: .light)
                         dismiss()
                     }

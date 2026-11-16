@@ -404,19 +404,65 @@ func localizedRoundName(_ round: String) -> String {
         return num != nil ? groupRound(num!) : groupBase
     }
 
+    // Ligaphase (UEFA-Format seit 2024/25, API: "League Stage - N" bzw. "League Phase - N").
+    // Ohne diesen Block fällt der Name unten durch auf `?? round` und wird roh englisch angezeigt.
+    let lowerRound = round.lowercased()
+    if lowerRound.hasPrefix("league stage") || lowerRound.hasPrefix("league phase") {
+        let num = round.components(separatedBy: CharacterSet.decimalDigits.inverted)
+            .compactMap { Int($0) }.last
+        let leagueBase: String
+        let leagueRound: (Int) -> String
+        switch lang {
+        case "en": leagueBase = "League Phase";      leagueRound = { "League Phase Matchday \($0)" }
+        case "fr": leagueBase = "Phase de ligue";    leagueRound = { "Phase de ligue - Journée \($0)" }
+        case "nl": leagueBase = "Competitiefase";    leagueRound = { "Competitiefase speelronde \($0)" }
+        case "it": leagueBase = "Fase campionato";   leagueRound = { "Fase campionato - Turno \($0)" }
+        case "es": leagueBase = "Fase de liga";      leagueRound = { "Fase de liga - Jornada \($0)" }
+        case "da": leagueBase = "Ligafase";          leagueRound = { "Ligafase runde \($0)" }
+        default:   leagueBase = "Ligaphase";         leagueRound = { "Ligaphase Spieltag \($0)" }
+        }
+        return num != nil ? leagueRound(num!) : leagueBase
+    }
+
     // K.-o.-Runden: GEORDNETE Liste — spezifischere Begriffe (die "Final" enthalten) zuerst,
     // sonst würde z.B. "Semi-finals" fälschlich auf den "Final"-Eintrag matchen.
     let maps: [String: [(key: String, value: String)]] = [
-        "de": [("Round of 32","Runde der 32"), ("Round of 16","Achtelfinale"), ("Quarter-finals","Viertelfinale"), ("Semi-finals","Halbfinale"), ("3rd Place Final","Spiel um Platz 3"), ("Final","Finale"), ("Round of 48","Gruppenphase"), ("Regular Season","Hauptrunde")],
-        "en": [("Round of 32","Round of 32"), ("Round of 16","Round of 16"), ("Quarter-finals","Quarter-finals"), ("Semi-finals","Semi-finals"), ("3rd Place Final","Third-place play-off"), ("Final","Final"), ("Round of 48","Group Stage"), ("Regular Season","Regular Season")],
-        "fr": [("Round of 32","Seizièmes de finale"), ("Round of 16","Huitièmes de finale"), ("Quarter-finals","Quarts de finale"), ("Semi-finals","Demi-finales"), ("3rd Place Final","Match pour la 3e place"), ("Final","Finale"), ("Round of 48","Phase de groupes"), ("Regular Season","Saison régulière")],
-        "nl": [("Round of 32","Zestiende finale"), ("Round of 16","Achtste finale"), ("Quarter-finals","Kwartfinale"), ("Semi-finals","Halve finale"), ("3rd Place Final","Troostfinale"), ("Final","Finale"), ("Round of 48","Groepsfase"), ("Regular Season","Reguliere seizoen")],
-        "it": [("Round of 32","Sedicesimi di finale"), ("Round of 16","Ottavi di finale"), ("Quarter-finals","Quarti di finale"), ("Semi-finals","Semifinali"), ("3rd Place Final","Finale 3º posto"), ("Final","Finale"), ("Round of 48","Fase a gironi"), ("Regular Season","Stagione regolare")],
-        "es": [("Round of 32","Dieciseisavos de final"), ("Round of 16","Octavos de final"), ("Quarter-finals","Cuartos de final"), ("Semi-finals","Semifinales"), ("3rd Place Final","Partido por el tercer puesto"), ("Final","Final"), ("Round of 48","Fase de grupos"), ("Regular Season","Temporada regular")],
-        "da": [("Round of 32","1/16-finale"), ("Round of 16","1/8-finale"), ("Quarter-finals","Kvartfinale"), ("Semi-finals","Semifinale"), ("3rd Place Final","Bronzekamp"), ("Final","Finale"), ("Round of 48","Gruppespil"), ("Regular Season","Grundspil")],
+        "de": [("Knockout Round Play-offs","Playoffs zum Achtelfinale"), ("Round of 32","Runde der 32"), ("Round of 16","Achtelfinale"), ("Quarter-finals","Viertelfinale"), ("Semi-finals","Halbfinale"), ("3rd Place Final","Spiel um Platz 3"), ("Final","Finale"), ("Round of 48","Gruppenphase"), ("Regular Season","Hauptrunde")],
+        "en": [("Knockout Round Play-offs","Knockout Play-offs"), ("Round of 32","Round of 32"), ("Round of 16","Round of 16"), ("Quarter-finals","Quarter-finals"), ("Semi-finals","Semi-finals"), ("3rd Place Final","Third-place play-off"), ("Final","Final"), ("Round of 48","Group Stage"), ("Regular Season","Regular Season")],
+        "fr": [("Knockout Round Play-offs","Barrages"), ("Round of 32","Seizièmes de finale"), ("Round of 16","Huitièmes de finale"), ("Quarter-finals","Quarts de finale"), ("Semi-finals","Demi-finales"), ("3rd Place Final","Match pour la 3e place"), ("Final","Finale"), ("Round of 48","Phase de groupes"), ("Regular Season","Saison régulière")],
+        "nl": [("Knockout Round Play-offs","Tussenronde"), ("Round of 32","Zestiende finale"), ("Round of 16","Achtste finale"), ("Quarter-finals","Kwartfinale"), ("Semi-finals","Halve finale"), ("3rd Place Final","Troostfinale"), ("Final","Finale"), ("Round of 48","Groepsfase"), ("Regular Season","Reguliere seizoen")],
+        "it": [("Knockout Round Play-offs","Spareggi"), ("Round of 32","Sedicesimi di finale"), ("Round of 16","Ottavi di finale"), ("Quarter-finals","Quarti di finale"), ("Semi-finals","Semifinali"), ("3rd Place Final","Finale 3º posto"), ("Final","Finale"), ("Round of 48","Fase a gironi"), ("Regular Season","Stagione regolare")],
+        "es": [("Knockout Round Play-offs","Play-offs"), ("Round of 32","Dieciseisavos de final"), ("Round of 16","Octavos de final"), ("Quarter-finals","Cuartos de final"), ("Semi-finals","Semifinales"), ("3rd Place Final","Partido por el tercer puesto"), ("Final","Final"), ("Round of 48","Fase de grupos"), ("Regular Season","Temporada regular")],
+        "da": [("Knockout Round Play-offs","Playoff"), ("Round of 32","1/16-finale"), ("Round of 16","1/8-finale"), ("Quarter-finals","Kvartfinale"), ("Semi-finals","Semifinale"), ("3rd Place Final","Bronzekamp"), ("Final","Finale"), ("Round of 48","Gruppespil"), ("Regular Season","Grundspil")],
     ]
     let map = maps[lang] ?? maps["de"]!
     return map.first(where: { round.localizedCaseInsensitiveContains($0.key) })?.value ?? round
+}
+
+/// API-Gruppenname → lokalisierter Anzeigename. Deckt beide Formate ab, die die Standings liefern:
+/// die UEFA-Ligaphase („League Phase"/„League Stage", 36er-Format seit 2024/25) und klassische
+/// Gruppen („Group A"). Ohne das steht in der deutschen App der rohe englische API-Wert.
+func localizedGroupName(_ group: String) -> String {
+    let trimmed = group.trimmingCharacters(in: .whitespaces)
+    let lower = trimmed.lowercased()
+
+    if lower.hasPrefix("league phase") || lower.hasPrefix("league stage") {
+        return localizedRoundName("League Phase")
+    }
+
+    if lower.hasPrefix("group "), let letter = trimmed.split(separator: " ").last {
+        let word: String
+        switch LanguageManager.shared.currentLanguage {
+        case "en": word = "Group"
+        case "fr": word = "Groupe"
+        case "nl": word = "Groep"
+        case "it": word = "Girone"
+        case "es": word = "Grupo"
+        default:   word = "Gruppe"   // de + da
+        }
+        return "\(word) \(letter)"
+    }
+    return trimmed
 }
 
 /// Teamname mit Flagge und deutschem Namen

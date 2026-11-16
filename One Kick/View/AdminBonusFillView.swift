@@ -45,33 +45,16 @@ class BonusBetManager {
     }
 
     /// Gibt alle Mitglieder zurück (userId + Anzeigename), alphabetisch sortiert.
-    func loadMembersFromBets(communityId: String) async -> [(userId: String, displayName: String)] {
-        guard let snapshot = try? await db.collection("communities")
-            .document(communityId)
-            .collection("bets")
-            .getDocuments()
-        else { return [] }
-
-        var seen = Set<String>()
-        var userIds: [String] = []
-        for doc in snapshot.documents {
-            guard let userId = doc.data()["userId"] as? String,
-                  seen.insert(userId).inserted
-            else { continue }
-            userIds.append(userId)
-        }
-
-        // Display-Namen aus users/{uid} laden
-        var members: [(userId: String, displayName: String)] = []
-        for userId in userIds {
-            let doc = try? await db.collection("users").document(userId).getDocument()
-            let name = doc?.data()?["displayName"] as? String
-                ?? doc?.data()?["email"] as? String
-                ?? userId
-            members.append((userId: userId, displayName: name))
-        }
-        return members.sorted { $0.displayName.localizedCompare($1.displayName) == .orderedAscending }
+    /// Quelle ist `communities/{cid}.memberIds` — NICHT die Bets: die sind serverseitig
+    /// spicken-gefiltert (fremde Tipps erst ab Anpfiff), und Mitglieder ohne Tipp würden fehlen.
+    func loadMembers(memberIds: [String]) async -> [(userId: String, displayName: String)] {
+        let names = await betManager.memberNames(memberIds: memberIds)
+        return memberIds
+            .map { (userId: $0, displayName: names[$0] ?? String($0.prefix(8))) }
+            .sorted { $0.displayName.localizedCompare($1.displayName) == .orderedAscending }
     }
+
+    private let betManager = BetManager()
 }
 
 // MARK: - AdminBonusFillView
@@ -88,7 +71,7 @@ struct AdminBonusFillView: View {
     private var activeLeagues: [String] { community.activeLeagues.sorted() }
     private var activeCategorySet: Set<String> {
         // Admin-View: globaler Fallback (alle Kategorien sichtbar)
-        community.activeBonusCategories.map { Set($0) } ?? Set(allBonusCategories)
+        community.globalBonusCats
     }
     private func activeCategorySetForLeague(_ leagueName: String) -> Set<String> {
         community.activeBonusCats(for: leagueName)
@@ -105,13 +88,13 @@ struct AdminBonusFillView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "person.slash")
                             .font(.system(size: 40)).foregroundColor(.gray)
-                        Text("Noch keine Mitglieder mit Match-Tipps gefunden.")
+                        Text(LanguageManager.shared.t("adminBonus.noMembers"))
                             .font(.subheadline).foregroundColor(.gray)
                             .multilineTextAlignment(.center).padding(.horizontal)
                     }
                 } else {
                     List {
-                        Section(header: Text("Mitglied auswählen")
+                        Section(header: Text(LanguageManager.shared.t("adminBonus.selectMember"))
                             .foregroundColor(.gray).font(.caption).bold()) {
                             ForEach(members, id: \.userId) { member in
                                 NavigationLink(destination: MemberBonusEditView(
@@ -124,7 +107,7 @@ struct AdminBonusFillView: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(member.displayName)
                                             .font(.subheadline).foregroundColor(.white)
-                                        Text("Bonus-Tipps nachtragen")
+                                        Text(LanguageManager.shared.t("adminBonus.fillTitle"))
                                             .font(.caption).foregroundColor(.oneKickNeon)
                                     }
                                     .padding(.vertical, 4)
@@ -136,11 +119,11 @@ struct AdminBonusFillView: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("Bonus nachtragen")
+            .navigationTitle(LanguageManager.shared.t("adminBonus.navTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Schließen") { dismiss() }.foregroundColor(.white)
+                    Button(LanguageManager.shared.t("action.close")) { dismiss() }.foregroundColor(.white)
                 }
             }
         }
@@ -148,7 +131,7 @@ struct AdminBonusFillView: View {
     }
 
     private func loadMembers() async {
-        members    = await bonusManager.loadMembersFromBets(communityId: community.id ?? "")
+        members    = await bonusManager.loadMembers(memberIds: community.memberIds)
         isLoading  = false
     }
 }
@@ -162,31 +145,81 @@ struct MemberBonusEditView: View {
     let activeLeagues: [String]
     let activeCategorySet: Set<String>
 
-    @State private var answers:     [String: String] = [:]
+    // Bestehende Antworten (read-only Referenz) + editierbare Slots je "Liga|Kategorie".
+    @State private var originalAnswers: [String: String] = [:]
+    @State private var slots:           [String: [String]] = [:]
     @State private var isLoading    = true
     @State private var isSaving     = false
     @State private var saveSuccess  = false
+    @State private var pickerSheet:  BonusSheet?
+
+    // Datenquelle für die Auswahl-Picker (Teams/Spieler), wie beim normalen Bonustippen.
+    @StateObject private var dataVM: BonusTippViewModel
 
     private let bonusManager = BonusBetManager()
 
-    private let koLeagues: Set<String> = [
-        "Champions League", "Europa League", "Conference League",
-        "DFB-Pokal", "FA Cup", "Copa del Rey", "Coppa Italia", "Coupe de France",
-        "Weltmeisterschaft", "Europameisterschaft", "Nations League",
-        "WM Qualifikation", "EM Qualifikation",
-        "Frauen Champions League", "Frauen WM", "Frauen EM"
-    ]
+    init(community: CommunityModel, memberId: String, memberDisplayName: String,
+         activeLeagues: [String], activeCategorySet: Set<String>) {
+        self.community         = community
+        self.memberId          = memberId
+        self.memberDisplayName = memberDisplayName
+        self.activeLeagues     = activeLeagues
+        self.activeCategorySet = activeCategorySet
+        _dataVM = StateObject(wrappedValue: BonusTippViewModel(community: community))
+    }
 
+    /// Anzahl der erwarteten Werte je Kategorie (Mehrwerte komma-getrennt).
+    private func slotCount(_ category: String) -> Int {
+        switch category {
+        case "Finalisten tippen":     return 2
+        case "Halbfinalisten tippen": return 4
+        default:                       return 1
+        }
+    }
+
+    /// Nachtragbare Kategorien je Liga: aktive Kategorien, ohne volle Rangfolgen
+    /// (Endtabelle / Gruppen-Tabellen brauchen eine eigene Picker-UI).
     private func categories(for league: String) -> [String] {
-        let isKO = koLeagues.contains(league)
-        var cats: [String] = isKO
-            ? ["Finalisten tippen", "Halbfinalisten tippen"]
-            : ["Torschützenkönig", "Meiste Tore (Team)", "Meiste Gegentore", "Endtabelle"]
-        cats += ["Meiste Aluminium-Treffer", "Meiste Karten", "Meiste Zu-Null-Spiele"]
-        return cats.filter { activeCategorySet.contains($0) }
+        let enabled = community.activeBonusCats(for: league)
+        return allBonusCategories.filter {
+            enabled.contains($0) && $0 != "Endtabelle" && !$0.hasPrefix("WM Gruppe ")
+        }
+    }
+
+    private func existingParts(_ key: String) -> [String] {
+        (originalAnswers[key] ?? "")
+            .components(separatedBy: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// Slot-Label für Mehrwert-Kategorien.
+    private func slotLabel(_ category: String, _ index: Int, count: Int) -> String {
+        switch category {
+        case "Finalisten tippen":     return "Finalist \(index + 1)"
+        case "Halbfinalisten tippen": return "Halbfinalist \(index + 1)"
+        default:                       return category
+        }
     }
 
     private var shortName: String { memberDisplayName }
+
+    /// Kategorien einer Liga, die noch unvollständig (oder leer) sind.
+    private func incompleteCategories(for league: String) -> [String] {
+        categories(for: league).filter { existingParts("\(league)|\($0)").count < slotCount($0) }
+    }
+
+    private func slotBinding(_ key: String, _ i: Int, count: Int) -> Binding<String> {
+        Binding(
+            get: { slots[key]?[safe: i] ?? "" },
+            set: { newVal in
+                var arr = slots[key] ?? Array(repeating: "", count: count)
+                if arr.count < count { arr += Array(repeating: "", count: count - arr.count) }
+                arr[i] = newVal
+                slots[key] = arr
+            }
+        )
+    }
 
     var body: some View {
         ZStack {
@@ -205,7 +238,7 @@ struct MemberBonusEditView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(memberDisplayName)
                                     .font(.subheadline).bold().foregroundColor(.white).lineLimit(1)
-                                Text("Tipps werden stellvertretend eingetragen")
+                                Text(LanguageManager.shared.t("adminBonus.proxyHint"))
                                     .font(.caption).foregroundColor(.gray)
                             }
                             Spacer()
@@ -215,40 +248,64 @@ struct MemberBonusEditView: View {
                         .cornerRadius(14)
                         .padding(.horizontal)
 
-                        // Ligen + Kategorien
-                        ForEach(activeLeagues, id: \.self) { league in
-                            let cats = categories(for: league)
-                            if !cats.isEmpty {
-                                VStack(alignment: .leading, spacing: 8) {
+                        // Ligen + Kategorien — nur unvollständige/leere; bereits getippte Slots gesperrt
+                        let leaguesWithGaps = activeLeagues.filter { !incompleteCategories(for: $0).isEmpty }
+
+                        if leaguesWithGaps.isEmpty {
+                            VStack(spacing: 10) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.system(size: 40)).foregroundColor(.oneKickNeon)
+                                Text(LanguageManager.shared.t("adminBonus.nothingToFill"))
+                                    .font(.headline).foregroundColor(.white)
+                                Text(LanguageManager.shared.t("adminBonus.allTipped"))
+                                    .font(.caption).foregroundColor(.gray)
+                                    .multilineTextAlignment(.center).padding(.horizontal, 32)
+                            }
+                            .padding(.top, 30)
+                        } else {
+                            ForEach(leaguesWithGaps, id: \.self) { league in
+                                VStack(alignment: .leading, spacing: 10) {
                                     Text(league)
                                         .font(.headline).bold().foregroundColor(.white)
                                         .padding(.horizontal)
 
-                                    VStack(spacing: 0) {
-                                        ForEach(Array(cats.enumerated()), id: \.offset) { idx, category in
-                                            let key = "\(league)|\(category)"
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(category)
-                                                    .font(.caption).foregroundColor(.gray)
-                                                TextField("Antwort eingeben …", text: Binding(
-                                                    get: { answers[key] ?? "" },
-                                                    set: { answers[key] = $0 }
-                                                ))
-                                                .font(.subheadline)
-                                                .foregroundColor(.white)
-                                            }
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 12)
-                                            .background(Color.oneKickDarkGray)
+                                    ForEach(incompleteCategories(for: league), id: \.self) { category in
+                                        let key   = "\(league)|\(category)"
+                                        let picks = (slots[key] ?? []).filter { !$0.isEmpty }
+                                        let count = slotCount(category)
 
-                                            if idx < cats.count - 1 {
-                                                Divider().background(Color.white.opacity(0.06))
-                                                    .padding(.leading, 16)
+                                        Button(action: {
+                                            HapticManager.instance.impact(style: .light)
+                                            pickerSheet = BonusSheet(leagueName: league, category: category,
+                                                                     isKO: koLeagueNames.contains(league))
+                                        }) {
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                HStack {
+                                                    Text(localizedBonusCategory(category))
+                                                        .font(.subheadline).bold().foregroundColor(.oneKickNeon)
+                                                    if count > 1 {
+                                                        Text("\(picks.count)/\(count)")
+                                                            .font(.caption2).foregroundColor(.gray)
+                                                    }
+                                                    Spacer()
+                                                    Image(systemName: "chevron.right")
+                                                        .font(.caption.bold()).foregroundColor(.gray)
+                                                }
+                                                Text(picks.isEmpty
+                                                     ? "Antippen zum Auswählen"
+                                                     : picks.map { localizedTeamName($0) }.joined(separator: ", "))
+                                                    .font(.caption)
+                                                    .foregroundColor(picks.isEmpty ? .gray.opacity(0.7) : .white)
+                                                    .lineLimit(2)
+                                                    .frame(maxWidth: .infinity, alignment: .leading)
                                             }
+                                            .padding(12)
+                                            .background(Color.oneKickDarkGray.opacity(0.5))
+                                            .cornerRadius(14)
+                                            .padding(.horizontal)
                                         }
+                                        .buttonStyle(.plain)
                                     }
-                                    .cornerRadius(14)
-                                    .padding(.horizontal)
                                 }
                             }
                         }
@@ -259,7 +316,7 @@ struct MemberBonusEditView: View {
                 }
             }
         }
-        .navigationTitle("Bonus für \(shortName)")
+        .navigationTitle(String(format: LanguageManager.shared.t("adminBonus.forMemberX"), shortName))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -275,11 +332,81 @@ struct MemberBonusEditView: View {
                 .disabled(isSaving)
             }
         }
-        .task { await loadExisting() }
+        .task {
+            await loadExisting()
+            await dataVM.load()   // Teams/Standings für die Auswahl-Picker laden
+        }
+        .sheet(item: $pickerSheet) { sheet in
+            sheetView(for: sheet)
+        }
+    }
+
+    // Picker-Auswahl übernehmen: bestehende (gespeicherte) Tipps bleiben erhalten,
+    // neue werden bis slotCount ergänzt.
+    private func applyPick(key: String, category: String, values: [String]) {
+        let count = slotCount(category)
+        let existing = existingParts(key)
+        var merged = existing
+        for v in values.map({ $0.trimmingCharacters(in: .whitespaces) })
+        where !v.isEmpty && !merged.contains(v) && merged.count < count {
+            merged.append(v)
+        }
+        var arr = merged
+        if arr.count < count { arr += Array(repeating: "", count: count - arr.count) }
+        slots[key] = arr
+    }
+
+    // Dieselbe Kategorie→Picker-Zuordnung wie beim normalen Bonustippen (BonusTippView.sheetView).
+    @ViewBuilder
+    private func sheetView(for sheet: BonusSheet) -> some View {
+        let key     = "\(sheet.leagueName)|\(sheet.category)"
+        let teams   = dataVM.teams(for: sheet.leagueName)
+        let current = (slots[key] ?? []).filter { !$0.isEmpty }.joined(separator: ",")
+        switch sheet.category {
+        case "Sieger tippen":
+            FinalistPickerSheet(leagueName: sheet.leagueName, category: sheet.category, count: 1,
+                                teams: teams, currentAnswer: current,
+                                onSave: { applyPick(key: key, category: sheet.category, values: $0) })
+        case "Finalisten tippen":
+            FinalistPickerSheet(leagueName: sheet.leagueName, category: sheet.category, count: 2,
+                                teams: teams, currentAnswer: current,
+                                onSave: { applyPick(key: key, category: sheet.category, values: $0) })
+        case "Halbfinalisten tippen":
+            FinalistPickerSheet(leagueName: sheet.leagueName, category: sheet.category, count: 4,
+                                teams: teams, currentAnswer: current,
+                                onSave: { applyPick(key: key, category: sheet.category, values: $0) })
+        case "Torschützenkönig", "Meiste Vorlagen":
+            PlayerSearchSheet(leagueName: sheet.leagueName, category: sheet.category, currentAnswer: current,
+                              onSelect: { applyPick(key: key, category: sheet.category, values: [$0]) },
+                              searchPlayers: { await dataVM.searchPlayers(in: sheet.leagueName, query: $0) },
+                              isNationalTeamLeague: koLeagueNames.contains(sheet.leagueName))
+        default:
+            TeamPickerSheet(leagueName: sheet.leagueName, category: sheet.category, teams: teams,
+                            currentAnswer: current,
+                            onSelect: { applyPick(key: key, category: sheet.category, values: [$0]) })
+        }
     }
 
     private func loadExisting() async {
-        answers   = await bonusManager.loadBonusAnswers(communityId: community.id ?? "", userId: memberId)
+        let loaded = await bonusManager.loadBonusAnswers(communityId: community.id ?? "", userId: memberId)
+        originalAnswers = loaded
+
+        // Slots je Kategorie vorbefüllen (vorhandene Werte in den ersten Slots).
+        var initial: [String: [String]] = [:]
+        for league in activeLeagues {
+            for category in categories(for: league) {
+                let key   = "\(league)|\(category)"
+                let count = slotCount(category)
+                let parts = (loaded[key] ?? "")
+                    .components(separatedBy: ",")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                var arr = Array(repeating: "", count: count)
+                for (i, p) in parts.enumerated() where i < count { arr[i] = p }
+                initial[key] = arr
+            }
+        }
+        slots     = initial
         isLoading = false
     }
 
@@ -287,16 +414,34 @@ struct MemberBonusEditView: View {
         guard let adminId     = Auth.auth().currentUser?.uid,
               let communityId = community.id else { return }
         isSaving = true
-        let filtered = answers.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+
+        // Pro Kategorie aus den Slots rekonstruieren; nur speichern, wenn der Admin
+        // über das Bestehende hinaus etwas befüllt hat. Gesperrte Slots bleiben unverändert.
+        var toSave: [String: String] = [:]
+        for (key, arr) in slots {
+            let values = arr.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            if values.count > existingParts(key).count {
+                toSave[key] = values.joined(separator: ",")
+            }
+        }
+
+        guard !toSave.isEmpty else {
+            isSaving = false
+            saveSuccess = true
+            Task { try? await Task.sleep(for: .seconds(1.2)); saveSuccess = false }
+            return
+        }
 
         Task {
             do {
                 try await bonusManager.saveBonusAnswers(
                     communityId:    communityId,
                     targetUserId:   memberId,
-                    answers:        filtered,
+                    answers:        toSave,
                     adminId:        adminId
                 )
+                // lokale Referenz aktualisieren, damit gespeicherte Slots danach gesperrt sind
+                for (k, v) in toSave { originalAnswers[k] = v }
                 isSaving     = false
                 saveSuccess  = true
                 HapticManager.instance.notification(type: .success)

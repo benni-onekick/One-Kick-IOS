@@ -96,12 +96,20 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
 
     /// Aktive Bonus-Kategorien für eine spezifische Liga.
     /// Prüft zuerst per-Liga-Einstellungen, fällt dann auf globale zurück.
+    /// Ein LEERES Set zählt auf beiden Ebenen als „nicht konfiguriert" (→ alle Kategorien), nicht als
+    /// „keine Kategorie aktiv". Sonst bleibt jede Liga, die nach der Community-Erstellung dazukam,
+    /// dauerhaft ohne Kategorien — die Bonus-Sektion wird dann gar nicht gerendert und wirkt gesperrt.
     func activeBonusCats(for leagueName: String) -> Set<String> {
-        if let perLeague = activeBonusCategoriesPerLeague,
-           let cats = perLeague[leagueName], !cats.isEmpty {
+        if let cats = activeBonusCategoriesPerLeague?[leagueName], !cats.isEmpty {
             return Set(cats)
         }
-        return activeBonusCategories.map { Set($0) } ?? Set(allBonusCategories)
+        return globalBonusCats
+    }
+
+    /// Globaler Kategorien-Fallback (ohne Pro-Liga-Override). Leer oder nicht gesetzt → alle Kategorien.
+    var globalBonusCats: Set<String> {
+        if let global = activeBonusCategories, !global.isEmpty { return Set(global) }
+        return Set(allBonusCategories)
     }
 
     /// Alle Admin-User-IDs (Ersteller + Co-Admins).
@@ -173,6 +181,8 @@ class CommunityManager: ObservableObject {
     @Published var errorMessage: String? = nil
     /// Wird aktualisiert sobald die App in den Vordergrund kommt → Views reagieren mit Refresh
     @Published var appBecameActive: Date = .now
+    /// Wird bei jedem Tab-Wechsel hochgezählt → sichtbare View kann einen (gedrosselten) Refresh auslösen
+    @Published var tabRefreshTick: Int = 0
     /// Deep-Link-Code der über onekick://join?code=... empfangen wurde
     @Published var pendingJoinCode: String? = nil
 
@@ -222,7 +232,7 @@ class CommunityManager: ObservableObject {
                 DispatchQueue.main.async { self.isLoading = false }
 
                 if let error = error {
-                    print("🚨 Firestore Listener Fehler: \(error.localizedDescription)")
+                    AppLog.info("🚨 Firestore Listener Fehler: \(error.localizedDescription)")
                     DispatchQueue.main.async {
                         self.errorMessage = "Konnte Ligen nicht laden: \(error.localizedDescription)"
                     }
@@ -238,7 +248,7 @@ class CommunityManager: ObservableObject {
                     do {
                         return try doc.data(as: CommunityModel.self)
                     } catch {
-                        print("⚠️ Konnte Community \(doc.documentID) nicht decoden: \(error)")
+                        AppLog.info("⚠️ Konnte Community \(doc.documentID) nicht decoden: \(error)")
                         return nil
                     }
                 }
@@ -250,6 +260,9 @@ class CommunityManager: ObservableObject {
                 DispatchQueue.main.async {
                     self.communities = sorted
                     self.syncSelectedCommunity()
+                    // Gesamt-Punkte aller Communities im Hintergrund vorberechnen (füllt LeaderboardCache),
+                    // damit „Meine Platzierungen" ohne Community-Besuch korrekt ist.
+                    Task(priority: .utility) { await LeaderboardWarmer.shared.warmAll(sorted) }
                 }
             }
     }
@@ -305,14 +318,15 @@ class CommunityManager: ObservableObject {
                 }
                 if let snapshot = snapshot,
                    let created = try? snapshot.data(as: CommunityModel.self) {
-                    print("✅ Liga \"\(created.name)\" in Firestore angelegt (ID: \(created.id ?? "?")).")
+                    AppLog.info("✅ Liga \"\(created.name)\" in Firestore angelegt (ID: \(created.id ?? "?")).")
+                    AppEvent.communityCreate()
                     completion?(.success(created))
                 } else {
                     completion?(.failure(CommunityError.unknown))
                 }
             }
         } catch {
-            print("🚨 Encoding-Fehler beim Anlegen: \(error.localizedDescription)")
+            AppLog.info("🚨 Encoding-Fehler beim Anlegen: \(error.localizedDescription)")
             completion?(.failure(error))
         }
     }
@@ -351,7 +365,7 @@ class CommunityManager: ObservableObject {
             "activeLeagues": Array(newLeagues)
         ]) { [weak self] error in
             if let error = error {
-                print("🚨 Update fehlgeschlagen: \(error.localizedDescription)")
+                AppLog.info("🚨 Update fehlgeschlagen: \(error.localizedDescription)")
                 DispatchQueue.main.async {
                     self?.errorMessage = error.localizedDescription
                 }
@@ -475,7 +489,7 @@ class CommunityManager: ObservableObject {
 
         db.collection("communities").document(id).delete { [weak self] error in
             if let error = error {
-                print("🚨 Löschen fehlgeschlagen: \(error.localizedDescription)")
+                AppLog.info("🚨 Löschen fehlgeschlagen: \(error.localizedDescription)")
                 DispatchQueue.main.async {
                     self?.errorMessage = error.localizedDescription
                 }
@@ -523,6 +537,7 @@ class CommunityManager: ObservableObject {
         try await db.collection("communities").document(doc.documentID).updateData([
             "memberIds": FieldValue.arrayUnion([userId])
         ])
+        AppEvent.communityJoin()
     }
 
     func leaveCommunity(_ community: CommunityModel) async {
@@ -573,9 +588,9 @@ class CommunityManager: ObservableObject {
                 "activeLeagues": Array(migrated)
             ]) { error in
                 if let error = error {
-                    print("🚨 Migration fehlgeschlagen für \(id): \(error.localizedDescription)")
+                    AppLog.info("🚨 Migration fehlgeschlagen für \(id): \(error.localizedDescription)")
                 } else {
-                    print("✅ Liga-Namen migriert für Community \(id)")
+                    AppLog.info("✅ Liga-Namen migriert für Community \(id)")
                 }
             }
         }

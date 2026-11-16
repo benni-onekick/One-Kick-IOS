@@ -25,6 +25,9 @@ class CommunityPunkteViewModel: ObservableObject {
 
     // Gesamt-Tab
     @Published var isLoadingGesamt     = false
+    // true, wenn der Gesamt-Score (noch) nicht EXAKT berechenbar ist (Server-Meta fehlt) → Ladeanzeige
+    // statt einer möglicherweise falschen Zahl (kein Dip / keine Doppelzählung anzeigen).
+    @Published var gesamtScoreUnavailable = false
 
     // Bonus-Tab
     @Published var bonusEntries:        [UserBonusEntry]   = []
@@ -50,6 +53,9 @@ class CommunityPunkteViewModel: ObservableObject {
     // Verhindert Race Conditions: kein zweiter loadGesamtData startet während einer läuft
     private var gesamtTask: Task<Void, Never>?
 
+    // Drosselung des On-Demand-Server-Recompute (max. 1× / 30s je Community)
+    private var lastServerRecompute: Date?
+
     @Published var isLoadingSpielwoche = false
     var weekOffsetForRefresh = 0   // Wird vom View gesetzt; verhindert Auto-Refresh bei vergangenen Wochen
 
@@ -64,6 +70,20 @@ class CommunityPunkteViewModel: ObservableObject {
             let elapsed = now.timeIntervalSince(kickoff) / 60
             return elapsed > -5 && elapsed < 120
         }
+    }
+
+    // Zeitpunkt, an dem zuletzt ein (potentiell) laufendes Spiel gesehen wurde.
+    private(set) var lastLiveSeen: Date = .distantPast
+
+    /// Für den Auto-Refresh-Loop: true, solange weiter aktualisiert werden soll.
+    /// Läuft nach dem letzten Live-Spiel noch 5 Minuten weiter, damit frisch
+    /// beendete Spiele ihre Endpunkte/Punkte ziehen, bevor der Loop stoppt.
+    func liveRefreshTick() -> Bool {
+        if hasPotentiallyLive {
+            lastLiveSeen = Date()
+            return true
+        }
+        return Date().timeIntervalSince(lastLiveSeen) < 300
     }
 
     init(community: CommunityModel) {
@@ -85,32 +105,26 @@ class CommunityPunkteViewModel: ObservableObject {
         guard let communityId = community.id else { return }
         isLoadingBonus = true
 
+        // Gedrosselt (4er-Sliding-Window) statt „alle parallel" + gecachtes hasSeasonStarted →
+        // kein Rate-Limit-Sturm mehr, stabile Sperren (kein Flackern).
         var locked = Set<String>()
+        let leagueNames = Array(community.activeLeagues)
         await withTaskGroup(of: (String, Bool).self) { group in
-            for leagueName in community.activeLeagues {
-                group.addTask {
-                    let lid = LeagueMapper.getID(for: leagueName)
-                    let max = LeagueMapper.getMaxMatchday(for: leagueName)
-                    let r   = await self.api.determineDisplayRoundWithMatches(for: lid, maxMatchday: max)
-                    let roundName = r.matches.first?.league.round ?? ""
-                    var isLocked = r.matchday > 1 ||
-                        r.matches.contains { !["NS", "TBD"].contains($0.fixture.status.short) } ||
-                        (max > 0 && self.isPlayoffRoundName(roundName))
-                    if !isLocked && max == 0 {
-                        let iso = ISO8601DateFormatter()
-                        let from = String(iso.string(from: Date().addingTimeInterval(-90 * 86400)).prefix(10))
-                        let to   = String(iso.string(from: Date()).prefix(10))
-                        let recent = await self.api.fetchMatchesByDateRange(for: lid, from: from, to: to)
-                        let done: Set<String> = ["FT", "AET", "PEN", "AWD", "WO", "1H", "2H", "HT", "ET", "P", "LIVE"]
-                        if recent.contains(where: { done.contains($0.fixture.status.short) }) {
-                            isLocked = true
-                        }
-                    }
-                    return (leagueName, isLocked)
+            var it = leagueNames.makeIterator()
+            for _ in 0..<min(4, leagueNames.count) {
+                if let name = it.next() {
+                    let lid = LeagueMapper.getID(for: name)
+                    let max = LeagueMapper.getMaxMatchday(for: name)
+                    group.addTask { (name, await self.api.bonusLockedCached(leagueID: lid, maxMatchday: max)) }
                 }
             }
             for await (name, isLocked) in group {
                 if isLocked { locked.insert(name) }
+                if let next = it.next() {
+                    let lid = LeagueMapper.getID(for: next)
+                    let max = LeagueMapper.getMaxMatchday(for: next)
+                    group.addTask { (next, await self.api.bonusLockedCached(leagueID: lid, maxMatchday: max)) }
+                }
             }
         }
         bonusLockedLeagues = locked
@@ -122,15 +136,21 @@ class CommunityPunkteViewModel: ObservableObject {
         let (bets, results) = (try? await betsSnap, try? await resultsSnap)
 
         if let snap = bets {
-            bonusEntries = snap.documents.compactMap { doc in
-                let d = doc.data()
-                guard let answers = d["answers"] as? [String: String] else { return nil }
-                let raw  = d["email"] as? String ?? doc.documentID
-                let name = raw.components(separatedBy: "@").first.map {
-                    $0.prefix(1).uppercased() + $0.dropFirst()
-                } ?? raw
-                return UserBonusEntry(id: doc.documentID, displayName: String(name), answers: answers)
-            }.sorted { $0.displayName < $1.displayName }
+            // Echte Anzeigenamen aus users/{uid} (statt UID).
+            let names: [String: String] = cachedMemberNames.isEmpty
+                ? await loadMemberDisplayNames().names
+                : cachedMemberNames
+            // Antworten je Mitglied aus den vorhandenen bonusBets-Docs.
+            var answersByUid: [String: [String: String]] = [:]
+            for doc in snap.documents {
+                if let a = doc.data()["answers"] as? [String: String] { answersByUid[doc.documentID] = a }
+            }
+            // ALLE Mitglieder anzeigen (auch ohne Bonus-Tipp → leere Antworten → "–").
+            bonusEntries = community.memberIds.map { uid in
+                UserBonusEntry(id: uid,
+                               displayName: names[uid] ?? String(uid.prefix(8)),
+                               answers: answersByUid[uid] ?? [:])
+            }.sorted { $0.displayName.localizedCompare($1.displayName) == .orderedAscending }
         }
 
         if let snap = results {
@@ -140,6 +160,9 @@ class CommunityPunkteViewModel: ObservableObject {
                 correct[doc.documentID] = answers
             }
             bonusCorrectAnswers = correct
+            // Server-autoritativ: Ligen mit abgeleiteten Antworten sind beendet → Auswertungs-Ansicht
+            // (BonusAnswerCard) statt editierbarer Karte, unabhängig vom client-lokalen Lock/Cold-Start.
+            bonusLockedLeagues.formUnion(correct.filter { !$0.value.isEmpty }.keys)
         }
 
         isLoadingBonus = false
@@ -225,15 +248,13 @@ class CommunityPunkteViewModel: ObservableObject {
 
         // Phase "schnell" (parallel, meist gecacht) gleichzeitig abarbeiten.
         // Datums-basiert: alle Spiele der aktuellen KW, unabhängig vom Spieltag.
+        // SEQUENZIELL (nicht parallel): fetchCurrentAndUpcomingMatches darf laut Rate-Limit-Regeln
+        // nie parallel über mehrere Ligen/ViewModels laufen (sonst 429 → alle geben [] zurück).
         var currentMatches: [MatchData] = []
-        await withTaskGroup(of: [MatchData].self) { group in
-            for leagueName in community.activeLeagues {
-                let lid = LeagueMapper.getID(for: leagueName)
-                group.addTask {
-                    return await self.api.fetchCurrentAndUpcomingMatches(for: lid)
-                }
-            }
-            for await m in group { currentMatches += m }
+        for leagueName in community.activeLeagues {
+            let lid = LeagueMapper.getID(for: leagueName)
+            guard lid != 9999 else { continue }
+            currentMatches += await api.fetchCurrentAndUpcomingMatches(for: lid)
         }
 
         let weekMatches = await weekMatchesTask.value
@@ -249,20 +270,25 @@ class CommunityPunkteViewModel: ObservableObject {
             weekTo: weekToStr
         )
 
-        // Gecachten Stand sofort anzeigen (max 15min alt) — loadGesamtData() aktualisiert im Hintergrund
-        if let cached = LeaderboardCache.shared.get(for: communityId) {
+        // Nur FRISCHEN Cache sofort anzeigen — loadGesamtData() lädt die Server-Punkte. KEIN stale-Fallback
+        // (zeigte sonst alte, falsche Werte wie 77/112) und KEINE fabrizierten 0-Punkte; sonst Ladezustand.
+        if let cached = LeaderboardCache.shared.get(for: communityId, liveActive: hasPotentiallyLive) {
             totalLeaderboard = cached
             isLoadingGesamt = false
         } else if totalLeaderboard.isEmpty {
-            totalLeaderboard = memberNames.map { uid, name in
-                UserPointsEntry(id: uid, displayName: name, points: 0, leagueBreakdown: [],
-                                photoBase64: memberPhotos[uid] ?? nil)
-            }.sorted { $0.displayName.localizedCompare($1.displayName) == .orderedAscending }
             isLoadingGesamt = true
         }
 
         gesamtTask?.cancel()
         gesamtTask = Task { await loadGesamtData() }
+    }
+
+    /// Cache-Warming (TippenView): lädt vollständig inkl. Gesamt-Berechnung und **wartet**, bis der
+    /// LeaderboardCache gefüllt ist. So kann der Aufrufer nach Abschluss zuverlässig reagieren –
+    /// ohne sich allein auf die `.leaderboardUpdated`-Notification zu verlassen.
+    func warmLeaderboard() async {
+        await loadData()
+        await gesamtTask?.value
     }
 
     // Gemeinsame Auswertung für loadData + loadSpielwoche
@@ -308,7 +334,7 @@ class CommunityPunkteViewModel: ObservableObject {
             let lName = leagueIdToDisplayName[m.league.id] ?? m.league.name
             wml[lName, default: []].append(m)
         }
-        weekMatchesByLeague = wml.mapValues { $0.sorted { $0.fixture.date < $1.fixture.date } }
+        weekMatchesByLeague = wml.mapValues { $0.sortedLiveFirst() }
 
         spielwocheLeaderboard = buildSpielwocheLeaderboard(
             betsByUser: betsByUser, matchDict: weekDict,
@@ -328,8 +354,34 @@ class CommunityPunkteViewModel: ObservableObject {
         defer { isLoadingGesamt = false }
 
         guard let cid = community.id else { return }
+        gesamtScoreUnavailable = false   // nur im counted-nil-Zweig unten wieder auf true
 
-        let seasonStart = "\(APIConfig.currentSeason)-01-01"
+        // Bonus-Daten (Antworten + Mitglieder-Tipps) laden, BEVOR die Rangliste gebaut wird — sonst rechnet
+        // calcBonusPoints mit leeren Daten (Bonus = 0) und die Bonus-Punkte fehlen im Gesamt-Score.
+        if bonusCorrectAnswers.isEmpty { await loadBonusData() }
+
+        // Server-autoritative Match-Punkte lesen. Der 30-Min-Scheduler hält sie frisch; die App triggert
+        // KEINEN Recompute mehr — der App-getriggerte Recompute bei jedem Öffnen rechnete unter
+        // API-Rate-Limit auf unvollständigen Daten und überschrieb korrekte Scores (315 → 177 → 0).
+        // Laufende Spiele deckt das clientseitige Live-Overlay in buildLeaderboardFromServer ab.
+        let server = await loadServerMatchPoints(cid: cid)
+        if !server.match.isEmpty {
+            // Exaktes Live-Overlay nur mit Server-Meta (countedFixtureIds) möglich. Fehlt es (alter
+            // Function-Stand / Scheduler noch nicht gelaufen), lieber Ladeanzeige als eine evtl. falsche
+            // Zahl (Dip). _meta kommt beim nächsten Scoring-Lauf (≤30 Min).
+            guard let counted = server.counted else {
+                gesamtScoreUnavailable = true
+                return
+            }
+            gesamtScoreUnavailable = false
+            buildLeaderboardFromServer(cid: cid, serverMatch: server.match,
+                                       serverPerLeague: server.perLeague, countedIds: counted)
+            return
+        }
+
+        // 1. Juni = Frische-Saison-Stichtag (spiegelt Server SEASON_START), damit der Offline-Fallback
+        // für Cup/KO-Ligen keine alten 2025/26-Spiele mitzählt; WM 2026 (ab 11. Juni) bleibt voll drin.
+        let seasonStart = "\(APIConfig.currentSeason)-06-01"
         let toStr = "\(APIConfig.currentSeason + 1)-06-30"
         let finishedStatuses: Set<String> = ["FT", "AET", "PEN", "AWD", "WO"]
 
@@ -563,6 +615,7 @@ class CommunityPunkteViewModel: ObservableObject {
             }
         }
 
+        // Fallback-Pfad (Server-Scores fehlen): rein lokale Berechnung wie zuvor.
         totalLeaderboard = leaderboard.sorted { $0.totalPoints > $1.totalPoints }
         LeaderboardCache.shared.store(totalLeaderboard, for: cid)
         NotificationCenter.default.post(name: .leaderboardUpdated, object: nil,
@@ -669,15 +722,16 @@ class CommunityPunkteViewModel: ObservableObject {
                 leaguePointsMap[name] = 0
             }
 
+            let bonusPL = bonusPointsPerLeague(userId: userId)
             let breakdown = leaguePointsMap.map { name, pts in
-                LeaguePointsEntry(id: name, leagueName: name, points: pts,
+                LeaguePointsEntry(id: name, leagueName: name, points: pts + (bonusPL[name] ?? 0),
                                   matchTips: (leagueTipsMap[name] ?? []).sorted {
                                       $0.match.fixture.date < $1.match.fixture.date
                                   })
             }.sorted { LeagueMapper.sortOrder(for: $0.leagueName) < LeagueMapper.sortOrder(for: $1.leagueName) }
 
             let matchPts = leaguePointsMap.values.reduce(0, +)
-            let bonusPts = calcBonusPoints(userId: userId)
+            let bonusPts = bonusPL.values.reduce(0, +)
 
             return UserPointsEntry(id: userId, displayName: displayName,
                                    points: matchPts,
@@ -687,21 +741,28 @@ class CommunityPunkteViewModel: ObservableObject {
         }
     }
 
-    private func calcBonusPoints(userId: String) -> Int {
-        guard !bonusCorrectAnswers.isEmpty else { return 0 }
+    /// Bonus-Punkte pro Liga für einen Nutzer (leagueName → Punkte). Basis für Gesamt- UND Pro-Liga-Score.
+    private func bonusPointsPerLeague(userId: String) -> [String: Int] {
+        guard !bonusCorrectAnswers.isEmpty else { return [:] }
         let userAnswers = bonusEntries.first(where: { $0.id == userId })?.answers ?? [:]
-        var total = 0
+        var out: [String: Int] = [:]
         for leagueName in community.activeLeagues {
             guard let correct = bonusCorrectAnswers[leagueName] else { continue }
             let activeCatSet = community.activeBonusCats(for: leagueName)
+            var sum = 0
             for cat in bonusCategoriesForLeague(leagueName, activeCategorySet: activeCatSet) {
                 let ua = userAnswers["\(leagueName)|\(cat)"] ?? ""
                 let ca = correct[cat] ?? ""
                 guard !ua.isEmpty, !ca.isEmpty else { continue }
-                total += BonusScoringEngine.score(userAnswer: ua, correctAnswer: ca, category: cat)
+                sum += BonusScoringEngine.score(userAnswer: ua, correctAnswer: ca, category: cat)
             }
+            if sum != 0 { out[leagueName] = sum }
         }
-        return total
+        return out
+    }
+
+    private func calcBonusPoints(userId: String) -> Int {
+        bonusPointsPerLeague(userId: userId).values.reduce(0, +)
     }
 
     private func buildSpielwocheLeaderboard(
@@ -792,11 +853,12 @@ class CommunityPunkteViewModel: ObservableObject {
         let mineQuery = (myUid != nil)
             ? betsRef.whereField("userId", isEqualTo: myUid!)
             : betsRef.whereField("userId", isEqualTo: "__none__")
-        let startedQuery = betsRef.whereField("kickoff", isLessThanOrEqualTo: Timestamp(date: Date()))
+        let startedQuery = betsRef.whereField(
+            "kickoff", isLessThanOrEqualTo: Timestamp(date: BetManager.foreignBetsCutoff))
 
         func docs(_ query: Query) async -> [QueryDocumentSnapshot] {
             do { return try await query.getDocuments().documents }
-            catch { print("🚨 loadAllBets query: \(error)"); return [] }
+            catch { AppLog.info("🚨 loadAllBets query: \(error)"); return [] }
         }
 
         async let mineDocsTask = docs(mineQuery)
@@ -809,14 +871,174 @@ class CommunityPunkteViewModel: ObservableObject {
 
         return byId.values.compactMap { doc in
             let d = doc.data()
-            guard let userId    = d["userId"]    as? String,
-                  let fixtureId = d["fixtureId"] as? Int,
-                  let home      = d["homeGoals"] as? Int,
-                  let away      = d["awayGoals"] as? Int else { return nil }
-            let email = d["email"] as? String ?? userId
-            return CommunityBet(id: doc.documentID, userId: userId, displayName: email,
+            guard let userId    = d["userId"] as? String,
+                  let fixtureId = fsInt(d["fixtureId"]),
+                  let home      = fsInt(d["homeGoals"]),
+                  let away      = fsInt(d["awayGoals"]) else { return nil }
+            // Anzeigename kommt aus users/{uid} (memberNames); hier nur uid als Fallback.
+            return CommunityBet(id: doc.documentID, userId: userId, displayName: userId,
                                 fixtureId: fixtureId, homeGoals: home, awayGoals: away)
         }
+    }
+
+    /// Liest die server-autoritativen Match-Punkte aus `communities/{cid}/scores/*`.
+    /// Rückgabe: [userId: matchPoints]. Leer, wenn die Cloud Function noch nicht gelaufen ist
+    /// oder offline → Aufrufer nutzt dann die lokale Berechnung als Fallback.
+    /// Fordert eine frische server-seitige Neuberechnung DIESER Community an (HTTP + Firebase-ID-Token,
+    /// Muster wie footballProxy). Läuft über den Server-API-Key → belastet NICHT das Client-Rate-Limit.
+    /// Gedrosselt auf max. 1× / 30s, damit häufiges Öffnen/Refreshen den Server nicht hämmert.
+    private func requestServerRecompute(cid: String) async {
+        if let last = lastServerRecompute, Date().timeIntervalSince(last) < 30 { return }
+        lastServerRecompute = Date()
+        guard let token = try? await Auth.auth().currentUser?.getIDToken(),
+              let url = URL(string: "https://europe-west1-one-kick-ff24b.cloudfunctions.net/recomputeCommunityScore?communityId=\(cid)")
+        else { return }
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.timeoutInterval = 12
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    private func loadServerMatchPoints(cid: String) async -> (match: [String: Int], perLeague: [String: [String: Int]], counted: Set<Int>?) {
+        let ref = db.collection("communities").document(cid).collection("scores")
+        var snap = try? await ref.getDocuments()
+        if snap == nil {
+            // Kalt-Start: Auth/Firestore evtl. noch nicht bereit → einmal kurz retry, damit der erste
+            // Read nicht fehlschlägt und fälschlich 0 zeigt.
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            snap = try? await ref.getDocuments()
+        }
+        guard let snap else { return ([:], [:], nil) }
+        var match: [String: Int] = [:]
+        var perLeague: [String: [String: Int]] = [:]
+        var counted: Set<Int>? = nil
+        for doc in snap.documents {
+            // Meta-Doc: gewertete (kürzlich angepfiffene) Fixture-IDs → exaktes Live-Overlay (kein Dip).
+            if doc.documentID == "_meta" {
+                if let ids = doc.data()["countedFixtureIds"] as? [Any] {
+                    counted = Set(ids.compactMap { fsInt($0) })
+                }
+                continue
+            }
+            let d = doc.data()
+            match[doc.documentID] = fsInt(d["matchPoints"]) ?? 0
+            if let pl = d["perLeague"] as? [String: Any] {
+                var m: [String: Int] = [:]
+                for (k, v) in pl { m[k] = fsInt(v) ?? 0 }
+                perLeague[doc.documentID] = m
+            }
+        }
+        return (match, perLeague, counted)
+    }
+
+    /// Fast-Path: baut die Gesamt-Rangliste rein aus den server-autoritativen Scores
+    /// (kumulativ bis zum letzten beendeten Spiel = „Sicherungslinie") + lokalem Live-Overlay
+    /// der aktuellen Woche + lokalem Bonus. KEINE Saison-API-Calls → sofort & stabil.
+    private func buildLeaderboardFromServer(cid: String,
+                                            serverMatch: [String: Int],
+                                            serverPerLeague: [String: [String: Int]],
+                                            countedIds: Set<Int>) {
+        // Live-Overlay aus den bereits geladenen Wochenspielen (kein zusätzlicher Fetch).
+        var weekDict: [Int: MatchData] = [:]
+        for arr in weekMatchesByLeague.values { for m in arr { weekDict[m.fixture.id] = m } }
+
+        let livePts      = liveMatchPoints(currentDict: weekDict, counted: countedIds)
+        let liveByLeague = liveLeaguePoints(currentDict: weekDict, counted: countedIds)
+
+        var allIds = Set(cachedMemberNames.keys)
+        allIds.formUnion(cachedBetsByUser.keys)
+
+        let board: [UserPointsEntry] = allIds.map { uid in
+            let displayName = cachedMemberNames[uid]
+                ?? shortName(cachedBetsByUser[uid]?.first?.displayName ?? uid)
+
+            let matchPts = (serverMatch[uid] ?? 0) + (livePts[uid] ?? 0)
+            let bonusPL  = bonusPointsPerLeague(userId: uid)
+            let bonusPts = bonusPL.values.reduce(0, +)
+
+            var leaguePts = serverPerLeague[uid] ?? [:]
+            for (lName, lp) in (liveByLeague[uid] ?? [:]) { leaguePts[lName, default: 0] += lp }
+            for name in community.activeLeagues where leaguePts[name] == nil { leaguePts[name] = 0 }
+
+            // matchTips: aktuelle Woche (echte MatchData, korrekte Liga) für die Detailansicht.
+            var tipsByLeague: [String: [MatchTipEntry]] = [:]
+            for bet in cachedBetsByUser[uid] ?? [] {
+                guard let m = weekDict[bet.fixtureId] else { continue }
+                let lName = cachedLeagueIdToDisplayName[m.league.id] ?? m.league.name
+                let isStarted = !["NS", "TBD"].contains(m.fixture.status.short)
+                tipsByLeague[lName, default: []].append(
+                    MatchTipEntry(id: bet.fixtureId, match: m,
+                                  tipHome: bet.homeGoals, tipAway: bet.awayGoals,
+                                  points: calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: m),
+                                  isStarted: isStarted))
+            }
+
+            let breakdown = leaguePts.map { name, pts in
+                LeaguePointsEntry(id: name, leagueName: name, points: pts + (bonusPL[name] ?? 0),
+                                  matchTips: (tipsByLeague[name] ?? []).sorted {
+                                      $0.match.fixture.date < $1.match.fixture.date
+                                  })
+            }.sorted { LeagueMapper.sortOrder(for: $0.leagueName) < LeagueMapper.sortOrder(for: $1.leagueName) }
+
+            return UserPointsEntry(id: uid, displayName: displayName,
+                                   points: matchPts, bonusPoints: bonusPts,
+                                   leagueBreakdown: breakdown,
+                                   photoBase64: cachedMemberPhotos[uid] ?? nil)
+        }.sorted { $0.totalPoints > $1.totalPoints }
+
+        totalLeaderboard = board
+        LeaderboardCache.shared.store(board, for: cid)
+        NotificationCenter.default.post(name: .leaderboardUpdated, object: nil,
+                                        userInfo: ["communityId": cid])
+
+        if let uid = Auth.auth().currentUser?.uid,
+           let rank = board.firstIndex(where: { $0.id == uid }) {
+            Task { await BadgeSystem.shared.checkAndUnlockCommunity(rank: rank + 1, totalUsers: board.count) }
+        }
+    }
+
+    // Ein Spiel zählt ins lokale Overlay, wenn es LIVE ist ODER beendet, aber vom Server noch NICHT
+    // gewertet (fixtureId nicht in `counted`). So kein Punkte-Dip bei Abpfiff und keine Doppelzählung
+    // bereits gewerteter Spiele.
+    private func overlayCounts(_ m: MatchData, fixtureId: Int, counted: Set<Int>) -> Bool {
+        let live: Set<String> = ["1H", "2H", "HT", "ET", "P", "LIVE"]
+        let finished: Set<String> = ["FT", "AET", "PEN", "AWD", "WO"]
+        let s = m.fixture.status.short
+        if live.contains(s) { return true }
+        if finished.contains(s) { return !counted.contains(fixtureId) }
+        return false
+    }
+
+    /// Live-Overlay-Punkte je Liga — für den Pro-Liga-Split im Fast-Path.
+    private func liveLeaguePoints(currentDict: [Int: MatchData], counted: Set<Int>) -> [String: [String: Int]] {
+        var out: [String: [String: Int]] = [:]
+        for (uid, bets) in cachedBetsByUser {
+            for bet in bets {
+                guard let m = currentDict[bet.fixtureId],
+                      overlayCounts(m, fixtureId: bet.fixtureId, counted: counted) else { continue }
+                let p = calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: m)
+                guard p != 0 else { continue }
+                let lName = cachedLeagueIdToDisplayName[m.league.id] ?? m.league.name
+                out[uid, default: [:]][lName, default: 0] += p
+            }
+        }
+        return out
+    }
+
+    /// Overlay-Punkte (live + frisch beendet, die der Server noch nicht kennt). Werden auf die
+    /// server-autoritativen Match-Punkte addiert.
+    private func liveMatchPoints(currentDict: [Int: MatchData], counted: Set<Int>) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for (uid, bets) in cachedBetsByUser {
+            var sum = 0
+            for bet in bets {
+                guard let m = currentDict[bet.fixtureId],
+                      overlayCounts(m, fixtureId: bet.fixtureId, counted: counted) else { continue }
+                sum += calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: m)
+            }
+            if sum != 0 { out[uid] = sum }
+        }
+        return out
     }
 
     // MARK: Helpers

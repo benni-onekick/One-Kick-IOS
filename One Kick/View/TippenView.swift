@@ -25,7 +25,6 @@ class TippenViewModel: ObservableObject {
 
     private let api = APIFootballService()
     private let betManager = BetManager()
-    private let db = Firestore.firestore()
     private let liveStatuses: Set<String> = ["1H", "2H", "HT", "ET", "P", "LIVE"]
 
     // Rang-Cache: Ergebnisse 10 Minuten wiederverwenden, um teure API-Calls zu vermeiden
@@ -75,9 +74,10 @@ class TippenViewModel: ObservableObject {
         let now = Date()
         let isoFmt = ISO8601DateFormatter()
 
-        // Ligen sequenziell laden – In-Flight-Dedup in fetchCurrentAndUpcomingMatches sorgt dafür,
-        // dass TippenView StartseiteViews bereits laufende Tasks joined (zero extra API-Calls).
-        // Parallel würde Ligen vor StartseiteView starten → Rate-Limit erschöpfen → Punkte kaputt.
+        // Ligen gedrosselt parallel laden (max 4 gleichzeitig, wie StartseiteView Phase 2).
+        // In-Flight-Dedup in fetchCurrentAndUpcomingMatches sorgt weiterhin dafür, dass bereits
+        // laufende StartseiteView-Tasks gejoined werden (zero extra API-Calls); das Fenster von 4
+        // hält das Rate-Limit ein, beschleunigt aber das Direkt-Öffnen des Tippen-Tabs deutlich.
         var leagueMatchCache: [Int: [MatchData]] = [:]
         var allLeagueIds = Set<Int>()
         for community in communities {
@@ -85,8 +85,20 @@ class TippenViewModel: ObservableObject {
                 allLeagueIds.insert(LeagueMapper.getID(for: leagueName))
             }
         }
-        for lid in allLeagueIds where lid != 9999 {
-            leagueMatchCache[lid] = await api.fetchCurrentAndUpcomingMatches(for: lid)
+        let idsToLoad = allLeagueIds.filter { $0 != 9999 }
+        await withTaskGroup(of: (Int, [MatchData]).self) { group in
+            var iterator = idsToLoad.makeIterator()
+            for _ in 0..<min(8, idsToLoad.count) {
+                if let lid = iterator.next() {
+                    group.addTask { (lid, await self.api.fetchCurrentAndUpcomingMatches(for: lid)) }
+                }
+            }
+            for await (lid, matches) in group {
+                leagueMatchCache[lid] = matches
+                if let next = iterator.next() {
+                    group.addTask { (next, await self.api.fetchCurrentAndUpcomingMatches(for: next)) }
+                }
+            }
         }
 
         typealias LResult = (cid: String, open: Int, live: Bool)
@@ -100,9 +112,16 @@ class TippenViewModel: ObservableObject {
                 let allMatches = leagueMatchCache[lid] ?? []
                 let maxMd      = LeagueMapper.getMaxMatchday(for: leagueName)
 
-                // Nur offene Matches des aktuellen Spieltags zählen.
-                // Ersten NS/TBD-Match nehmen → dessen Runde = aktueller Spieltag.
-                let upcoming     = allMatches.filter { ["NS", "TBD"].contains($0.fixture.status.short) }
+                // Nur offene Matches des aktuellen Spieltags zählen. Veraltete NS-Fixtures (Status NS,
+                // aber Anpfiff > 3h her — alte Saison / nicht aktualisiert) rausfiltern; sonst zählen sie
+                // fälschlich als „offen" mit und lassen die Zahl springen (140→201).
+                let staleCutoff = now.addingTimeInterval(-3 * 3600)
+                let upcoming = allMatches.filter { m in
+                    guard ["NS", "TBD"].contains(m.fixture.status.short) else { return false }
+                    if let ko = isoFmt.date(from: m.fixture.date), ko < staleCutoff { return false }
+                    return true
+                }
+                // Ersten (nicht-veralteten) NS/TBD-Match nehmen → dessen Runde = aktueller Spieltag.
                 let currentRound = upcoming.first?.league.round
                 let forCount: [MatchData]
                 if let round = currentRound {
@@ -117,15 +136,22 @@ class TippenViewModel: ObservableObject {
                 totalOpen += forCount.filter { !betIds.contains($0.fixture.id) }.count
                 if !isLive {
                     isLive = matches.contains { match in
-                        if liveStatuses.contains(match.fixture.status.short) { return true }
-                        if let kickoff = isoFmt.date(from: match.fixture.date) {
+                        let st = match.fixture.status.short
+                        if liveStatuses.contains(st) { return true }
+                        // „Gerade angepfiffen, Status noch NS" (Datenlag): NUR NS/TBD mit Anpfiff in den
+                        // letzten 15 min — deckt nur die echte API-Verzögerung direkt nach Anpfiff ab.
+                        // (Früher 120 min → ein seit Stunden fälschlich auf NS stehendes Spiel markierte
+                        // die Community fälschlich als live.)
+                        if ["NS", "TBD"].contains(st), let kickoff = isoFmt.date(from: match.fixture.date) {
                             let min = now.timeIntervalSince(kickoff) / 60
-                            return min > 0 && min < 120
+                            return min > 0 && min < 15
                         }
                         return false
                     }
                 }
-                if !matches.isEmpty && !bonusLockedForLeague(matches: matches) {
+                // Offene Bonus-Tipps: DIESELBE Quelle wie die Bonus-Sperre (bonusLockedCached) →
+                // Übersichts-Summe stimmt mit dem Detail überein, kein Phantom-„offen".
+                if !(await api.bonusLockedCached(leagueID: lid, maxMatchday: maxMd)) {
                     let activeCats = community.activeBonusCats(for: leagueName)
                     let cats = bonusCategoriesForLeague(leagueName, activeCategorySet: activeCats)
                     let answers = bonusAnswersPerCommunity[cid] ?? [:]
@@ -214,116 +240,26 @@ class TippenViewModel: ObservableObject {
         }
     }
 
-    /// Rang-Berechnung: Holt alle Spiele der letzten 14 Tage + nächste 8 Tage per Datumsbereich.
-    /// Damit werden auch vergangene Spieltage korrekt erfasst (roundCache liefert sonst nur die nächste Runde).
+    /// „Meine Platzierung": liest die vollständige Gesamt-Berechnung aus dem `LeaderboardCache`
+    /// (zentral beim App-Start via `LeaderboardWarmer` gefüllt) — inkl. **Bonus** (`totalPoints`). Fehlt der
+    /// Cache noch, wird er per `.leaderboardUpdated` nachgereicht (loadRanks läuft dann erneut).
     private func calculateRank(for community: CommunityModel) async -> CommunityRank? {
         guard let myId = Auth.auth().currentUser?.uid,
               let cid  = community.id else { return nil }
 
-        // Leaderboard-Cache nutzen: kein API-Call wenn CommunityPunkteViewModel schon berechnet hat
-        if let rankings = LeaderboardCache.shared.get(for: cid) {
-            let myEntry = rankings.first(where: { $0.id == myId })
-            let myPoints = myEntry?.totalPoints ?? 0
-            let rank = rankings.filter { $0.totalPoints > myPoints }.count + 1
-            return CommunityRank(rank: rank, total: max(rankings.count, 1), points: myPoints)
+        if let rankings = LeaderboardCache.shared.get(for: cid, staleOkay: true) {
+            return rank(from: rankings, myId: myId)
         }
-
-        // Fallback: selbst berechnen (nutzt Disk-Cache → kein echter API-Call wenn gecacht)
-        let allBets = await loadAllCommunityBets(communityId: cid)
-        if allBets.isEmpty {
-            return CommunityRank(rank: 1, total: max(community.members, 1), points: 0)
-        }
-
-        // fetchAllSeasonFixtures: permanenter Disk-Cache, teilt Cache mit loadGesamtData.
-        // fetchMatchesByDateRange bricht bei Rate-Limiting nach Seite 1 ab → falsche Punkte.
-        var matchDict: [Int: MatchData] = [:]
-        for leagueName in community.activeLeagues {
-            let lid = LeagueMapper.getID(for: leagueName)
-            guard lid != 9999 else { continue }
-            let matches = await api.fetchAllSeasonFixtures(for: lid)
-            for m in matches { matchDict[m.fixture.id] = m }
-        }
-
-        // Kein Ergebnis → API rate-limitiert; zeige stale Cache statt "Nicht verfügbar"
-        if matchDict.isEmpty {
-            if let stale = LeaderboardCache.shared.get(for: cid, staleOkay: true) {
-                let myEntry = stale.first(where: { $0.id == myId })
-                let myPoints = myEntry?.totalPoints ?? 0
-                let rank = stale.filter { $0.totalPoints > myPoints }.count + 1
-                return CommunityRank(rank: rank, total: max(stale.count, 1), points: myPoints)
-            }
-            return nil
-        }
-
-        var pointsPerUser: [String: Int] = [:]
-        for bet in allBets {
-            guard let match = matchDict[bet.fixtureId] else { continue }
-            let pts = calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: match)
-            pointsPerUser[bet.userId, default: 0] += pts
-        }
-
-        let myPoints = pointsPerUser[myId] ?? 0
-        let rank  = pointsPerUser.values.filter { $0 > myPoints }.count + 1
-        let total = max(pointsPerUser.count, 1)
-        return CommunityRank(rank: rank, total: total, points: myPoints)
+        return nil
     }
 
-    private func loadAllCommunityBets(communityId: String) async -> [CommunityBet] {
-        guard let snap = try? await db.collection("communities")
-            .document(communityId).collection("bets").getDocuments()
-        else { return [] }
-        return snap.documents.compactMap { doc in
-            let d = doc.data()
-            guard let userId    = d["userId"]    as? String,
-                  let fixtureId = d["fixtureId"] as? Int,
-                  let home      = d["homeGoals"] as? Int,
-                  let away      = d["awayGoals"] as? Int else { return nil }
-            return CommunityBet(id: doc.documentID, userId: userId,
-                                displayName: d["email"] as? String ?? userId,
-                                fixtureId: fixtureId, homeGoals: home, awayGoals: away)
-        }
+    /// Platzierung aus dem Leaderboard — inkl. Bonus (`totalPoints` = Match- + Bonus-Punkte).
+    private func rank(from rankings: [UserPointsEntry], myId: String) -> CommunityRank {
+        let myPoints = rankings.first(where: { $0.id == myId })?.totalPoints ?? 0
+        let r = rankings.filter { $0.totalPoints > myPoints }.count + 1
+        return CommunityRank(rank: r, total: max(rankings.count, 1), points: myPoints)
     }
 
-    private func bonusLockedForLeague(matches: [MatchData]) -> Bool {
-        if matches.isEmpty { return true }
-        for match in matches {
-            if !["NS", "TBD"].contains(match.fixture.status.short) { return true }
-            if let round = match.league.round {
-                if isPlayoffOrRelegationRound(round) { return true }
-                let num = round.components(separatedBy: " ").compactMap { Int($0) }.last ?? 0
-                if num > 1 { return true }
-            } else {
-                return true
-            }
-        }
-        return false
-    }
-
-    private func isPlayoffOrRelegationRound(_ round: String) -> Bool {
-        let keywords = ["relegation", "playoff", "play-off", "championship", "barrage",
-                        "qualification", "qualifying", "promotion", "playout", "maintien",
-                        "final"]
-        return keywords.contains { round.lowercased().contains($0) }
-    }
-
-    private func calcPoints(tip: (home: Int, away: Int), match: MatchData) -> Int {
-        let live: Set<String> = ["1H","2H","HT","ET","P","LIVE"]
-        let done: Set<String> = ["FT","AET","PEN","AWD","WO"]
-        let s = match.fixture.status.short
-        guard live.contains(s) || done.contains(s) else { return 0 }
-        let aH = match.goals.home ?? -1
-        let aA = match.goals.away ?? -1
-        guard aH >= 0, aA >= 0 else { return 0 }
-        var p = 0
-        if tip.home == aH { p += 1 }
-        if tip.away == aA { p += 1 }
-        let td = tip.home - tip.away; let ad = aH - aA
-        if td == ad { p += 2 }
-        let tr = td > 0 ? 1 : (td < 0 ? -1 : 0)
-        let ar = ad > 0 ? 1 : (ad < 0 ? -1 : 0)
-        if tr == ar { p += 3 }
-        return p
-    }
 }
 
 // MARK: - Main View
@@ -388,6 +324,7 @@ struct TippenView: View {
                             onJoin: { showJoinSheet = true },
                             onSelect: { self.selectedLeague = $0 },
                             globalLeagueCount: globalVM.selectedLeagues.count,
+                            globalOpenTipsCount: globalVM.totalOpenTips,
                             onGlobalCommunity: { showGlobalCommunityDetail = true }
                         )
                     }
@@ -412,6 +349,7 @@ struct TippenView: View {
             .task {
                 await vm.loadOpenTips(communities: manager.communities)
                 Task { await vm.loadRanks(communities: manager.communities) }
+                Task { await CommunityRankStore.shared.refresh(manager.communities) }
                 await globalVM.load()
             }
             .onAppear { refreshOpenTips() }
@@ -463,10 +401,12 @@ struct CommunitySelectionView: View {
     let onJoin: () -> Void
     let onSelect: (CommunityModel) -> Void
     var globalLeagueCount: Int = 0
+    var globalOpenTipsCount: Int = 0
     var onGlobalCommunity: () -> Void = {}
 
     @State private var settingsCommunity: CommunityModel?
     @EnvironmentObject var communityManager: CommunityManager
+    @ObservedObject private var rankStore = CommunityRankStore.shared
 
     var body: some View {
         ScrollView {
@@ -485,6 +425,8 @@ struct CommunitySelectionView: View {
                                     Text(community.name)
                                         .font(.headline)
                                         .foregroundColor(.white)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.5)
                                     Text("\(community.members) \(lm.t("community.tipper"))")
                                         .font(.caption)
                                         .foregroundColor(.gray)
@@ -545,12 +487,16 @@ struct CommunitySelectionView: View {
                                 .foregroundColor(.oneKickNeon).font(.system(size: 18))
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Globale Community")
+                            Text(lm.t("community.global"))
                                 .font(.headline).foregroundColor(.white)
-                            Text("\(globalLeagueCount) Wettbewerb\(globalLeagueCount == 1 ? "" : "e")")
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                            Text("\(globalLeagueCount) \(globalLeagueCount == 1 ? lm.t("tippen.competition") : lm.t("tippen.competitions"))")
                                 .font(.caption).foregroundColor(.gray)
                         }
                         Spacer()
+                        if globalOpenTipsCount > 0 {
+                            OpenTipsBadge(count: globalOpenTipsCount)
+                        }
                         Image(systemName: "chevron.right").foregroundColor(.gray)
                     }
                     .padding()
@@ -575,7 +521,7 @@ struct CommunitySelectionView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(communities.enumerated()), id: \.element.id) { idx, community in
                             if let cid = community.id {
-                                let r = rankPerCommunity[cid]
+                                let r = rankPerCommunity[cid] ?? rankStore.ranks[cid]
                                 HStack(spacing: 12) {
                                     ZStack {
                                         Circle()
@@ -595,6 +541,8 @@ struct CommunitySelectionView: View {
                                         Text(community.name)
                                             .font(.subheadline).bold()
                                             .foregroundColor(.white)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.5)
                                         if let r = r {
                                             Text("\(lm.t("general.rank")) \(r.rank) \(lm.t("general.of")) \(community.members)")
                                                 .font(.caption).foregroundColor(.gray)
@@ -663,7 +611,7 @@ struct CommunitySelectionView: View {
         case 1: return "🥇"
         case 2: return "🥈"
         case 3: return "🥉"
-        default: return "#\(rank)"
+        default: return "\(rank)."
         }
     }
 
@@ -733,7 +681,7 @@ struct EmptyStateView: View {
             }) {
                 HStack {
                     Image(systemName: "globe.europe.africa.fill")
-                    Text("Globaler Community beitreten")
+                    Text(lm.t("communityMenu.global.title"))
                         .font(.subheadline).bold()
                 }
                 .foregroundColor(.white)
@@ -786,13 +734,13 @@ struct JoinCommunitySheet: View {
                         .font(.title2).bold()
                         .foregroundColor(.white)
 
-                    Text("Gib den Einladungscode der Tipprunde ein.")
+                    Text(lm.t("community.enterCode"))
                         .font(.subheadline)
                         .foregroundColor(.gray)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
 
-                    TextField("z. B. ABCD-1234", text: $code)
+                    TextField(lm.t("tippen.codePlaceholder"), text: $code)
                         .font(.title3.monospaced())
                         .foregroundColor(.white)
                         .multilineTextAlignment(.center)
@@ -820,10 +768,10 @@ struct JoinCommunitySheet: View {
                             if isLoading {
                                 ProgressView().tint(.black)
                             } else if success {
-                                Label("Beigetreten!", systemImage: "checkmark")
+                                Label(lm.t("community.entered"), systemImage: "checkmark")
                                     .font(.headline).bold()
                             } else {
-                                Text("Beitreten")
+                                Text(lm.t("action.join"))
                                     .font(.headline).bold()
                             }
                         }
@@ -843,7 +791,7 @@ struct JoinCommunitySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { dismiss() }
+                    Button(lm.t("action.cancel")) { dismiss() }
                         .foregroundColor(.white)
                 }
             }

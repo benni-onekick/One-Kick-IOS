@@ -29,31 +29,30 @@ enum ReminderInterval: Int, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .h24: return "24 Stunden vorher"
-        case .h12: return "12 Stunden vorher"
-        case .h3:  return "3 Stunden vorher"
-        case .h2:  return "2 Stunden vorher"
-        case .h1:  return "1 Stunde vorher"
-        case .m45: return "45 Minuten vorher"
-        case .m30: return "30 Minuten vorher"
-        case .m15: return "15 Minuten vorher"
-        case .m10: return "10 Minuten vorher"
-        case .m5:  return "5 Minuten vorher"
+        case .h24: return LanguageManager.shared.t("reminder.label.h24")
+        case .h12: return LanguageManager.shared.t("reminder.label.h12")
+        case .h3:  return LanguageManager.shared.t("reminder.label.h3")
+        case .h2:  return LanguageManager.shared.t("reminder.label.h2")
+        case .h1:  return LanguageManager.shared.t("reminder.label.h1")
+        case .m45: return LanguageManager.shared.t("reminder.label.m45")
+        case .m30: return LanguageManager.shared.t("reminder.label.m30")
+        case .m15: return LanguageManager.shared.t("reminder.label.m15")
+        case .m10: return LanguageManager.shared.t("reminder.label.m10")
+        case .m5:  return LanguageManager.shared.t("reminder.label.m5")
         }
     }
 
     var notificationTitle: String {
         switch self {
-        case .h24: return "Tipp noch abgeben!"
-        case .h12: return "Tipp noch abgeben!"
-        case .h3:  return "Noch 3 Stunden bis Anpfiff!"
-        case .h2:  return "Noch 2 Stunden bis Anpfiff!"
-        case .h1:  return "Noch 1 Stunde bis Anpfiff!"
-        case .m45: return "Noch 45 Minuten bis Anpfiff!"
-        case .m30: return "Noch 30 Minuten bis Anpfiff!"
-        case .m15: return "Noch 15 Minuten bis Anpfiff!"
-        case .m10: return "Noch 10 Minuten bis Anpfiff!"
-        case .m5:  return "Noch 5 Minuten bis Anpfiff!"
+        case .h24, .h12: return LanguageManager.shared.t("reminder.title.submit")
+        case .h3:  return LanguageManager.shared.t("reminder.title.h3")
+        case .h2:  return LanguageManager.shared.t("reminder.title.h2")
+        case .h1:  return LanguageManager.shared.t("reminder.title.h1")
+        case .m45: return LanguageManager.shared.t("reminder.title.m45")
+        case .m30: return LanguageManager.shared.t("reminder.title.m30")
+        case .m15: return LanguageManager.shared.t("reminder.title.m15")
+        case .m10: return LanguageManager.shared.t("reminder.title.m10")
+        case .m5:  return LanguageManager.shared.t("reminder.title.m5")
         }
     }
 
@@ -117,14 +116,15 @@ class NotificationManager {
         for (entry, kickoff) in sorted {
             guard scheduled < 60 else { break }
             let match  = entry.match
-            let home   = match.teams.home.name
-            let away   = match.teams.away.name
+            let home   = localizedTeamName(match.teams.home.name)
+            let away   = localizedTeamName(match.teams.away.name)
             let info: [String: Any] = [
                 "fixtureId":    match.fixture.id,
                 "homeTeam":     home,
                 "awayTeam":     away,
                 "leagueName":   match.league.name,
-                "communityIds": entry.communityIds
+                "communityIds": entry.communityIds,
+                "kickoff":      kickoff.timeIntervalSince1970
             ]
 
             for interval in intervals {

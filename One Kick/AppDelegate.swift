@@ -56,34 +56,27 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         guard let defaults = UserDefaults(suiteName: "group.com.Benni.One-Kick") else { return }
         let pending = defaults.array(forKey: "pendingTips") as? [[String: Any]] ?? []
         guard !pending.isEmpty else { return }
+        // Noch nicht eingeloggt → pending behalten, beim nächsten applicationDidBecomeActive erneut versuchen.
+        guard Auth.auth().currentUser != nil else { return }
         defaults.removeObject(forKey: "pendingTips")
 
-        guard let userId = Auth.auth().currentUser?.uid,
-              let email  = Auth.auth().currentUser?.email else { return }
-
-        let db = Firestore.firestore()
+        // Speichern über den BetManager → gleiche Doc-ID + Felder (inkl. kickoff) wie reguläres Tippen.
+        let betManager = BetManager()
         for tip in pending {
-            guard let fixtureId    = tip["fixtureId"]    as? Int,
-                  let homeGoals    = tip["homeGoals"]    as? Int,
-                  let awayGoals    = tip["awayGoals"]    as? Int,
+            guard let fixtureId    = fsInt(tip["fixtureId"]),
+                  let homeGoals    = fsInt(tip["homeGoals"]),
+                  let awayGoals    = fsInt(tip["awayGoals"]),
                   let communityIds = tip["communityIds"] as? [String] else { continue }
-
-            for cid in communityIds {
-                db.collection("communities").document(cid)
-                  .collection("bets").document("\(userId)_\(fixtureId)")
-                  .setData([
-                    "userId":    userId,
-                    "email":     email,
-                    "fixtureId": fixtureId,
-                    "homeGoals": homeGoals,
-                    "awayGoals": awayGoals
-                  ])
+            let kickoff = Date(timeIntervalSince1970: tip["kickoff"] as? Double ?? Date().timeIntervalSince1970)
+            Task {
+                await betManager.saveBetToMultipleCommunities(
+                    fixtureId: fixtureId, communityIds: communityIds,
+                    homeGoals: homeGoals, awayGoals: awayGoals, kickoff: kickoff)
             }
         }
 
         DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .tipSaved, object: nil,
-                                            userInfo: nil)
+            NotificationCenter.default.post(name: .tipSaved, object: nil, userInfo: nil)
         }
     }
 }

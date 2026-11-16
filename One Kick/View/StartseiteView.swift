@@ -14,17 +14,86 @@ import FirebaseAuth
 @MainActor
 class StartseiteViewModel: ObservableObject {
     @Published var openTips: [OpenTipItem] = []
+    @Published var allOpenTips: [OpenTipItem] = []
+    @Published var liveMatches: [MatchData] = []
     @Published var topMatches: [MatchData] = []
-    @Published var topMatchTips: [Int: (home: Int, away: Int)] = [:]
     @Published var odds: [Int: MatchWinnerOdds] = [:]
     @Published var isLoadingTips = false
     @Published var isLoadingTop = false
 
     private let api = APIFootballService()
     private let betManager = BetManager()
+    private static let iso = ISO8601DateFormatter()
+
+    /// Veraltetes NS/TBD-Spiel? API-Football liefert gelegentlich alte Fixtures, die nie beendet
+    /// wurden, weiter mit Status „NS" — die erscheinen sonst als „offene Tipps" für Spiele, die längst
+    /// hätten stattfinden müssen. Anpfiff > 3 h in der Vergangenheit ⇒ nicht mehr anzeigen.
+    private func isStaleUpcoming(_ match: MatchData) -> Bool {
+        guard ["NS", "TBD"].contains(match.fixture.status.short) else { return false }
+        guard let d = Self.iso.date(from: match.fixture.date) else { return false }
+        return d < Date().addingTimeInterval(-3 * 3600)
+    }
+
+    init() {
+        // Letzten Stand sofort anzeigen (stale-while-revalidate über App-Neustarts) →
+        // Top-Spiele/offene Tipps erscheinen instant, statt auf das (ggf. kalte) Netz zu warten.
+        loadSnapshot()
+    }
+
+    // MARK: - Disk-Snapshot (überlebt App-Neustarts)
+
+    private struct Snapshot: Codable {
+        var topMatches: [MatchData]
+        var allOpenTips: [OpenTipItem]
+        var liveMatches: [MatchData]
+        var odds: [Int: MatchWinnerOdds]
+    }
+
+    // Application Support statt Caches: iOS leert Caches bei Updates/Speicherdruck → der Snapshot
+    // (Sofortanzeige beim Start) würde sonst verloren gehen. Application Support persistiert.
+    private static let snapshotURL: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var dir = base.appendingPathComponent("OneKickStartseite", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Regenerierbare Snapshot-Daten nicht ins iCloud-Backup aufnehmen
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dir.setResourceValues(values)
+        return dir.appendingPathComponent("startseite_snapshot_v1.json")
+    }()
+
+    private func loadSnapshot() {
+        guard let data = try? Data(contentsOf: Self.snapshotURL),
+              let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
+        topMatches  = snap.topMatches
+        // Snapshot ist evtl. Stunden alt: veraltete „NS"-Spiele rausfiltern und chronologisch sortieren,
+        // damit der sofort sichtbare Cache nie vergangene/falsch sortierte Tipps zeigt.
+        let tips = snap.allOpenTips
+            .filter { !isStaleUpcoming($0.match) }
+            .sorted {
+                (Self.iso.date(from: $0.match.fixture.date) ?? .distantFuture) <
+                (Self.iso.date(from: $1.match.fixture.date) ?? .distantFuture)
+            }
+        allOpenTips = tips
+        openTips    = Array(tips.prefix(2))
+        liveMatches = snap.liveMatches
+        odds        = snap.odds
+    }
+
+    private func persistSnapshot() {
+        let snap = Snapshot(topMatches: topMatches, allOpenTips: allOpenTips,
+                            liveMatches: liveMatches, odds: odds)
+        if let data = try? JSONEncoder().encode(snap) {
+            try? data.write(to: Self.snapshotURL)
+        }
+    }
 
     func loadData(communities: [CommunityModel]) async {
         guard !communities.isEmpty else { return }
+        // Ladeindikator ab Start anzeigen (nicht erst in Phase 4) — sonst zeigt die leere Liste während
+        // des ~10 s Fetches fälschlich „alle getippt" ohne Spinner.
+        isLoadingTips = true
+        isLoadingTop = true
         var seen = Set<Int>()
         var activeLeagueIds: [Int] = []
         for community in communities {
@@ -61,14 +130,25 @@ class StartseiteViewModel: ObservableObject {
             }
         }
 
-        // Phase 2: Current Matches laden (sequenziell – verhindert Rate-Limit-Pile-up)
+        // Phase 2: Current Matches laden — parallel, aber gedrosselt (max 4 gleichzeitig),
+        // damit es schnell ist ohne Rate-Limit-Pile-up.
         var fullPreloaded: [Int: [MatchData]] = [:]
         var tipsPreloaded: [Int: [MatchData]] = [:]
-        for id in allNeededIds {
-            guard id != 9999 else { continue }
-            let matches = await api.fetchCurrentAndUpcomingMatches(for: id)
-            fullPreloaded[id] = matches
-            tipsPreloaded[id] = matches.filter { ["NS", "TBD"].contains($0.fixture.status.short) }
+        let idsToLoad = allNeededIds.filter { $0 != 9999 }
+        await withTaskGroup(of: (Int, [MatchData]).self) { group in
+            var iterator = idsToLoad.makeIterator()
+            for _ in 0..<min(8, idsToLoad.count) {
+                if let id = iterator.next() {
+                    group.addTask { (id, await self.api.fetchCurrentAndUpcomingMatches(for: id)) }
+                }
+            }
+            for await (id, matches) in group {
+                fullPreloaded[id] = matches
+                tipsPreloaded[id] = matches.filter { ["NS", "TBD"].contains($0.fixture.status.short) }
+                if let next = iterator.next() {
+                    group.addTask { (next, await self.api.fetchCurrentAndUpcomingMatches(for: next)) }
+                }
+            }
         }
 
         // Phase 3: Playoff-Matches aus tipsPreloaded herausfiltern → relegation pool
@@ -98,10 +178,17 @@ class StartseiteViewModel: ObservableObject {
 
         // UI sofort nach Phase 3 aktualisieren (ohne auf Phase 4 zu warten)
         tipsPreloaded[9999] = relegationPool.filter { ["NS", "TBD"].contains($0.fixture.status.short) }
-        await loadOpenTips(communities: communities, preloaded: tipsPreloaded)
-        await loadTopMatches(preloaded: fullPreloaded, activeLeagueIds: activeLeagueIds)
-        await loadTopMatchTips(communities: communities)
-        await loadPredictions()
+        loadLiveMatches(preloaded: fullPreloaded)
+        // Offene Tipps und Top-Spiele nebenläufig laden (unabhängige Datenquellen) → beide erscheinen
+        // früher. Beide Fetches sind durch das globale RequestGate gedeckelt, kein Rate-Limit-Risiko.
+        async let openTipsTask: Void = loadOpenTips(communities: communities, preloaded: tipsPreloaded)
+        async let topTask: Void = loadTopMatches(preloaded: fullPreloaded, activeLeagueIds: activeLeagueIds)
+        _ = await openTipsTask
+        _ = await topTask
+        persistSnapshot()
+        // Odds NICHT im kritischen Pfad: die Liste steht bereits, die kosmetischen 1/X/2-Quoten
+        // füllen sich danach nach (spart 2–3,5 s Wartezeit vor der Anzeige).
+        Task { await loadPredictions() }
 
         // Phase 4: DateRange-Fallback im Hintergrund (erweitert Relegations-Pool)
         let relDateFmt = DateFormatter(); relDateFmt.dateFormat = "yyyy-MM-dd"
@@ -128,6 +215,7 @@ class StartseiteViewModel: ObservableObject {
         if updatedPool.count != (tipsPreloaded[9999]?.count ?? 0) {
             tipsPreloaded[9999] = updatedPool
             await loadOpenTips(communities: communities, preloaded: tipsPreloaded)
+            persistSnapshot()
         }
     }
 
@@ -160,6 +248,7 @@ class StartseiteViewModel: ObservableObject {
                 let leagueID = LeagueMapper.getID(for: leagueName)
                 guard let matches = preloaded[leagueID] else { continue }
                 for match in matches where !tipped.contains(match.fixture.id) {
+                    if isStaleUpcoming(match) { continue }   // vergangene „NS"-Reste nicht als offenen Tipp zeigen
                     let key = "\(match.fixture.id)_\(cid)"
                     guard seen.insert(key).inserted else { continue }
                     var displayName = leagueName
@@ -192,24 +281,12 @@ class StartseiteViewModel: ObservableObject {
             }
         }
 
-        let iso = ISO8601DateFormatter()
         tips.sort {
-            (iso.date(from: $0.match.fixture.date) ?? .distantFuture) <
-            (iso.date(from: $1.match.fixture.date) ?? .distantFuture)
+            (Self.iso.date(from: $0.match.fixture.date) ?? .distantFuture) <
+            (Self.iso.date(from: $1.match.fixture.date) ?? .distantFuture)
         }
-        openTips = Array(tips.prefix(3))
-    }
-
-    private func loadTopMatchTips(communities: [CommunityModel]) async {
-        var merged: [Int: (home: Int, away: Int)] = [:]
-        for community in communities {
-            guard let cid = community.id else { continue }
-            let scores = await betManager.loadBetScores(communityId: cid)
-            for (fixtureId, tip) in scores where merged[fixtureId] == nil {
-                merged[fixtureId] = tip
-            }
-        }
-        topMatchTips = merged
+        allOpenTips = tips
+        openTips = Array(tips.prefix(2))
     }
 
     private func loadPredictions() async {
@@ -217,14 +294,32 @@ class StartseiteViewModel: ObservableObject {
         for m in topMatches where ["NS", "TBD"].contains(m.fixture.status.short) {
             ids.insert(m.fixture.id)
         }
-        // Sequenziell laden um Rate-Limiting zu vermeiden
-        var result: [Int: MatchWinnerOdds] = odds  // bestehende Odds behalten
-        for id in ids {
-            if let o = await api.fetchOdds(for: id) {
-                result[id] = o
+        // Parallel laden — das globale RequestGate deckelt die Gesamtlast, daher entfällt der Grund
+        // für das frühere sequenzielle Laden (Rate-Limit). ~7 Calls laufen jetzt gebündelt statt
+        // nacheinander.
+        let fetched = await withTaskGroup(of: (Int, MatchWinnerOdds?).self) { group -> [Int: MatchWinnerOdds] in
+            for id in ids { group.addTask { (id, await self.api.fetchOdds(for: id)) } }
+            var acc: [Int: MatchWinnerOdds] = [:]
+            for await (id, o) in group { if let o { acc[id] = o } }
+            return acc
+        }
+        var result = odds  // bestehende Odds behalten
+        for (id, o) in fetched { result[id] = o }
+        odds = result
+        persistSnapshot()  // Snapshot mit frischen Quoten aktualisieren (nächster Kaltstart zeigt sie sofort)
+    }
+
+    // Alle aktuell laufenden Spiele aus den geladenen Wettbewerben (dedupliziert) für den Live-Reiter.
+    private func loadLiveMatches(preloaded: [Int: [MatchData]]) {
+        let live: Set<String> = ["1H", "2H", "HT", "ET", "P", "LIVE", "BT", "SUSP", "INT"]
+        var seen = Set<Int>()
+        var result: [MatchData] = []
+        for matches in preloaded.values {
+            for m in matches where live.contains(m.fixture.status.short) {
+                if seen.insert(m.fixture.id).inserted { result.append(m) }
             }
         }
-        odds = result
+        liveMatches = result.sortedLiveFirst()
     }
 
     private func loadTopMatches(preloaded: [Int: [MatchData]], activeLeagueIds: [Int]) async {
@@ -251,6 +346,8 @@ struct StartseiteView: View {
     @State private var showProfileSheet = false
     @State private var showCommunityMenu = false
     @State private var liveMatchForInfo: MatchData?
+    @State private var showAllOpenTips = false
+    @State private var showLeagueBrowser = false
     @State private var lastRefreshAt: Date = .distantPast
 
     private func refreshIfStale() {
@@ -283,10 +380,31 @@ struct StartseiteView: View {
                         .padding(.horizontal)
                         .padding(.top, -8)
 
+                    Button(action: {
+                        HapticManager.instance.impact(style: .light)
+                        showLeagueBrowser = true
+                    }) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "trophy.fill")
+                                .font(.system(size: 15, weight: .bold))
+                            Text(lm.t("home.exploreLeagues"))
+                                .font(.system(size: 15, weight: .bold))
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .bold))
+                        }
+                        .foregroundColor(.oneKickNeon)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .background(Color.oneKickDarkGray)
+                        .cornerRadius(14)
+                    }
+                    .padding(.horizontal)
+
                     if hasCommunities {
                         sectionHeader(lm.t("home.openTips"))
 
-                        if viewModel.isLoadingTips {
+                        if viewModel.isLoadingTips && viewModel.openTips.isEmpty {
                             loadingRow()
                         } else if viewModel.openTips.isEmpty {
                             emptyState(icon: "checkmark.circle.fill",
@@ -296,20 +414,40 @@ struct StartseiteView: View {
                                 ForEach(viewModel.openTips) { tip in
                                     OpenGameCard(
                                         tip: tip,
-                                        odds: viewModel.odds[tip.match.fixture.id]
-                                    ) {
-                                        HapticManager.instance.impact(style: .light)
-                                        selectedTip = tip
-                                        showBettingPopup = true
-                                    }
+                                        odds: viewModel.odds[tip.match.fixture.id],
+                                        onTap: {
+                                            HapticManager.instance.impact(style: .light)
+                                            selectedTip = tip
+                                            showBettingPopup = true
+                                        },
+                                        onInfo: { liveMatchForInfo = tip.match }
+                                    )
                                 }
                             }
                             .padding(.horizontal)
                         }
 
+                        Button(action: {
+                            HapticManager.instance.impact(style: .light)
+                            showAllOpenTips = true
+                        }) {
+                            HStack(spacing: 6) {
+                                Text(lm.t("home.allOpenTips"))
+                                    .font(.system(size: 14, weight: .bold))
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                            .foregroundColor(.oneKickNeon)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.oneKickDarkGray)
+                            .cornerRadius(12)
+                        }
+                        .padding(.horizontal)
+
                         sectionHeader(lm.t("home.topMatches"))
 
-                        if viewModel.isLoadingTop {
+                        if viewModel.isLoadingTop && viewModel.topMatches.isEmpty {
                             loadingRow()
                         } else if viewModel.topMatches.isEmpty {
                             emptyState(icon: "sportscourt", text: "Keine Top-Spiele verfügbar.")
@@ -317,13 +455,12 @@ struct StartseiteView: View {
                             VStack(spacing: 12) {
                                 ForEach(viewModel.topMatches, id: \.fixture.id) { match in
                                     let isFuture = ["NS", "TBD"].contains(match.fixture.status.short)
-                                    let isLiveMatch = ["1H","2H","HT","ET","P","LIVE"].contains(match.fixture.status.short)
                                     ApiMatchRow(
                                         match: match,
-                                        myTip: isFuture ? nil : viewModel.topMatchTips[match.fixture.id],
                                         showLeague: true,
                                         odds: isFuture ? viewModel.odds[match.fixture.id] : nil,
-                                        onLiveInfo: isLiveMatch ? { liveMatchForInfo = match } : nil
+                                        onLiveInfo: { liveMatchForInfo = match },
+                                        infoOnly: true
                                     )
                                     .padding(.horizontal)
                                 }
@@ -335,7 +472,7 @@ struct StartseiteView: View {
                             Image(systemName: "person.3.sequence.fill")
                                 .font(.system(size: 70))
                                 .foregroundColor(.oneKickNeon)
-                            Text("Tritt einer Liga bei oder erstelle deine eigene.")
+                            Text(lm.t("home.joinLeague"))
                                 .font(.subheadline)
                                 .foregroundColor(.gray)
                                 .multilineTextAlignment(.center)
@@ -344,7 +481,7 @@ struct StartseiteView: View {
                                 HapticManager.instance.impact(style: .medium)
                                 showCommunityMenu = true
                             }) {
-                                Text("Loslegen")
+                                Text(lm.t("action.start"))
                                     .font(.headline).bold().foregroundColor(.black)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
@@ -388,6 +525,17 @@ struct StartseiteView: View {
         .sheet(item: $liveMatchForInfo) { match in
             LiveMatchView(match: match)
         }
+        .sheet(isPresented: $showAllOpenTips) {
+            AllOpenTipsView(viewModel: viewModel, onTipSaved: {
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    await viewModel.loadData(communities: communityManager.communities)
+                }
+            })
+        }
+        .sheet(isPresented: $showLeagueBrowser) {
+            LeagueBrowserView()
+        }
         .task { await viewModel.loadData(communities: communityManager.communities) }
         .onChange(of: communityManager.communities) { _, communities in
             Task { await viewModel.loadData(communities: communities) }
@@ -395,6 +543,9 @@ struct StartseiteView: View {
         .onAppear { refreshIfStale() }
         .onChange(of: communityManager.appBecameActive) { _, _ in
             Task { await viewModel.loadData(communities: communityManager.communities) }
+        }
+        .onChange(of: communityManager.tabRefreshTick) { _, _ in
+            refreshIfStale()
         }
     }
 

@@ -32,7 +32,7 @@ struct PointsExplanationView: View {
 
                     // Pro Spiel
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("PUNKTE PRO SPIEL")
+                        Text(LanguageManager.shared.t("pointsExpl.perGame"))
                             .font(.system(size: 11, weight: .bold)).foregroundColor(.gray).tracking(0.5)
 
                         VStack(spacing: 0) {
@@ -61,7 +61,7 @@ struct PointsExplanationView: View {
 
                         HStack(spacing: 10) {
                             Image(systemName: "star.fill").foregroundColor(.oneKickNeon)
-                            Text("Exakter Tipp (alles richtig): **maximal 7 Punkte** pro Spiel")
+                            Text(LocalizedStringKey(LanguageManager.shared.t("pointsExpl.exact")))
                                 .font(.caption).foregroundColor(.white)
                         }
                         .padding(12)
@@ -70,9 +70,30 @@ struct PointsExplanationView: View {
                         .cornerRadius(12)
                     }
 
+                    // K.o.-Spiele
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(LanguageManager.shared.t("pointsExpl.ko"))
+                            .font(.system(size: 11, weight: .bold)).foregroundColor(.gray).tracking(0.5)
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "flag.checkered")
+                                .font(.system(size: 18))
+                                .foregroundColor(.oneKickNeon)
+                                .frame(width: 22)
+                            Text(LanguageManager.shared.t("pointsExpl.ko.body"))
+                                .font(.caption).foregroundColor(.white)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.oneKickDarkGray)
+                        .cornerRadius(16)
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.06), lineWidth: 1))
+                    }
+
                     // Bonus
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("BONUS-TIPPS (ZUSÄTZLICH)")
+                        Text(LanguageManager.shared.t("pointsExpl.bonus"))
                             .font(.system(size: 11, weight: .bold)).foregroundColor(.gray).tracking(0.5)
                         VStack(alignment: .leading, spacing: 8) {
                             bonusLine("Sieger tippen", "20 Punkte")
@@ -93,7 +114,7 @@ struct PointsExplanationView: View {
                 .padding(16)
             }
         }
-        .navigationTitle("Punkte-Erklärung")
+        .navigationTitle(LanguageManager.shared.t("pointsExpl.title"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

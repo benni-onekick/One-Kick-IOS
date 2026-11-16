@@ -20,9 +20,9 @@ struct GlobalLeagueDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $selectedTab) {
-                Text("Spieltage").tag(0)
-                Text("Tabelle").tag(1)
-                Text("Rangliste").tag(2)
+                Text(LanguageManager.shared.t("globalLeague.matchdays")).tag(0)
+                Text(LanguageManager.shared.t("tipping.table")).tag(1)
+                Text(LanguageManager.shared.t("globalLeague.ranking")).tag(2)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)

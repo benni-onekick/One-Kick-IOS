@@ -25,8 +25,6 @@ let allBonusCategories: [String] = [
     "Meiste Tore (Team)",
     "Meiste Gegentore",
     "Endtabelle",
-    "Meiste Aluminium-Treffer",
-    "Meiste Karten",
     "Meiste Zu-Null-Spiele",
     "WM Gruppe A", "WM Gruppe B", "WM Gruppe C", "WM Gruppe D",
     "WM Gruppe E", "WM Gruppe F", "WM Gruppe G", "WM Gruppe H",
@@ -41,8 +39,39 @@ let koLeagueNames: Set<String> = [
     "Frauen Champions League", "Frauen WM", "Frauen EM"
 ]
 
+/// Echte Nationalmannschafts-Wettbewerbe. Nur deren Spieler-Bonus (Torschützenkönig/„Meiste Vorlagen")
+/// nutzt die feste WM/EM-Namensliste (`wmAllPlayerNames`). Alle anderen (Klub-)Wettbewerbe — inkl.
+/// Champions/Europa/Conference League, Pokale, Frauen CL — nutzen den Zwei-Schritt-Picker (Team → Kader).
+let nationalTeamLeagueNames: Set<String> = [
+    "Weltmeisterschaft", "Europameisterschaft", "Nations League",
+    "WM Qualifikation", "EM Qualifikation", "Frauen WM", "Frauen EM"
+]
+
 /// Konsolidierte Anzeige-Kategorie für die 12 WM-Gruppen im Admin-Editor.
 let groupStageCategory = "Gruppenphase Tabelle"
+
+/// Lokalisierter Anzeigename einer Bonus-Kategorie. Die übergebene ID bleibt der
+/// unveränderte Logik-/Firestore-Schlüssel (Scoring); nur die Anzeige wird übersetzt.
+func localizedBonusCategory(_ id: String) -> String {
+    let lm = LanguageManager.shared
+    if id.hasPrefix("WM Gruppe ") {
+        let letter = String(id.dropFirst("WM Gruppe ".count))
+        return String(format: lm.t("bonus.cat.wmGroup"), letter)
+    }
+    if id == groupStageCategory { return lm.t("bonus.cat.groupStage") }
+    switch id {
+    case "Sieger tippen":            return lm.t("bonus.cat.winner")
+    case "Finalisten tippen":        return lm.t("bonus.cat.finalists")
+    case "Halbfinalisten tippen":    return lm.t("bonus.cat.semifinalists")
+    case "Torschützenkönig":         return lm.t("bonus.cat.topScorer")
+    case "Meiste Vorlagen":          return lm.t("bonus.cat.mostAssists")
+    case "Meiste Tore (Team)":       return lm.t("bonus.cat.mostGoalsTeam")
+    case "Meiste Gegentore":         return lm.t("bonus.cat.mostConceded")
+    case "Endtabelle":               return lm.t("bonus.cat.finalTable")
+    case "Meiste Zu-Null-Spiele":    return lm.t("bonus.cat.mostCleanSheets")
+    default:                         return id
+    }
+}
 /// Die 12 internen Gruppen-Schlüssel ("WM Gruppe A" … "WM Gruppe L").
 let wmGroupCategories: [String] = wmGroupNames.map { "WM \($0)" }
 
@@ -56,7 +85,7 @@ func allBonusCategoriesForLeague(_ leagueName: String) -> [String] {
            "Meiste Vorlagen", "Meiste Tore (Team)", "Meiste Gegentore"]
         : ["Torschützenkönig", "Meiste Vorlagen", "Meiste Tore (Team)",
            "Meiste Gegentore", "Endtabelle"]
-    cats += ["Meiste Aluminium-Treffer", "Meiste Karten", "Meiste Zu-Null-Spiele"]
+    cats += ["Meiste Zu-Null-Spiele"]
     if leagueName == "Weltmeisterschaft" { cats += [groupStageCategory] }
     return cats
 }
@@ -68,7 +97,7 @@ func bonusCategoriesForLeague(_ leagueName: String, activeCategorySet: Set<Strin
         ? ["Sieger tippen", "Finalisten tippen", "Halbfinalisten tippen", "Torschützenkönig", "Meiste Vorlagen",
            "Meiste Tore (Team)", "Meiste Gegentore"]
         : ["Torschützenkönig", "Meiste Vorlagen", "Meiste Tore (Team)", "Meiste Gegentore", "Endtabelle"]
-    cats += ["Meiste Aluminium-Treffer", "Meiste Karten", "Meiste Zu-Null-Spiele"]
+    cats += ["Meiste Zu-Null-Spiele"]
     if leagueName == "Weltmeisterschaft" {
         cats += wmGroupNames.map { "WM \($0)" }
     }
@@ -101,8 +130,6 @@ struct BonusLeagueCard: View {
             result.append(("arrow.down.right",      "Meiste Gegentore",       .red.opacity(0.8)))
             result.append(("tablecells",            "Endtabelle",     .blue.opacity(0.8)))
         }
-        result.append(("circle.fill",               "Meiste Aluminium-Treffer", .gray))
-        result.append(("rectangle.badge.minus",     "Meiste Karten",            Color(red: 0.9, green: 0.3, blue: 0.2)))
         result.append(("shield.lefthalf.filled",    "Meiste Zu-Null-Spiele",    .teal))
         if leagueName == "Weltmeisterschaft" {
             for groupName in wmGroupNames {
@@ -137,7 +164,7 @@ struct BonusLeagueCard: View {
                     Spacer()
 
                     if categories.isEmpty {
-                        Text("Keine Kategorien").font(.caption).foregroundColor(.gray.opacity(0.5))
+                        Text(LanguageManager.shared.t("bonusCard.noCategories")).font(.caption).foregroundColor(.gray.opacity(0.5))
                     } else {
                         Text("\(categories.count) Kategorien").font(.caption).foregroundColor(.gray)
                     }
@@ -183,33 +210,44 @@ struct BonusAnswerCard: View {
     let leagueName: String
     var enabledCategories: Set<String>? = nil
     let entries: [UserBonusEntry]
+    /// Server-abgeleitete korrekte Antworten dieser Liga (category → answer) → Punkte je Mitglied.
+    var correctAnswers: [String: String] = [:]
 
     @State private var isExpanded = false
 
     private var isKO: Bool { koLeagueNames.contains(leagueName) }
 
     private var categories: [String] {
-        var cats: [String] = isKO
-            ? ["Finalisten tippen", "Halbfinalisten tippen", "Torschützenkönig", "Meiste Vorlagen",
-               "Meiste Tore (Team)", "Meiste Gegentore"]
-            : ["Torschützenkönig", "Meiste Vorlagen", "Meiste Tore (Team)", "Meiste Gegentore", "Endtabelle"]
-        cats += ["Meiste Aluminium-Treffer", "Meiste Karten", "Meiste Zu-Null-Spiele"]
-        guard let enabled = enabledCategories else { return cats }
-        return cats.filter { enabled.contains($0) }
+        let enabled = enabledCategories ?? Set(allBonusCategories)
+        return allBonusCategories.filter { enabled.contains($0) }
     }
 
     private struct AnswerItem {
         let name: String
         let answer: String
         let isEmpty: Bool
+        let points: Int
     }
 
     private func answers(for category: String) -> [AnswerItem] {
         let key = "\(leagueName)|\(category)"
+        let correct = correctAnswers[category] ?? ""
         return entries.map { e in
             let a = e.answers[key] ?? ""
-            return AnswerItem(name: e.displayName, answer: a.isEmpty ? "–" : a, isEmpty: a.isEmpty)
+            let pts = (a.isEmpty || correct.isEmpty) ? 0
+                : BonusScoringEngine.score(userAnswer: a, correctAnswer: correct, category: category)
+            return AnswerItem(name: e.displayName,
+                              answer: a.isEmpty ? "–" : localizedAnswer(a),
+                              isEmpty: a.isEmpty, points: pts)
         }.sorted { $0.name < $1.name }
+    }
+
+    /// Übersetzt Team-/Nationen-Antworten (ggf. kommagetrennte Mehrfachauswahl) in die App-Sprache.
+    /// Unbekannte Werte (z. B. Spielernamen) bleiben über `localizedTeamName` unverändert.
+    private func localizedAnswer(_ raw: String) -> String {
+        raw.split(separator: ",")
+            .map { localizedTeamName($0.trimmingCharacters(in: .whitespaces)) }
+            .joined(separator: ", ")
     }
 
     var body: some View {
@@ -223,7 +261,7 @@ struct BonusAnswerCard: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(leagueName).font(.subheadline).bold().foregroundColor(.white).lineLimit(1)
-                        Text("Gestartet – Tipps aller sichtbar").font(.caption2).foregroundColor(.gray)
+                        Text(LanguageManager.shared.t("bonusCard.started")).font(.caption2).foregroundColor(.gray)
                     }
 
                     Spacer()
@@ -243,12 +281,20 @@ struct BonusAnswerCard: View {
                     ForEach(categories, id: \.self) { category in
                         let items = answers(for: category)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(category)
-                                .font(.caption.bold()).foregroundColor(.gray)
-                                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+                            HStack {
+                                Text(localizedBonusCategory(category))
+                                    .font(.caption.bold()).foregroundColor(.gray)
+                                Spacer()
+                                if let c = correctAnswers[category], !c.isEmpty {
+                                    Text("✓ \(localizedAnswer(c))")
+                                        .font(.caption2.bold()).foregroundColor(.oneKickNeon)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
 
                             ForEach(items, id: \.name) { item in
-                                HStack {
+                                HStack(spacing: 8) {
                                     Text(item.name)
                                         .font(.subheadline).foregroundColor(.white)
                                     Spacer()
@@ -256,6 +302,10 @@ struct BonusAnswerCard: View {
                                         .font(.subheadline)
                                         .foregroundColor(item.isEmpty ? .gray.opacity(0.5) : .oneKickNeon)
                                         .lineLimit(1)
+                                    Text("+\(item.points)")
+                                        .font(.caption.bold())
+                                        .foregroundColor(item.points > 0 ? .oneKickNeon : .gray.opacity(0.5))
+                                        .frame(minWidth: 30, alignment: .trailing)
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 5)
                             }

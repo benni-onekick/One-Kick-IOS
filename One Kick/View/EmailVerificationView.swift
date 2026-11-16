@@ -9,6 +9,7 @@ import SwiftUI
 
 struct EmailVerificationView: View {
     @EnvironmentObject var authManager: AuthManager
+    @ObservedObject private var lm = LanguageManager.shared
 
     @State private var isChecking     = false
     @State private var resendMessage: String?
@@ -26,13 +27,13 @@ struct EmailVerificationView: View {
                     .foregroundColor(.oneKickNeon)
 
                 VStack(spacing: 8) {
-                    Text("E-Mail bestätigen")
+                    Text(lm.t("emailVerify.title"))
                         .font(.title2.bold()).foregroundColor(.white)
-                    Text("Wir haben eine Bestätigungsmail an")
+                    Text(lm.t("emailVerify.sentTo"))
                         .font(.subheadline).foregroundColor(.gray)
                     Text(authManager.userEmail ?? "")
                         .font(.subheadline.bold()).foregroundColor(.white)
-                    Text("gesendet. Klicke auf den Link in der Mail, um fortzufahren.")
+                    Text(lm.t("emailVerify.instruction"))
                         .font(.caption).foregroundColor(.gray)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 30)
@@ -45,7 +46,7 @@ struct EmailVerificationView: View {
                         await authManager.reloadVerificationStatus()
                         isChecking = false
                         if !authManager.isEmailVerified {
-                            resendMessage = "Noch nicht verifiziert. Bitte prüfe dein Postfach."
+                            resendMessage = lm.t("emailVerify.notYet")
                             resendSuccess = false
                         }
                     }
@@ -53,7 +54,7 @@ struct EmailVerificationView: View {
                     if isChecking {
                         ProgressView().tint(.black)
                     } else {
-                        Text("Ich habe die Mail bestätigt")
+                        Text(lm.t("emailVerify.confirmed"))
                             .font(.headline.bold())
                     }
                 }
@@ -69,7 +70,7 @@ struct EmailVerificationView: View {
                 Button(action: {
                     authManager.resendVerificationEmail { err in
                         if err == nil {
-                            resendMessage = "Mail wurde erneut gesendet."
+                            resendMessage = lm.t("emailVerify.resent")
                             resendSuccess = true
                         } else {
                             resendMessage = err
@@ -77,7 +78,7 @@ struct EmailVerificationView: View {
                         }
                     }
                 }) {
-                    Text("Mail erneut senden")
+                    Text(lm.t("emailVerify.resend"))
                         .font(.subheadline).foregroundColor(.gray)
                 }
 
@@ -92,7 +93,7 @@ struct EmailVerificationView: View {
                 Spacer()
 
                 Button(action: { authManager.signOut() }) {
-                    Text("Abmelden")
+                    Text(lm.t("profile.logout"))
                         .font(.caption).foregroundColor(.gray.opacity(0.6))
                 }
                 .padding(.bottom, 30)

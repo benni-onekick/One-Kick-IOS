@@ -36,10 +36,26 @@ struct OpenTipsBadge: View {
         Text("\(count)")
             .font(.system(size: 12, weight: .bold))
             .foregroundColor(.black)
-            .frame(width: 24, height: 24)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 24, minHeight: 24)
             .background(Color.oneKickNeon)
-            .clipShape(Circle())
+            .clipShape(Capsule())
             .shadow(color: Color.oneKickNeon.opacity(0.4), radius: 4, x: 0, y: 0)
+    }
+}
+
+// Rotes Ungelesen-Badge für neue Chat-Nachrichten (Community-Kachel)
+struct ChatUnreadBadge: View {
+    let count: Int
+    var body: some View {
+        Text(count > 99 ? "99+" : "\(count)")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundColor(.white)
+            .padding(.horizontal, count > 9 ? 6 : 0)
+            .frame(minWidth: 22, minHeight: 22)
+            .background(Color.red)
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.oneKickBlack, lineWidth: 2))
     }
 }
 
@@ -81,15 +97,16 @@ struct LeagueSelectionChip: View {
 // 4. Onboarding
 struct OnboardingCommunityView: View {
     var onCreate: () -> Void; var onJoin: () -> Void; var onChallenge: () -> Void
+    @ObservedObject private var lm = LanguageManager.shared
     var body: some View {
         VStack(spacing: 25) {
             Spacer(); Image(systemName: "person.3.sequence.fill").font(.system(size: 70)).foregroundColor(.oneKickDarkGray).padding(.bottom, 10)
-            VStack(spacing: 8) { Text("Willkommen bei One Kick").font(.title2).fontWeight(.black).foregroundColor(.white).multilineTextAlignment(.center); Text("Starte jetzt durch! Erstelle eine Runde, tritt Freunden bei oder stelle dich einer Challenge.").font(.subheadline).foregroundColor(.gray).multilineTextAlignment(.center).padding(.horizontal, 30) }
+            VStack(spacing: 8) { Text(lm.t("home.welcome")).font(.title2).fontWeight(.black).foregroundColor(.white).multilineTextAlignment(.center); Text(lm.t("onboarding.subtitle")).font(.subheadline).foregroundColor(.gray).multilineTextAlignment(.center).padding(.horizontal, 30) }
             Spacer()
             VStack(spacing: 12) {
-                Button(action: onCreate) { HStack { Image(systemName: "plus.square.fill.on.square.fill").font(.title3); Text("Community erstellen").font(.headline).bold() }.foregroundColor(.oneKickBlack).frame(maxWidth: .infinity).padding().background(Color.oneKickNeon).cornerRadius(15) }
-                Button(action: onJoin) { HStack { Image(systemName: "person.2.badge.gearshape.fill").font(.title3); Text("Community beitreten").font(.headline).bold() }.foregroundColor(.white).frame(maxWidth: .infinity).padding().background(Color.oneKickDarkGray).cornerRadius(15).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.1), lineWidth: 1)) }
-                Button(action: onChallenge) { HStack { Image(systemName: "trophy.fill").font(.title3); Text("Challenge suchen").font(.headline).bold() }.foregroundColor(.white).frame(maxWidth: .infinity).padding().background(Color.oneKickDarkGray).cornerRadius(15).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.oneKickNeon.opacity(0.5), lineWidth: 1)) }
+                Button(action: onCreate) { HStack { Image(systemName: "plus.square.fill.on.square.fill").font(.title3); Text(lm.t("onboarding.create")).font(.headline).bold() }.foregroundColor(.oneKickBlack).frame(maxWidth: .infinity).padding().background(Color.oneKickNeon).cornerRadius(15) }
+                Button(action: onJoin) { HStack { Image(systemName: "person.2.badge.gearshape.fill").font(.title3); Text(lm.t("onboarding.join")).font(.headline).bold() }.foregroundColor(.white).frame(maxWidth: .infinity).padding().background(Color.oneKickDarkGray).cornerRadius(15).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.1), lineWidth: 1)) }
+                Button(action: onChallenge) { HStack { Image(systemName: "trophy.fill").font(.title3); Text(lm.t("onboarding.challenge")).font(.headline).bold() }.foregroundColor(.white).frame(maxWidth: .infinity).padding().background(Color.oneKickDarkGray).cornerRadius(15).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.oneKickNeon.opacity(0.5), lineWidth: 1)) }
             }.padding(.horizontal, 30).padding(.bottom, 50)
         }
     }

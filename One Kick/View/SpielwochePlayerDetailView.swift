@@ -58,7 +58,7 @@ struct SpielwochePlayerDetailView: View {
                         VStack(spacing: 12) {
                             Image(systemName: "calendar.badge.minus")
                                 .font(.system(size: 40)).foregroundColor(.gray)
-                            Text("Keine Spiele diese Woche")
+                            Text(LanguageManager.shared.t("punkteview.noMatches"))
                                 .font(.headline).foregroundColor(.white)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 40)
@@ -132,7 +132,7 @@ struct SpielwocheLeagueDetailView: View {
                     if rows.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "sportscourt").font(.system(size: 40)).foregroundColor(.gray)
-                            Text("Keine Spiele").font(.headline).foregroundColor(.white)
+                            Text(LanguageManager.shared.t("spielwoche.noGames")).font(.headline).foregroundColor(.white)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 60)
                     } else {

@@ -23,6 +23,14 @@ struct CommunityPunkteView: View {
     @State private var selectedTab = 0
     @State private var weekOffset  = 0
     @State private var lastRefreshAt: Date = .distantPast
+    @State private var showCompare = false
+    @State private var showSettings = false
+
+    private var hasLiveMatches: Bool {
+        let live: Set<String> = ["1H", "2H", "HT", "ET", "P", "LIVE"]
+        return viewModel.weekMatchesByLeague.values.flatMap { $0 }
+            .contains { live.contains($0.fixture.status.short) }
+    }
 
     private var myUid: String { Auth.auth().currentUser?.uid ?? "" }
     private var currentUserId: String? { Auth.auth().currentUser?.uid }
@@ -55,12 +63,21 @@ struct CommunityPunkteView: View {
             Color.oneKickBlack.ignoresSafeArea()
             VStack(spacing: 0) {
                 headerView
+                compareButton
                 tabBar
                 Divider().background(Color.white.opacity(0.08))
                 contentView
             }
         }
         .navigationBarHidden(true)
+        .sheet(isPresented: $showCompare) {
+            CompareTipsView(community: community,
+                            rankedUserIds: viewModel.totalLeaderboard.map { $0.id })
+        }
+        .sheet(isPresented: $showSettings) {
+            CommunitySettingsView(community: community)
+                .environmentObject(communityManager)
+        }
         .task { await viewModel.loadData() }
         .onAppear {
             refreshIfStale()
@@ -78,16 +95,40 @@ struct CommunityPunkteView: View {
         }
         .onChange(of: communityManager.appBecameActive) { _, _ in refreshIfStale() }
         .task(id: "live-refresh") {
-            // 60-Sekunden-Auto-Refresh: läuft auch wenn liveLeagues noch leer ist,
-            // solange Anpfiff-Zeit-Heuristik ein potentiell laufendes Spiel erkennt
+            // 60-Sekunden-Auto-Refresh: läuft während laufender Spiele und noch 5 Min danach
+            // (liveRefreshTick), damit frisch beendete Spiele ihre Endpunkte/Punkte ziehen.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 guard !Task.isCancelled else { break }
-                if viewModel.hasPotentiallyLive {
+                if viewModel.liveRefreshTick() {
                     await viewModel.loadData()
+                    if selectedTab == 2 { await viewModel.loadBonusData() }
                 }
             }
         }
+    }
+
+    // MARK: Tipp-Vergleich-Button
+
+    private var compareButton: some View {
+        Button(action: {
+            HapticManager.instance.impact(style: .light)
+            showCompare = true
+        }) {
+            HStack(spacing: 6) {
+                if hasLiveMatches {
+                    Circle().fill(Color.red).frame(width: 6, height: 6)
+                }
+                Image(systemName: "person.2.fill").font(.system(size: 11, weight: .bold))
+                Text(lm.t("compare.cta")).font(.system(size: 13, weight: .bold))
+            }
+            .foregroundColor(.black)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(Color.oneKickNeon)
+            .cornerRadius(12)
+        }
+        .padding(.horizontal).padding(.bottom, 8)
     }
 
     // MARK: Header
@@ -105,18 +146,32 @@ struct CommunityPunkteView: View {
                 Text(lm.t("punkteview.points")).font(.caption).foregroundColor(.gray)
             }
             Spacer()
-            if let code = community.inviteCode {
-                let msg = "Komm in meine One Kick Tipprunde! ⚽\n\nCommunity beitreten:\nhttps://benni-onekick.github.io/join?code=\(code)\n\nOneKick herunterladen:\nhttps://apps.apple.com/de/app/one-kick/id6773107845"
-                ShareLink(item: msg) {
-                    Image(systemName: "person.badge.plus")
+            HStack(spacing: 8) {
+                if let code = community.inviteCode {
+                    let msg = "Komm in meine One Kick Tipprunde! ⚽\n\nCommunity beitreten:\nhttps://benni-onekick.github.io/join?code=\(code)\n\nOneKick herunterladen:\nhttps://apps.apple.com/de/app/one-kick/id6773107845"
+                    ShareLink(item: msg) {
+                        Image(systemName: "person.badge.plus")
+                            .font(.title3.bold())
+                            .foregroundColor(.oneKickNeon)
+                            .frame(width: 40, height: 40)
+                            .background(Color.oneKickDarkGray)
+                            .clipShape(Circle())
+                    }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        AppEvent.inviteShared(context: "community_points")
+                    })
+                }
+                Button(action: {
+                    HapticManager.instance.impact(style: .light)
+                    showSettings = true
+                }) {
+                    Image(systemName: "gearshape.fill")
                         .font(.title3.bold())
                         .foregroundColor(.oneKickNeon)
                         .frame(width: 40, height: 40)
                         .background(Color.oneKickDarkGray)
                         .clipShape(Circle())
                 }
-            } else {
-                Color.clear.frame(width: 40, height: 40)
             }
         }
         .padding(.horizontal).padding(.top, 10).padding(.bottom, 10)
@@ -163,13 +218,13 @@ struct CommunityPunkteView: View {
     private var contentView: some View {
         switch selectedTab {
         case 0:
-            if viewModel.isLoading || viewModel.isLoadingGesamt {
+            if viewModel.isLoading || viewModel.isLoadingGesamt || viewModel.gesamtScoreUnavailable {
                 loadingPlaceholder(lm.t("punkteview.loadingPoints"))
             } else {
                 leaderboardView(entries: viewModel.totalLeaderboard, label: "Gesamte Saison")
             }
         case 1:
-            if viewModel.isLoading || viewModel.isLoadingGesamt {
+            if viewModel.isLoading || viewModel.isLoadingGesamt || viewModel.gesamtScoreUnavailable {
                 loadingPlaceholder(lm.t("general.loadingLeagues"))
             } else {
                 ligenTab
@@ -229,7 +284,7 @@ struct CommunityPunkteView: View {
 
     private func tableHeader(label: String) -> some View {
         HStack {
-            Text("Tabelle")
+            Text(lm.t("tipping.table"))
                 .font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
                 .tracking(1).textCase(.uppercase)
             Spacer()
@@ -294,9 +349,9 @@ struct CommunityPunkteView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "calendar.badge.minus")
                             .font(.system(size: 40)).foregroundColor(.gray)
-                        Text("Keine Spiele diese Woche")
+                        Text(lm.t("punkteview.noMatches"))
                             .font(.headline).foregroundColor(.white)
-                        Text("In dieser Woche finden keine Spiele in deinen Ligen statt.")
+                        Text(lm.t("punkteview.noMatchesDesc"))
                             .font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.top, 60).padding(.horizontal)
@@ -315,7 +370,7 @@ struct CommunityPunkteView: View {
                                 Text(lm.t("punkteview.weeklyWinner"))
                                     .font(.caption.bold()).foregroundColor(.oneKickNeon.opacity(0.8))
                                 Spacer()
-                                Text("\(topPts) Pkt")
+                                Text("\(topPts) \(lm.t("general.pts"))")
                                     .font(.caption.bold()).foregroundColor(.oneKickNeon)
                             }
                             ForEach(winners, id: \.id) { w in
@@ -412,7 +467,7 @@ struct CommunityPunkteView: View {
                     Image(systemName: "star.circle.fill")
                         .font(.system(size: 28)).foregroundColor(.oneKickNeon)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Bonuspunkte").font(.headline).bold().foregroundColor(.white)
+                        Text(lm.t("punkteview.bonusPoints")).font(.headline).bold().foregroundColor(.white)
                         Text(viewModel.bonusLockedLeagues.isEmpty
                              ? "Tippe vor Saisonstart und sammle Extra-Punkte."
                              : "Gestartete Ligen: Tipps aller Tipper sind sichtbar.")
@@ -428,13 +483,14 @@ struct CommunityPunkteView: View {
                 if viewModel.isLoadingBonus {
                     ProgressView().tint(.oneKickNeon).padding()
                 } else {
-                    let enabledCats = community.activeBonusCategories.map { Set($0) }
                     ForEach(community.activeLeagues.sorted { LeagueMapper.sortOrder(for: $0) < LeagueMapper.sortOrder(for: $1) }, id: \.self) { leagueName in
+                        let enabledCats = community.activeBonusCats(for: leagueName)
                         if viewModel.bonusLockedLeagues.contains(leagueName) {
                             BonusAnswerCard(
                                 leagueName:        leagueName,
                                 enabledCategories: enabledCats,
-                                entries:           viewModel.bonusEntries
+                                entries:           viewModel.bonusEntries,
+                                correctAnswers:    viewModel.bonusCorrectAnswers[leagueName] ?? [:]
                             )
                         } else {
                             BonusLeagueCard(
@@ -453,6 +509,7 @@ struct CommunityPunkteView: View {
                 await viewModel.loadBonusData()
             }
         }
+        .refreshable { await viewModel.loadBonusData() }
     }
 }
 
@@ -487,7 +544,7 @@ struct LeaderboardRowView: View {
                     Text("\(entry.totalPoints)")
                         .font(.system(size: 18, weight: .black))
                         .foregroundColor(isCurrentUser ? .oneKickNeon : .white)
-                    Text("Pkt")
+                    Text(LanguageManager.shared.t("general.pts"))
                         .font(.system(size: 10, weight: .bold)).foregroundColor(.gray)
                 }
 
@@ -541,14 +598,14 @@ struct LigenOverviewCard: View {
                         Text(name).font(.caption).foregroundColor(.gray)
                     }
                 } else {
-                    Text("Noch keine Tipps").font(.caption).foregroundColor(.gray.opacity(0.6))
+                    Text(LanguageManager.shared.t("punkteview.noTips")).font(.caption).foregroundColor(.gray.opacity(0.6))
                 }
             }
 
             Spacer()
 
             if let pts = leaderPoints {
-                Text("\(pts) Pkt").font(.subheadline).bold().foregroundColor(.oneKickNeon)
+                Text("\(pts) \(LanguageManager.shared.t("general.pts"))").font(.subheadline).bold().foregroundColor(.oneKickNeon)
             }
 
             Image(systemName: "chevron.right").font(.caption.bold()).foregroundColor(.gray)
@@ -594,7 +651,7 @@ struct SpielwocheLeaderboardRowView: View {
                     Text("\(entry.totalPoints)")
                         .font(.system(size: 18, weight: .black))
                         .foregroundColor(isCurrentUser ? .oneKickNeon : .white)
-                    Text("Pkt")
+                    Text(LanguageManager.shared.t("general.pts"))
                         .font(.system(size: 10, weight: .bold)).foregroundColor(.gray)
                 }
 

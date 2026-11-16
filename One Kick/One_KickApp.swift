@@ -7,7 +7,6 @@ import SwiftUI
 import FirebaseCore
 import FirebaseAuth
 
-@main
 struct One_KickApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
@@ -15,6 +14,8 @@ struct One_KickApp: App {
     @StateObject private var newsService = NewsService()
     @StateObject private var authManager = AuthManager()
     @StateObject private var lm = LanguageManager.shared
+    @StateObject private var updateChecker = AppUpdateChecker()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         FirebaseApp.configure()
@@ -103,16 +104,57 @@ struct One_KickApp: App {
                 .forEach { UserDefaults.standard.removeObject(forKey: $0) }
             UserDefaults.standard.set("done", forKey: "stats_cache_v1")
         }
+
+        // Einmalig: Community-Punkte werden jetzt server-autoritativ gelesen. Eingefrorene
+        // lokale Match-Punkte-Caches löschen, damit divergente Geräte sofort den Server-Wert
+        // übernehmen (behebt "Nutzer sieht sich selbst zu hoch").
+        if UserDefaults.standard.string(forKey: "community_server_scores_v1") == nil {
+            MatchdayPointsCache.shared.clearAll()
+            LeaderboardCache.shared.clearAll()
+            UserDefaults.standard.set("done", forKey: "community_server_scores_v1")
+        }
+
+        // Einmalig: Saisonwechsel 2026/27 — alle Saison-Disk-Caches (season_v2_*) + Punkte-/Leaderboard-
+        // Caches leeren, damit die neue Saison frisch geladen wird und keine 2025er-Reste hängen.
+        if UserDefaults.standard.string(forKey: "season_2026_reset_v1") == nil {
+            APIFootballService.clearAllDiskCaches()
+            MatchdayPointsCache.shared.clearAll()
+            LeaderboardCache.shared.clearAll()
+            // Alte "letzter Spieltag"-Merker (lmd_*) löschen — sonst landet man beim Öffnen einer Liga
+            // auf dem alten Spieltag 33 (Fallback greift, solange die neue Saison noch keine Fixtures hat).
+            let defaults = UserDefaults.standard
+            defaults.dictionaryRepresentation().keys
+                .filter { $0.hasPrefix("lmd_") }
+                .forEach { defaults.removeObject(forKey: $0) }
+            UserDefaults.standard.set("done", forKey: "season_2026_reset_v1")
+        }
+
+        // Einmalig: Alt-Flags der früheren Bonus-Sperre entfernen. Die Logik nutzt jetzt V3-Keys
+        // (deadline-basiert); die V2-Flags wurden von der alten Blacklist-Logik teils fälschlich
+        // gesetzt und werden nicht mehr gelesen — sie hier zu löschen hält UserDefaults sauber.
+        if UserDefaults.standard.string(forKey: "bonus_flags_reset_v1") == nil {
+            let defaults = UserDefaults.standard
+            defaults.dictionaryRepresentation().keys
+                .filter { $0.hasPrefix("bonusStarted_") || $0.hasPrefix("bonusStartedV2_") }
+                .forEach { defaults.removeObject(forKey: $0) }
+            defaults.set("done", forKey: "bonus_flags_reset_v1")
+        }
     }
     
     var body: some Scene {
         WindowGroup {
+            ZStack {
             Group {
                 // DIE WEICHE: Bist du eingeloggt oder nicht?
-                if authManager.isAuthenticated && !authManager.isEmailVerified {
-                    EmailVerificationView()
-                        .environmentObject(authManager)
+                if authManager.isInitializing {
+                    SplashView()
                         .preferredColorScheme(.dark)
+                } else if authManager.isAuthenticated && authManager.needsOnboarding {
+                    OnboardingFlowView()
+                        .environmentObject(authManager)
+                        .environmentObject(lm)
+                        .preferredColorScheme(.dark)
+                        .id(lm.currentLanguage)
                 } else if authManager.isAuthenticated {
                     ContentView()
                         .environmentObject(communityManager)
@@ -136,6 +178,20 @@ struct One_KickApp: App {
                           .queryItems?.first(where: { $0.name == "code" })?.value
                 else { return }
                 communityManager.pendingJoinCode = code
+            }
+
+            // Update-Gate über ALLEM (auch Splash/Login): bei veralteter App blockierend.
+            if updateChecker.state != .ok {
+                UpdatePromptView(state: updateChecker.state,
+                                 onDismiss: { updateChecker.state = .ok })
+                    .environmentObject(lm)
+                    .preferredColorScheme(.dark)
+            }
+            }
+            .task { await updateChecker.check() }
+            .onChange(of: scenePhase) { _, phase in
+                // Beim Zurückkehren erneut prüfen → nach dem Update verschwindet das Gate.
+                if phase == .active { Task { await updateChecker.check() } }
             }
         }
     }

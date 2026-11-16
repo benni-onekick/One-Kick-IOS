@@ -18,7 +18,7 @@ struct TippPopupView: View {
     
     var body: some View {
         VStack(spacing: 20) {
-            Text("Dein Tipp").font(.headline).foregroundColor(.oneKickNeon).textCase(.uppercase).padding(.top, 10)
+            Text(LanguageManager.shared.t("tippPopup.yourTip")).font(.headline).foregroundColor(.oneKickNeon).textCase(.uppercase).padding(.top, 10)
             
             HStack(spacing: 15) {
                 // HEIM
@@ -72,10 +72,10 @@ struct TippPopupView: View {
             // Button nur Aktiv wenn Eingaben da sind
             if !tipHome.isEmpty && !tipGuest.isEmpty {
                 Button(action: { onSave() }) {
-                    Text("Speichern").font(.headline).bold().foregroundColor(.black).frame(maxWidth: .infinity).padding(12).background(Color.oneKickNeon).cornerRadius(25).shadow(color: .oneKickNeon.opacity(0.4), radius: 10)
+                    Text(LanguageManager.shared.t("action.save")).font(.headline).bold().foregroundColor(.black).frame(maxWidth: .infinity).padding(12).background(Color.oneKickNeon).cornerRadius(25).shadow(color: .oneKickNeon.opacity(0.4), radius: 10)
                 }.padding(.horizontal, 20).padding(.bottom, 10).transition(.scale.combined(with: .opacity))
             } else {
-                Text("Gib dein Ergebnis ein").font(.caption).foregroundColor(.gray).padding(.bottom, 20)
+                Text(LanguageManager.shared.t("tippPopup.enterResult")).font(.caption).foregroundColor(.gray).padding(.bottom, 20)
             }
         }
         .padding(20).background(Color.oneKickDarkGray).cornerRadius(25).shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 10).overlay(RoundedRectangle(cornerRadius: 25).stroke(Color.white.opacity(0.1), lineWidth: 1))

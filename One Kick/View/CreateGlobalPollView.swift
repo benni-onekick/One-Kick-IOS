@@ -77,7 +77,7 @@ struct CreateGlobalPollView: View {
 
                         // Mehrfachauswahl
                         Toggle(isOn: $multiSelect) {
-                            Text("Mehrfachauswahl erlauben").foregroundColor(.white).font(.subheadline)
+                            Text(LanguageManager.shared.t("poll.allowMultiple")).foregroundColor(.white).font(.subheadline)
                         }
                         .tint(.oneKickNeon)
 
@@ -99,7 +99,7 @@ struct CreateGlobalPollView: View {
                             )
                             dismiss()
                         } label: {
-                            Text("Umfrage erstellen")
+                            Text(LanguageManager.shared.t("poll.create"))
                                 .font(.headline).bold().foregroundColor(.black)
                                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                                 .background(canCreate ? Color.oneKickNeon : Color.gray.opacity(0.3))
@@ -110,11 +110,11 @@ struct CreateGlobalPollView: View {
                     .padding(16)
                 }
             }
-            .navigationTitle("Neue Abstimmung")
+            .navigationTitle(LanguageManager.shared.t("news.newPoll"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { dismiss() }.foregroundColor(.gray)
+                    Button(LanguageManager.shared.t("action.cancel")) { dismiss() }.foregroundColor(.gray)
                 }
             }
         }

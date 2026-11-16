@@ -13,7 +13,8 @@ import SwiftUI
 struct AddCommunitySheet: View {
     var onClose: () -> Void
     var onCommunityCreated: (CommunityModel) -> Void
-    
+
+    @ObservedObject private var lm = LanguageManager.shared
     @State private var name = ""
     
     private var trimmedName: String {
@@ -26,13 +27,13 @@ struct AddCommunitySheet: View {
                 Color.oneKickBlack.ignoresSafeArea()
                 
                 VStack(spacing: 20) {
-                    Text("Neue Liga erstellen")
+                    Text(lm.t("addCommunity.title"))
                         .font(.title2)
                         .bold()
                         .foregroundColor(.white)
                         .padding(.top)
-                    
-                    TextField("Name der Liga", text: $name)
+
+                    TextField(lm.t("createForm.nameLabel"), text: $name)
                         .padding()
                         .background(Color.oneKickDarkGray)
                         .cornerRadius(10)
@@ -56,7 +57,7 @@ struct AddCommunitySheet: View {
                         onCommunityCreated(newCom)
                         onClose()
                     }) {
-                        Text("Erstellen")
+                        Text(lm.t("addCommunity.create"))
                             .bold()
                             .frame(maxWidth: .infinity)
                             .padding()
@@ -75,7 +76,7 @@ struct AddCommunitySheet: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { onClose() }
+                        Button(lm.t("action.cancel")) { onClose() }
                             .foregroundColor(.white)
                     }
                 }

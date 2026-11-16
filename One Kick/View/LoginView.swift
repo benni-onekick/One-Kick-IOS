@@ -8,6 +8,7 @@ import AuthenticationServices
 
 struct LoginView: View {
     @EnvironmentObject var authManager: AuthManager
+    @ObservedObject private var lm = LanguageManager.shared
 
     @State private var email        = ""
     @State private var password     = ""
@@ -37,8 +38,8 @@ struct LoginView: View {
                             .foregroundColor(.oneKickNeon)
 
                         Picker("", selection: $isRegistering) {
-                            Text("Anmelden").tag(false)
-                            Text("Registrieren").tag(true)
+                            Text(lm.t("login.signIn")).tag(false)
+                            Text(lm.t("login.register")).tag(true)
                         }
                         .pickerStyle(.segmented)
                         .padding(.horizontal, 20)
@@ -48,7 +49,7 @@ struct LoginView: View {
                     VStack(spacing: 15) {
                         if isRegistering {
                             VStack(alignment: .leading, spacing: 4) {
-                                TextField("Anzeigename (wird öffentlich angezeigt)", text: $displayName)
+                                TextField(lm.t("login.displayNamePlaceholder"), text: $displayName)
                                     .autocapitalization(.none)
                                     .padding()
                                     .background(Color.oneKickDarkGray)
@@ -71,7 +72,7 @@ struct LoginView: View {
                                             guard !Task.isCancelled else { return }
                                             let available = await authManager.checkDisplayNameAvailable(trimmed)
                                             if !available {
-                                                nameError = "Der Name \"\(trimmed)\" ist bereits vergeben. Bitte wähle einen anderen."
+                                                nameError = String(format: lm.t("login.nameTaken"), trimmed)
                                             }
                                         }
                                     }
@@ -82,7 +83,7 @@ struct LoginView: View {
                             }
                         }
 
-                        TextField("E-Mail Adresse", text: $email)
+                        TextField(lm.t("login.email"), text: $email)
                             .keyboardType(.emailAddress)
                             .autocapitalization(.none)
                             .padding()
@@ -92,7 +93,7 @@ struct LoginView: View {
                             .overlay(RoundedRectangle(cornerRadius: 12)
                                 .stroke(Color.white.opacity(0.1), lineWidth: 1))
 
-                        SecureField("Passwort", text: $password)
+                        SecureField(lm.t("login.password"), text: $password)
                             .padding()
                             .background(Color.oneKickDarkGray)
                             .cornerRadius(12)
@@ -104,7 +105,7 @@ struct LoginView: View {
                         if !isRegistering {
                             HStack {
                                 Spacer()
-                                Button("Passwort vergessen?") {
+                                Button(lm.t("login.forgotPassword")) {
                                     resetEmail = email
                                     resetSent  = false
                                     resetError = nil
@@ -117,7 +118,7 @@ struct LoginView: View {
                     }
                     .padding(.horizontal, 20)
 
-                    if let error = errorMessage {
+                    if let error = errorMessage ?? authManager.socialLoginError {
                         Text(error)
                             .foregroundColor(.red)
                             .font(.caption)
@@ -129,7 +130,7 @@ struct LoginView: View {
                         if isLoading {
                             ProgressView().tint(.black)
                         } else {
-                            Text(isRegistering ? "Account erstellen" : "Einloggen")
+                            Text(isRegistering ? lm.t("login.createAccount") : lm.t("login.loginButton"))
                                 .font(.headline).bold()
                         }
                     }
@@ -144,7 +145,7 @@ struct LoginView: View {
                     // Social Login (in beiden Reitern: Anmelden + Registrieren)
                     HStack {
                         Rectangle().frame(height: 0.5).foregroundColor(.gray.opacity(0.5))
-                        Text("oder").font(.caption).foregroundColor(.gray)
+                        Text(lm.t("login.or")).font(.caption).foregroundColor(.gray)
                         Rectangle().frame(height: 0.5).foregroundColor(.gray.opacity(0.5))
                     }
                     .padding(.horizontal, 20)
@@ -156,6 +157,7 @@ struct LoginView: View {
                         request.requestedScopes = [.fullName, .email]
                         request.nonce = authManager.sha256Nonce(nonce)
                     } onCompletion: { result in
+                        authManager.socialLoginError = nil
                         Task { await authManager.handleAppleSignIn(result: result, nonce: currentNonce) }
                     }
                     .signInWithAppleButtonStyle(.white)
@@ -167,13 +169,14 @@ struct LoginView: View {
                     // Mit Google anmelden
                     Button(action: {
                         #if canImport(GoogleSignIn)
+                        authManager.socialLoginError = nil
                         Task { await authManager.signInWithGoogle() }
                         #endif
                     }) {
                         HStack(spacing: 10) {
                             Image(systemName: "globe")
                                 .font(.system(size: 18, weight: .medium))
-                            Text("Mit Google anmelden")
+                            Text(lm.t("login.googleSignIn"))
                                 .font(.headline)
                         }
                         .frame(maxWidth: .infinity)
@@ -203,9 +206,9 @@ struct LoginView: View {
                 VStack(spacing: 6) {
                     Image(systemName: "lock.rotation")
                         .font(.system(size: 40)).foregroundColor(.oneKickNeon)
-                    Text("Passwort zurücksetzen")
+                    Text(lm.t("profile.passwordReset.title"))
                         .font(.title3.bold()).foregroundColor(.white)
-                    Text("Gib deine E-Mail-Adresse ein. Du erhältst einen Link zum Zurücksetzen deines Passworts.")
+                    Text(lm.t("login.resetDesc"))
                         .font(.caption).foregroundColor(.gray)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
@@ -216,15 +219,15 @@ struct LoginView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 50)).foregroundColor(.oneKickNeon)
-                        Text("E-Mail gesendet!")
+                        Text(lm.t("login.resetSent"))
                             .font(.headline.bold()).foregroundColor(.white)
-                        Text("Schau in dein Postfach und klicke auf den Link, um ein neues Passwort festzulegen.")
+                        Text(lm.t("login.resetSentDesc"))
                             .font(.caption).foregroundColor(.gray)
                             .multilineTextAlignment(.center).padding(.horizontal)
                     }
                 } else {
                     VStack(spacing: 12) {
-                        TextField("E-Mail Adresse", text: $resetEmail)
+                        TextField(lm.t("login.email"), text: $resetEmail)
                             .keyboardType(.emailAddress)
                             .autocapitalization(.none)
                             .padding()
@@ -244,7 +247,7 @@ struct LoginView: View {
                             if resetLoading {
                                 ProgressView().tint(.black)
                             } else {
-                                Text("Link senden")
+                                Text(lm.t("login.sendLink"))
                                     .font(.headline.bold())
                             }
                         }
@@ -296,13 +299,11 @@ struct LoginView: View {
     private func sendReset() {
         resetLoading = true
         resetError   = nil
-        authManager.sendPasswordReset(email: resetEmail) { err in
+        // Immer generische Bestätigung – Firebase-Fehler (z.B. „user not found") NICHT anzeigen,
+        // sonst lässt sich erraten, welche E-Mails ein Konto haben (Account-Enumeration).
+        authManager.sendPasswordReset(email: resetEmail) { _ in
             resetLoading = false
-            if let err {
-                resetError = err
-            } else {
-                resetSent = true
-            }
+            resetSent = true
         }
     }
 }

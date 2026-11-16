@@ -12,25 +12,38 @@ struct LiveMatchView: View {
     @Environment(\.dismiss) var dismiss
     @State private var events: [MatchEvent] = []
     @State private var statistics: [TeamStatistics] = []
+    @State private var lineups: [TeamLineup] = []
+    @State private var playerStats: [Int: PlayerMatchStat] = [:]
     @State private var isLoadingEvents = true
     @State private var isLoadingStats = true
+    @State private var isLoadingLineup = true
     @State private var selectedTab = 0
+    @State private var ratingTeam = 0   // 0 = Heim, 1 = Auswärts
+    @State private var myTips: [(community: String, home: Int, away: Int)] = []
+    @State private var isLoadingMyTips = true
+    @State private var liveMatch: MatchData?
+    @ObservedObject private var lm = LanguageManager.shared
+
+    private let betManager = BetManager()
+
+    // Reiter-Reihenfolge (Index 0–4): Meine Tipps · Aufstellung · Ereignisse · Statistiken · Tabelle
+    private let tabKeys = ["live.tab.myTips", "tipping.lineup", "live.tab.events", "live.tab.stats", "tipping.table"]
+
+    init(match: MatchData) {
+        self.match = match
+        // Immer mit „Meine Tipps" starten – egal ob live oder nicht.
+        _selectedTab = State(initialValue: 0)
+    }
 
     private let service = APIFootballService()
     private var isLive: Bool { ["1H","2H","HT","ET","P","LIVE"].contains(match.fixture.status.short) }
+    private var isStarted: Bool { !["NS", "TBD"].contains(match.fixture.status.short) }
 
-    private var computedScore: (home: Int, away: Int) {
-        let homeID = match.teams.home.id
-        var home = 0, away = 0
-        for e in events where e.type == "Goal" {
-            if e.detail == "Own Goal" {
-                if e.team.id == homeID { away += 1 } else { home += 1 }
-            } else {
-                if e.team.id == homeID { home += 1 } else { away += 1 }
-            }
-        }
-        return (home: max(home, match.goals.home ?? 0),
-                away: max(away, match.goals.away ?? 0))
+    // Offizieller API-Score (live aktualisiert via fetchFixturesByIds). Eigentore sind hier bereits
+    // korrekt dem begünstigten Team zugeordnet – keine eigene Event-Neuberechnung nötig.
+    private var displayMatch: MatchData { liveMatch ?? match }
+    private var displayScore: (home: Int, away: Int) {
+        (home: displayMatch.goals.home ?? 0, away: displayMatch.goals.away ?? 0)
     }
 
     var body: some View {
@@ -44,26 +57,23 @@ struct LiveMatchView: View {
                         .padding(.top, 8)
                         .padding(.bottom, 12)
 
-                    Picker("", selection: $selectedTab) {
-                        Text("Ereignisse").tag(0)
-                        Text("Statistiken").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
+                    tabBar
+                        .padding(.bottom, 12)
 
-                    if selectedTab == 0 {
-                        eventsTab
-                    } else {
-                        statsTab
+                    switch selectedTab {
+                    case 0:  myTipsTab
+                    case 1:  lineupTab
+                    case 2:  eventsTab
+                    case 3:  statsTab
+                    default: tabelleTab
                     }
                 }
             }
-            .navigationTitle("Live Info")
+            .navigationTitle(isLive ? lm.t("match.liveInfo") : lm.t("match.info"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Schließen") { dismiss() }
+                    Button(lm.t("action.close")) { dismiss() }
                         .foregroundColor(.oneKickNeon)
                 }
                 if isLive {
@@ -77,56 +87,160 @@ struct LiveMatchView: View {
             }
         }
         .task { await loadData(invalidateCache: false) }
+        .task {
+            myTips = await betManager.loadMyTipsByCommunity(fixtureId: match.fixture.id)
+            isLoadingMyTips = false
+        }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
             guard isLive else { return }
             Task { await loadData(invalidateCache: false) }
         }
     }
 
+    // Lokalisierter Teamname; bei Nationalmannschaften zusätzlich die Flagge.
+    private func teamLabel(_ name: String) -> String {
+        nationalTeamLeagueIDs.contains(match.league.id)
+            ? teamNameWithFlag(name)
+            : localizedTeamName(name)
+    }
+
+    // MARK: - Reiter-Leiste (horizontal scrollbar, volle Labels)
+
+    private var tabBar: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 22) {
+                    ForEach(Array(tabKeys.enumerated()), id: \.offset) { idx, key in
+                        Button {
+                            HapticManager.instance.impact(style: .light)
+                            withAnimation(.easeInOut(duration: 0.2)) { selectedTab = idx }
+                        } label: {
+                            VStack(spacing: 6) {
+                                Text(lm.t(key))
+                                    .font(.system(size: 14, weight: selectedTab == idx ? .bold : .medium))
+                                    .foregroundColor(selectedTab == idx ? .oneKickNeon : .gray)
+                                    .fixedSize()
+                                Rectangle()
+                                    .fill(selectedTab == idx ? Color.oneKickNeon : .clear)
+                                    .frame(height: 2)
+                            }
+                        }
+                        .id(idx)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .onChange(of: selectedTab) { _, new in
+                withAnimation { proxy.scrollTo(new, anchor: .center) }
+            }
+        }
+    }
+
     // MARK: - Header
 
     private var matchHeader: some View {
-        HStack {
-            VStack(spacing: 6) {
-                Text(match.teams.home.name)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
+        VStack(spacing: 12) {
+            HStack {
+                VStack(spacing: 6) {
+                    Text(teamLabel(match.teams.home.name))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
 
-            VStack(spacing: 4) {
-                if isLive {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.red).frame(width: 6, height: 6)
-                        Text("LIVE").font(.system(size: 10, weight: .black)).foregroundColor(.red)
+                VStack(spacing: 4) {
+                    if isStarted {
+                        if isLive {
+                            HStack(spacing: 4) {
+                                Circle().fill(Color.red).frame(width: 6, height: 6)
+                                Text("LIVE").font(.system(size: 10, weight: .black)).foregroundColor(.red)
+                            }
+                        }
+                        Text("\(displayScore.home) : \(displayScore.away)")
+                            .font(.system(size: 28, weight: .black))
+                            .foregroundColor(.white)
+                        if match.fixture.status.short == "HT" {
+                            Text(lm.t("live.ht")).font(.system(size: 12, weight: .bold)).foregroundColor(.gray)
+                        } else if let elapsed = displayMatch.fixture.status.elapsed {
+                            Text("\(elapsed)'").font(.system(size: 12, weight: .bold)).foregroundColor(.gray)
+                        }
+                    } else {
+                        Text(kickoffText)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.oneKickNeon)
+                            .multilineTextAlignment(.center)
                     }
                 }
-                Text("\(computedScore.home) : \(computedScore.away)")
-                    .font(.system(size: 28, weight: .black))
-                    .foregroundColor(.white)
-                if match.fixture.status.short == "HT" {
-                    Text("HZ").font(.system(size: 12, weight: .bold)).foregroundColor(.gray)
-                } else if let elapsed = match.fixture.status.elapsed {
-                    Text("\(elapsed)'").font(.system(size: 12, weight: .bold)).foregroundColor(.gray)
+
+                VStack(spacing: 6) {
+                    Text(teamLabel(match.teams.away.name))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
                 }
+                .frame(maxWidth: .infinity)
             }
 
-            VStack(spacing: 6) {
-                Text(match.teams.away.name)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
-                    .multilineTextAlignment(.center)
+            if hasVenueInfo {
+                Divider().background(Color.white.opacity(0.08))
+                venueInfoRow
             }
-            .frame(maxWidth: .infinity)
         }
         .padding(14)
         .background(Color.oneKickDarkGray)
         .cornerRadius(14)
+    }
+
+    // MARK: - Spielinfos (Stadion · Stadt · Schiedsrichter)
+
+    private var hasVenueInfo: Bool {
+        (match.fixture.venue?.name?.isEmpty == false)
+            || (match.fixture.venue?.city?.isEmpty == false)
+            || (match.fixture.referee?.isEmpty == false)
+    }
+
+    private var venueInfoRow: some View {
+        let stadium = [match.fixture.venue?.name, match.fixture.venue?.city]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        return VStack(spacing: 6) {
+            if !stadium.isEmpty {
+                infoLine(icon: "sportscourt", text: stadium)
+            }
+            if let ref = match.fixture.referee, !ref.isEmpty {
+                infoLine(icon: "flag.fill", text: ref)
+            }
+        }
+    }
+
+    private func infoLine(icon: String, text: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 11))
+                .foregroundColor(.gray)
+                .frame(width: 16)
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white.opacity(0.85))
+                .lineLimit(1)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var kickoffText: String {
+        let iso = ISO8601DateFormatter()
+        guard let date = iso.date(from: match.fixture.date) else { return "" }
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: lm.currentLanguage)
+        fmt.dateFormat = "d.M.\nHH:mm"
+        return fmt.string(from: date)
     }
 
     // MARK: - Events Tab
@@ -138,9 +252,9 @@ struct LiveMatchView: View {
         } else if events.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "clock").font(.system(size: 40)).foregroundColor(.gray)
-                Text("Noch keine Ereignisse")
+                Text(lm.t("live.noEvents"))
                     .font(.headline).foregroundColor(.white)
-                Text("Ereignisse erscheinen sobald das Spiel läuft.")
+                Text(lm.t("live.noEventsDesc"))
                     .font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -172,7 +286,7 @@ struct LiveMatchView: View {
         } else if statistics.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "chart.bar").font(.system(size: 40)).foregroundColor(.gray)
-                Text("Statistiken noch nicht verfügbar")
+                Text(lm.t("live.noStats"))
                     .font(.headline).foregroundColor(.white)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -185,14 +299,14 @@ struct LiveMatchView: View {
                     VStack(spacing: 0) {
                         HStack {
                             HStack(spacing: 6) {
-                                Text(match.teams.home.name)
+                                Text(teamLabel(match.teams.home.name))
                                     .font(.system(size: 12, weight: .bold)).foregroundColor(.white)
                                     .lineLimit(1)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                             HStack(spacing: 6) {
-                                Text(match.teams.away.name)
+                                Text(teamLabel(match.teams.away.name))
                                     .font(.system(size: 12, weight: .bold)).foregroundColor(.white)
                                     .lineLimit(1)
                             }
@@ -219,12 +333,119 @@ struct LiveMatchView: View {
         }
     }
 
+    // MARK: - Aufstellung Tab (vor Anpfiff voraussichtlich; ab Anpfiff inkl. Noten)
+
+    @ViewBuilder
+    private var lineupTab: some View {
+        if isLoadingLineup {
+            ProgressView().tint(.oneKickNeon).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if lineups.isEmpty {
+            VStack(spacing: 12) {
+                Image(systemName: "person.3.fill").font(.system(size: 40)).foregroundColor(.gray)
+                Text(lm.t("lineup.notAvailable"))
+                    .font(.headline).foregroundColor(.white)
+                Text(lm.t("lineup.notAvailableDesc"))
+                    .font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 32)
+        } else {
+            let teamId = ratingTeam == 0 ? match.teams.home.id : match.teams.away.id
+            let teamLineup = lineups.first(where: { $0.team.id == teamId })
+
+            VStack(spacing: 10) {
+                Picker("", selection: $ratingTeam) {
+                    Text(teamLabel(match.teams.home.name)).tag(0)
+                    Text(teamLabel(match.teams.away.name)).tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+
+                ScrollView {
+                    if let lineup = teamLineup {
+                        // playerStats ist vor Anpfiff leer → reine Aufstellung,
+                        // ab Anpfiff verschmelzen Noten/Events in dieselbe Ansicht.
+                        LineupTeamSection(lineup: lineup, stats: playerStats)
+                    } else {
+                        Text(lm.t("live.noLineup"))
+                            .font(.caption).foregroundColor(.gray)
+                            .padding(.top, 40)
+                    }
+                    Spacer(minLength: 40)
+                }
+            }
+        }
+    }
+
+    // MARK: - Tabelle Tab (vor Anpfiff aktuelle Tabelle; live mit laufenden Veränderungen)
+
+    @ViewBuilder
+    private var tabelleTab: some View {
+        let leagueName = LeagueMapper.getName(for: match.league.id) ?? match.league.name
+        if [1, 4, 5].contains(match.league.id) {
+            GroupStandingsSheet(leagueID: match.league.id, leagueName: leagueName, embedded: true)
+        } else {
+            StandingsSheet(leagueID: match.league.id, leagueName: leagueName, embedded: true)
+        }
+    }
+
+    // MARK: - Meine Tipps Tab (mein Tipp + Punkte je Community, in der ich dieses Spiel getippt habe)
+
+    @ViewBuilder
+    private var myTipsTab: some View {
+        if isLoadingMyTips {
+            ProgressView().tint(.oneKickNeon).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if myTips.isEmpty {
+            VStack(spacing: 12) {
+                Image(systemName: "pencil.slash").font(.system(size: 40)).foregroundColor(.gray)
+                Text(lm.t("myTips.none"))
+                    .font(.subheadline).foregroundColor(.gray).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 32)
+        } else {
+            ScrollView {
+                VStack(spacing: 0) {
+                    HStack(spacing: 10) {
+                        Spacer()
+                        Text(lm.t("compare.colTip")).frame(width: 48)
+                        Text(lm.t("compare.colPoints")).frame(width: 40, alignment: .trailing)
+                    }
+                    .font(.system(size: 10, weight: .bold)).foregroundColor(.gray)
+                    .padding(.horizontal, 16).padding(.vertical, 9)
+
+                    Divider().background(Color.white.opacity(0.08))
+
+                    ForEach(Array(myTips.enumerated()), id: \.offset) { idx, t in
+                        HStack(spacing: 10) {
+                            Text(t.community)
+                                .font(.system(size: 14, weight: .medium)).foregroundColor(.white).lineLimit(1)
+                            Spacer()
+                            Text("\(t.home):\(t.away)")
+                                .font(.system(size: 14, weight: .bold)).foregroundColor(.white).frame(width: 48)
+                            Text("\(tipPoints(tip: (home: t.home, away: t.away), match: match))")
+                                .font(.system(size: 14, weight: .black)).foregroundColor(.oneKickNeon)
+                                .frame(width: 40, alignment: .trailing)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 11)
+                        if idx < myTips.count - 1 {
+                            Divider().background(Color.white.opacity(0.06)).padding(.leading, 16)
+                        }
+                    }
+                }
+                .background(Color.oneKickDarkGray.opacity(0.6))
+                .cornerRadius(14)
+                .padding(.horizontal, 16).padding(.top, 4)
+                Spacer(minLength: 40)
+            }
+        }
+    }
+
     // MARK: - Data
 
     private func loadData(invalidateCache: Bool) async {
         if invalidateCache {
             isLoadingEvents = true
             isLoadingStats = true
+            isLoadingLineup = true
         }
         async let e = service.fetchMatchEvents(for: match.fixture.id, isLive: isLive)
         async let s = service.fetchMatchStatistics(for: match.fixture.id, isLive: isLive)
@@ -233,6 +454,20 @@ struct LiveMatchView: View {
         isLoadingEvents = false
         statistics = stats
         isLoadingStats = false
+
+        // Frischer offizieller Score/Minute für den Header (Snapshot `match` ist eingefroren)
+        if isLive, let fresh = (await service.fetchFixturesByIds([match.fixture.id])).first {
+            liveMatch = fresh
+        }
+
+        // Aufstellung immer laden (vor Anpfiff voraussichtlich, wenn von der API geliefert)
+        if lineups.isEmpty { lineups = await service.fetchLineups(for: match.fixture.id) }
+        isLoadingLineup = false
+
+        // Spielernoten/-events nur nach Anpfiff
+        if isStarted {
+            playerStats = await service.fetchPlayerStats(for: match.fixture.id, isLive: isLive)
+        }
     }
 
     private struct StatRow {
@@ -274,6 +509,8 @@ struct LiveEventRow: View {
     let event: MatchEvent
     let homeTeamId: Int
 
+    // API-Football ordnet `event.team` bereits dem begünstigten Team zu (auch beim Eigentor) →
+    // direkt verwenden, keine Invertierung.
     private var isHome: Bool { event.team.id == homeTeamId }
 
     private var iconName: String {

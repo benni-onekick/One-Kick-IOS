@@ -20,6 +20,7 @@ struct NewsView: View {
     @State private var injuries: [InjuryData] = []
     @State private var isLoadingInjuries = false
     @State private var hasLoadedInjuries = false
+    @State private var selectedArticle: IdentifiableURL?
 
     private let injuryService = APIFootballService()
 
@@ -34,7 +35,7 @@ struct NewsView: View {
             case .polls:     return LanguageManager.shared.t("news.polls")
             case .news:      return LanguageManager.shared.t("tab.news")
             case .transfers: return LanguageManager.shared.t("news.transfers")
-            case .injuries:  return "Injuries"
+            case .injuries:  return LanguageManager.shared.t("news.injuries")
             }
         }
     }
@@ -107,7 +108,7 @@ struct NewsView: View {
                                 pollsContent
                             } else if isLoading {
                                 ProgressView().tint(.oneKickNeon).padding(.top, 50)
-                                Text("Lade \(selectedTab.rawValue)…")
+                                Text(String(format: lm.t("news.loadingX"), selectedTab.localizedLabel))
                                     .foregroundColor(.gray).font(.caption)
                             } else if selectedTab == .injuries {
                                 injuriesContent
@@ -115,8 +116,12 @@ struct NewsView: View {
                                 emptyState
                             } else {
                                 ForEach(currentArticles) { article in
-                                    if let url = URL(string: article.url) {
-                                        Link(destination: url) {
+                                    if let url = URL(string: article.url),
+                                       url.scheme == "http" || url.scheme == "https" {
+                                        Button {
+                                            HapticManager.instance.impact(style: .light)
+                                            selectedArticle = IdentifiableURL(url: url)
+                                        } label: {
                                             NewsCard(article: article)
                                         }
                                         .buttonStyle(.plain)
@@ -133,6 +138,9 @@ struct NewsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showProfileSheet) { ProfileView() }
             .sheet(isPresented: $showCreatePoll) { CreateGlobalPollView(viewModel: pollVM) }
+            .sheet(item: $selectedArticle) { item in
+                SafariView(url: item.url).ignoresSafeArea()
+            }
             .onAppear { pollVM.startListening() }
             .task { await loadNews() }
             .onChange(of: favoritesOnly) { Task { await reloadCurrent() } }
@@ -192,7 +200,7 @@ struct NewsView: View {
             if favoritesOnly && !hasFavorites {
                 NavigationLink(destination: FavoriteSettingsView()) {
                     HStack(spacing: 4) {
-                        Text("Keine Favoriten gesetzt")
+                        Text(lm.t("news.noFavorites"))
                             .font(.system(size: 11))
                             .foregroundColor(.orange)
                         Image(systemName: "chevron.right")
@@ -204,7 +212,7 @@ struct NewsView: View {
             } else if favoritesOnly {
                 NavigationLink(destination: FavoriteSettingsView()) {
                     HStack(spacing: 4) {
-                        Text("Lieblingsligen & -teams")
+                        Text(lm.t("profile.favorites"))
                             .font(.system(size: 11))
                             .foregroundColor(.oneKickNeon.opacity(0.8))
                         Image(systemName: "chevron.right")
@@ -228,8 +236,8 @@ struct NewsView: View {
         if injuries.isEmpty {
             VStack(spacing: 14) {
                 Image(systemName: "cross.circle").font(.system(size: 40)).foregroundColor(.gray)
-                Text("Keine Verletzungen gefunden").font(.headline).foregroundColor(.white)
-                Text("Aktuell sind keine Verletzungen oder Sperren für deine aktiven Ligen bekannt.")
+                Text(lm.t("news.noInjuries")).font(.headline).foregroundColor(.white)
+                Text(lm.t("news.noInjuriesDesc"))
                     .font(.caption).foregroundColor(.gray)
                     .multilineTextAlignment(.center).padding(.horizontal, 32)
             }
@@ -264,7 +272,7 @@ struct NewsView: View {
                 HapticManager.instance.impact(style: .light)
                 showCreatePoll = true
             } label: {
-                Label("Neue Abstimmung", systemImage: "plus.circle.fill")
+                Label(lm.t("news.newPoll"), systemImage: "plus.circle.fill")
                     .font(.system(size: 14, weight: .bold)).foregroundColor(.black)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                     .background(Color.oneKickNeon).cornerRadius(12)
@@ -289,14 +297,14 @@ struct NewsView: View {
         VStack(spacing: 14) {
             Image(systemName: selectedTab == .news ? "newspaper" : "arrow.left.arrow.right.circle")
                 .font(.system(size: 40)).foregroundColor(.gray)
-            Text("Keine \(selectedTab.rawValue) gefunden")
+            Text(String(format: lm.t("news.noneFoundX"), selectedTab.localizedLabel))
                 .font(.headline).foregroundColor(.white)
             if favoritesOnly && !hasFavorites {
-                Text("Füge Lieblingsteams oder Lieblingsligen in deinem Profil hinzu.")
+                Text(lm.t("news.addFavoritesHint"))
                     .font(.caption).foregroundColor(.gray)
                     .multilineTextAlignment(.center).padding(.horizontal, 32)
             } else {
-                Text("Aktuell sind keine Artikel verfügbar.")
+                Text(lm.t("news.noArticles"))
                     .font(.caption).foregroundColor(.gray)
             }
         }
@@ -429,7 +437,7 @@ struct NewsCard: View {
                 Text(article.title)
                     .font(.headline).bold().foregroundColor(.white).lineLimit(3)
 
-                Text("Mehr lesen")
+                Text(LanguageManager.shared.t("news.readMore"))
                     .font(.caption).foregroundColor(.gray).padding(.top, 4)
             }
             .padding(16)

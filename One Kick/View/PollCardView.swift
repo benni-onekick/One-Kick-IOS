@@ -26,7 +26,7 @@ struct PollCardView: View {
             // Header
             HStack(spacing: 6) {
                 Text("📊").font(.system(size: 15))
-                Text("Abstimmung" + (poll.isClosed ? " · Geschlossen" : ""))
+                Text(LanguageManager.shared.t("news.polls") + (poll.isClosed ? " · \(LanguageManager.shared.t("poll.closed"))" : ""))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(poll.isClosed ? .gray : .oneKickNeon)
             }
@@ -94,7 +94,7 @@ struct PollCardView: View {
                 // Abstimmen
                 let myVotesCurrent = poll.myVotes(uid: myUid)
                 if !poll.isClosed && !selectedIndices.isEmpty && Array(selectedIndices).sorted() != myVotesCurrent.sorted() {
-                    Button("Abstimmen") {
+                    Button(LanguageManager.shared.t("poll.submit")) {
                         pollViewModel.vote(communityId: communityId, pollId: poll.id, selectedIndices: Array(selectedIndices))
                     }
                     .font(.system(size: 12, weight: .bold))
@@ -104,13 +104,13 @@ struct PollCardView: View {
                 // Admin-Buttons
                 if isAdmin {
                     if !poll.isClosed {
-                        Button("Schließen") {
+                        Button(LanguageManager.shared.t("action.close")) {
                             pollViewModel.closePoll(communityId: communityId, pollId: poll.id)
                         }
                         .font(.system(size: 12))
                         .foregroundColor(.gray)
                     } else if poll.appliedAt == nil && poll.type != .free {
-                        Button("Anwenden ✓") {
+                        Button(LanguageManager.shared.t("poll.apply")) {
                             pollViewModel.applyResult(communityId: communityId, poll: poll, community: community)
                         }
                         .font(.system(size: 12, weight: .bold))

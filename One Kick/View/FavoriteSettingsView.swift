@@ -78,7 +78,7 @@ struct FavoriteSettingsView: View {
                     // Liga auswählen + Tabelle zum Stöbern
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
-                            Text("Liga durchsuchen")
+                            Text(LanguageManager.shared.t("favorites.searchLeague"))
                                 .font(.subheadline).bold()
                                 .foregroundColor(.white)
                             Spacer()
@@ -103,7 +103,7 @@ struct FavoriteSettingsView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 20)
                         } else if browseStandings.isEmpty {
-                            Text("Keine Tabellendaten verfügbar.")
+                            Text(LanguageManager.shared.t("favorites.noTableData"))
                                 .font(.caption)
                                 .foregroundColor(.gray)
                                 .padding(.horizontal)
@@ -121,7 +121,7 @@ struct FavoriteSettingsView: View {
                 .padding(.top, 16)
             }
         }
-        .navigationTitle("Favoriten")
+        .navigationTitle(LanguageManager.shared.t("favorites.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: browsedLeagueId) {
             await loadTeams()

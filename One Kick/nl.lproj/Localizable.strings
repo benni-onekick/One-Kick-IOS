@@ -71,6 +71,22 @@
 "tipping.place" = "Tip plaatsen";
 "tipping.edit" = "Tip wijzigen";
 "tipping.liveInfo" = "Live Info";
+"match.info" = "Info";
+"match.liveInfo" = "Live Info";
+"home.allOpenTips" = "Alle open tips";
+"home.exploreLeagues" = "Competities ontdekken";
+"openTips.tabOpen" = "Open tips";
+"openTips.tabLive" = "Live-wedstrijden";
+"openTips.noLive" = "Momenteel geen live-wedstrijden";
+"openTips.noOpen" = "Geen open tips";
+"compare.title" = "Tip-vergelijking";
+"compare.cta" = "Tips vergelijken";
+"compare.noTip" = "–";
+"compare.noGames" = "Nog geen getipte wedstrijden";
+"compare.colRank" = "Rang";
+"compare.colUser" = "Naam";
+"compare.colTip" = "Tip";
+"compare.colPoints" = "Punten";
 "tipping.rounds" = "Rondes";
 "tipping.infoOnly" = "Alleen ter informatie · geen echt geld";
 
@@ -108,7 +124,7 @@
 "profile.badges.noneSelected" = "Nog geen badges geselecteerd";
 "profile.badges.edit" = "Badges bewerken";
 "profile.badges.unlock" = "Badges ontgrendelen";
-"profile.tapPhoto" = "Tik om foto te wijzigen";
+"profile.tapPhoto" = "Foto wijzigen";
 "profile.passwordReset.title" = "Wachtwoord opnieuw instellen";
 "profile.passwordReset.msg" = "We sturen je een link om je wachtwoord opnieuw in te stellen.";
 "profile.deleteAccount.title" = "Account verwijderen?";
@@ -212,3 +228,371 @@
 "poll.vote" = "stem";
 "poll.votes" = "stemmen";
 "poll.empty" = "Momenteel geen stemming";
+
+/* Community-startmenu */
+"communityMenu.title" = "Wat wil je doen?";
+"communityMenu.create.title" = "Eigen competitie oprichten";
+"communityMenu.create.subtitle" = "Maak een tipronde voor je vrienden";
+"communityMenu.join.title" = "Deelnemen aan een competitie";
+"communityMenu.join.subtitle" = "Sluit je aan bij een bestaande tipronde";
+"communityMenu.global.title" = "Deelnemen aan de globale community";
+"communityMenu.global.subtitle" = "Meet je met alle app-gebruikers";
+"community.entered" = "Lid geworden!";
+
+/* Competitie aanmaken (formulier) */
+"createForm.nameLabel" = "Naam van de competitie";
+"createForm.namePlaceholder" = "bijv. Stamtafel Kickers";
+"createForm.competitions" = "Competities";
+"createForm.selectCompetitions" = "Competities selecteren";
+"createForm.noneSelected" = "Geen geselecteerd";
+"createForm.selectedSuffix" = "geselecteerd";
+"createForm.bonusTips" = "Bonustips";
+"createForm.selectBonusCats" = "Bonuscategorieën selecteren";
+"createForm.noneActive" = "Geen actief";
+"createForm.activeSuffix" = "actief";
+"createForm.stakeLabel" = "Inzet (optioneel)";
+"createForm.stakePlaceholder" = "bijv. Een krat bier";
+"addCommunity.title" = "Nieuwe competitie aanmaken";
+"addCommunity.create" = "Aanmaken";
+
+/* Tip-component (wedstrijdrij) */
+"betting.finalResult" = "Eindstand";
+"betting.noTip" = "Geen tip";
+"betting.tip" = "Tippen";
+"betting.change" = "Wijzigen";
+"betting.myTip" = "Mijn tip";
+"betting.win" = "Winst";
+
+/* Community-onboarding */
+"onboarding.subtitle" = "Ga nu van start! Maak een ronde aan, sluit je aan bij vrienden of ga een uitdaging aan.";
+"onboarding.create" = "Community aanmaken";
+"onboarding.join" = "Deelnemen aan community";
+"onboarding.challenge" = "Uitdaging zoeken";
+
+/* Live-wedstrijdinfo */
+"live.tab.events" = "Gebeurtenissen";
+"live.tab.stats" = "Statistieken";
+"live.tab.ratings" = "Cijfers";
+"live.tab.myTips" = "Mijn tips";
+"myTips.none" = "Je hebt deze wedstrijd in geen enkele community getipt";
+"live.ht" = "RUST";
+"live.noEvents" = "Nog geen gebeurtenissen";
+"live.noEventsDesc" = "Gebeurtenissen verschijnen zodra de wedstrijd bezig is.";
+"live.noStats" = "Statistieken nog niet beschikbaar";
+"live.noRatings" = "Cijfers nog niet beschikbaar";
+"live.noRatingsDesc" = "Spelerscijfers verschijnen zodra er genoeg speeltijd is gespeeld.";
+"live.noLineup" = "Geen opstelling beschikbaar voor dit team.";
+
+/* Tip-popup */
+"betting.invalidInput" = "Voer geldige getallen in.";
+"betting.kickoffPassed" = "De wedstrijd is al begonnen – tippen is gesloten.";
+"betting.crossCommunity" = "Tippen voor\nalle communities";
+"betting.onlyThisCommunity" = "Alleen in deze\ncommunity tippen";
+"betting.odds" = "Quoteringen";
+"betting.homeWin" = "Thuiswinst";
+"betting.awayWin" = "Uitwinst";
+
+/* Login (aanvullingen) */
+"login.displayNamePlaceholder" = "Weergavenaam (wordt openbaar getoond)";
+"login.nameTaken" = "De naam \"%@\" is al in gebruik. Kies een andere.";
+"login.resetDesc" = "Voer je e-mailadres in. Je ontvangt een link om je wachtwoord opnieuw in te stellen.";
+"login.resetSent" = "E-mail verzonden!";
+"login.resetSentDesc" = "Controleer je inbox en klik op de link om een nieuw wachtwoord in te stellen.";
+"login.sendLink" = "Link versturen";
+
+/* Nieuws (aanvullingen) */
+"news.injuries" = "Blessures";
+"news.loadingX" = "%@ laden…";
+"news.noFavorites" = "Geen favorieten ingesteld";
+"news.noInjuries" = "Geen blessures gevonden";
+"news.noInjuriesDesc" = "Er zijn momenteel geen blessures of schorsingen bekend voor je actieve competities.";
+"news.newPoll" = "Nieuwe stemming";
+"news.noneFoundX" = "Geen %@ gevonden";
+"news.addFavoritesHint" = "Voeg favoriete teams of competities toe in je profiel.";
+"news.noArticles" = "Er zijn momenteel geen artikelen beschikbaar.";
+"news.readMore" = "Meer lezen";
+
+/* E-mailverificatie */
+"emailVerify.title" = "E-mail bevestigen";
+"emailVerify.sentTo" = "We hebben een bevestigingsmail gestuurd naar";
+"emailVerify.instruction" = "Klik op de link in de e-mail om door te gaan.";
+"emailVerify.notYet" = "Nog niet geverifieerd. Controleer je inbox.";
+"emailVerify.confirmed" = "Ik heb de e-mail bevestigd";
+"emailVerify.resent" = "E-mail opnieuw verzonden.";
+"emailVerify.resend" = "E-mail opnieuw versturen";
+
+/* Statistieken (aanvullingen) */
+"stats.gamesX" = "%d wedstrijden";
+"stats.calculating" = "Statistieken worden berekend…";
+"stats.calculatingDesc" = "De eerste keer kan dit iets langer duren.";
+"stats.empty" = "Nog geen statistieken";
+"stats.emptyDesc" = "Zodra je je eerste tips hebt geplaatst en wedstrijden zijn beoordeeld, verschijnen hier je statistieken.";
+
+/* Profiel (aanvullingen 2) */
+"profile.crossCommunity.desc" = "Tip automatisch opslaan in alle communities met dezelfde competitie";
+"profile.showOdds.desc" = "Toon quoteringen van wedaanbieders in het wedstrijdoverzicht";
+"profile.reminderTitle" = "Herinnering voor aftrap";
+"profile.reminderHint" = "Meerdere tijden mogelijk. Je krijgt alleen een herinnering als je nog niet hebt getipt. Herinneringen zijn geluidloos.";
+
+"welcome.favorites.title" = "Je favorieten";
+"welcome.favorites.subtitle" = "Kies je favoriete competities en teams – dan tonen we je eerst de spannendste wedstrijden.";
+"welcome.reminders.title" = "Tip-herinneringen";
+"welcome.reminders.subtitle" = "Wanneer moeten we je herinneren om te tippen? Je kunt meerdere tijden kiezen.";
+"welcome.next" = "Verder";
+"welcome.back" = "Terug";
+"welcome.finish" = "Bevestigen & beginnen";
+"welcome.start" = "Beginnen";
+"welcome.howto.title" = "Zo werkt ONE Kick";
+"welcome.howto.subtitle" = "Het belangrijkste in het kort.";
+"welcome.howto.communities.title" = "Communities & tippen";
+"welcome.howto.communities.text" = "Doe mee aan groepen met vrienden en tip de wedstrijden van je favoriete competities.";
+"welcome.howto.live.title" = "Live volgen";
+"welcome.howto.live.text" = "Live-ticker, stand, opstellingen en de tipvergelijking met je community – allemaal in realtime.";
+"welcome.points.title" = "Puntensysteem";
+"welcome.points.exact" = "Exacte uitslag";
+"welcome.points.tendency" = "Juiste tendens (winnaar/gelijkspel)";
+"welcome.points.diff" = "Juist doelsaldo";
+"welcome.points.goals" = "Per exact getipt aantal doelpunten (thuis/uit)";
+"welcome.points.ko" = "Knock-out: de uitslag na 120 min telt – bij strafschoppen geldt gelijkspel.";
+
+"update.requiredTitle" = "Update vereist";
+"update.requiredBody" = "Er is een nieuwe versie van ONE Kick beschikbaar. Werk de app bij om door te gaan.";
+"update.optionalTitle" = "Update beschikbaar";
+"update.optionalBody" = "Er is een nieuwe versie van ONE Kick beschikbaar.";
+"update.now" = "Nu bijwerken";
+"update.later" = "Later";
+"profile.currentName" = "Huidige weergavenaam";
+"profile.newName" = "Nieuwe weergavenaam";
+"profile.namePlaceholder" = "bijv. BennyTipt";
+"profile.nameRule" = "3–20 tekens, moet uniek zijn";
+"profile.saved" = "Opgeslagen";
+
+/* Community (aanvullingen 2) */
+"community.openTips" = "Openstaande tips";
+"community.createPrompt" = "Maak een competitie!";
+"community.noEntries" = "Nog geen vermeldingen";
+"community.globalRankHint" = "Tip in een community met %@ om in de wereldwijde ranglijst te verschijnen.";
+
+/* Competitie-tippen / bonus-sheet / opstelling / chat */
+"leagueBet.round" = "RONDE";
+"leagueBet.relegation" = "DEGRADATIE";
+"leagueBet.loadingGames" = "Wedstrijden laden...";
+"leagueBet.loadError" = "Kon wedstrijden niet laden";
+"leagueBet.retry" = "Opnieuw proberen";
+"leagueBet.noGames" = "Geen wedstrijden gevonden";
+"bonusTipp.locked" = "Tips vergrendeld";
+"bonusTipp.lockedDesc" = "Alle competities zijn al begonnen.\nDe bonustips zijn voor iedereen zichtbaar in het puntenoverzicht.";
+"bonusTipp.leagueStarted" = "Deze competitie is al begonnen – bonustip kan niet meer worden gewijzigd.";
+"bonusTipp.lockedCount" = "%d competitie(s) al begonnen en vergrendeld.";
+"bonusTipp.title" = "Bonustips";
+"bonusTipp.notTipped" = "Nog niet getipt";
+"bonusTipp.groupPlacements" = "Groepsplaatsingen";
+"lineup.notAvailable" = "Opstelling nog niet beschikbaar";
+"lineup.notAvailableDesc" = "Opstellingen worden meestal ongeveer 1 uur voor aftrap gepubliceerd.";
+"lineup.coach" = "Trainer";
+"lineup.startingXI" = "BASISELFTAL";
+"lineup.substitutes" = "WISSELSPELERS";
+"chat.reportTitle" = "Bericht melden?";
+"chat.reportMsg" = "Dit bericht wordt gemarkeerd als ongepast.";
+"chat.blockTitle" = "Gebruiker blokkeren?";
+"chat.blockMsg" = "Je ziet geen berichten meer van %@.";
+"chat.empty" = "Nog geen berichten";
+"chat.emptyDesc" = "Start de discussie!";
+"chat.blockUser" = "Gebruiker blokkeren";
+"chat.termNotAllowed" = "Deze term is niet toegestaan.";
+"chat.messagePlaceholder" = "Bericht...";
+
+/* Tipherinneringen */
+"reminder.label.h24" = "24 uur vooraf";
+"reminder.label.h12" = "12 uur vooraf";
+"reminder.label.h3" = "3 uur vooraf";
+"reminder.label.h2" = "2 uur vooraf";
+"reminder.label.h1" = "1 uur vooraf";
+"reminder.label.m45" = "45 minuten vooraf";
+"reminder.label.m30" = "30 minuten vooraf";
+"reminder.label.m15" = "15 minuten vooraf";
+"reminder.label.m10" = "10 minuten vooraf";
+"reminder.label.m5" = "5 minuten vooraf";
+"reminder.title.submit" = "Je hebt nog niet getipt!";
+"reminder.title.h3" = "Je hebt nog niet getipt – nog 3 uur tot aftrap";
+"reminder.title.h2" = "Je hebt nog niet getipt – nog 2 uur tot aftrap";
+"reminder.title.h1" = "Je hebt nog niet getipt – nog 1 uur tot aftrap";
+"reminder.title.m45" = "Je hebt nog niet getipt – nog 45 minuten tot aftrap";
+"reminder.title.m30" = "Je hebt nog niet getipt – nog 30 minuten tot aftrap";
+"reminder.title.m15" = "Je hebt nog niet getipt – nog 15 minuten tot aftrap";
+"reminder.title.m10" = "Je hebt nog niet getipt – nog 10 minuten tot aftrap";
+"reminder.title.m5" = "Je hebt nog niet getipt – nog 5 minuten tot aftrap";
+
+/* Tippen / spelerdetail / punten / admin-bonus */
+"tippen.codePlaceholder" = "bijv. ABCD-1234";
+"tippen.competition" = "competitie";
+"tippen.competitions" = "competities";
+"playerDetail.emptyTable" = "De competitietabel verschijnt hier zodra er tips zijn geplaatst.";
+"playerDetail.totalPointsX" = "%d punten totaal";
+"punkteview.bonusPoints" = "Bonuspunten";
+"adminBonus.noMembers" = "Nog geen leden met wedstrijdtips gevonden.";
+"adminBonus.selectMember" = "Lid selecteren";
+"adminBonus.fillTitle" = "Bonustips aanvullen";
+"adminBonus.navTitle" = "Bonus aanvullen";
+"adminBonus.proxyHint" = "Tips worden namens het lid ingevoerd";
+"adminBonus.nothingToFill" = "Niets aan te vullen";
+"adminBonus.allTipped" = "Dit lid heeft alle actieve bonuscategorieën volledig getipt.";
+"adminBonus.forMemberX" = "Bonus voor %@";
+
+/* Standenoverzicht */
+"standings.titleTable" = "%@ – Tabel";
+"standings.titleGroups" = "%@ – Groepen";
+"standings.noTable" = "Geen tabel beschikbaar";
+"standings.noTableDesc" = "Er zijn geen tabelgegevens voor deze competitie.";
+"standings.noGroups" = "Geen groepsgegevens beschikbaar";
+"standings.club" = "Club";
+"standings.played" = "G";
+"standings.win" = "W";
+"standings.draw" = "GL";
+"standings.lose" = "V";
+"standings.gd" = "DS";
+
+/* Bonus-tip-sheets */
+"bonus.noTableData" = "Geen tabelgegevens beschikbaar";
+"bonus.noPlayer" = "Geen speler gevonden";
+"bonus.choose" = "– kiezen –";
+"bonus.current" = "Huidig: %@";
+"bonus.searchPlayer" = "Speler zoeken …";
+"bonus.titleCategory" = "%@ – %@";
+"bonus.minChars" = "Voer minstens %d letters in";
+"bonus.saveAnyway" = "\"%@\" toch opslaan";
+"bonus.titleFinalTable" = "Eindtabel – %@";
+"bonus.reset" = "Resetten";
+"bonus.tableComplete" = "Tabel compleet!";
+"bonus.tapSaveToConfirm" = "Tik op Opslaan om te bevestigen.";
+"bonus.enterTeams" = "Teams invoeren";
+"bonus.teamNamePlaceholder" = "Teamnaam …";
+"bonus.noGroupData" = "Nog geen groepsgegevens beschikbaar";
+"bonus.groupsAppear" = "De groepen verschijnen zodra de loting in de tabellen beschikbaar is.";
+"bonus.groupsTippedX" = "%d/%d groepen getipt";
+"bonus.groupStageTable" = "Groepsfase tabel";
+"bonus.placeX" = "%d. plaats";
+
+/* Community-instellingen */
+"settings.photo" = "Community-foto";
+"settings.general" = "Algemeen";
+"settings.admin" = "Admin";
+"settings.bonusTips" = "Bonustips";
+"settings.members" = "Leden";
+"settings.inviteFriends" = "Vrienden uitnodigen";
+"settings.dangerZone" = "Gevarenzone";
+"settings.roundName" = "Naam van de ronde";
+"settings.namePlaceholder" = "Naam";
+"settings.addAdmin" = "Admin toevoegen";
+"settings.addAdminDesc" = "Lid ook tot admin maken";
+"settings.remove" = "Verwijderen";
+"settings.transferAdmin" = "Admin overdragen";
+"settings.transferAdminDesc" = "Oprichtersrol aan een lid overdragen";
+"settings.manageLeagues" = "Competities beheren";
+"settings.leaguesActiveX" = "%d competities actief";
+"settings.manageBonus" = "Bonustips beheren";
+"settings.bonusDesc" = "Per competitie & beker instellen";
+"settings.fillLateDesc" = "Invullen voor laat toegetreden leden";
+"settings.enterResults" = "Bonusresultaten invoeren";
+"settings.enterResultsDesc" = "Correcte eindantwoorden van het seizoen voor puntenberekening";
+"settings.deleteCommunity" = "Community verwijderen";
+"settings.deleteConfirm" = "\"%@\" wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.";
+"settings.leaveCommunity" = "Community verlaten";
+"settings.leaveConfirm" = "Je wordt uit \"%@\" verwijderd en ziet de groep niet meer.";
+"settings.title" = "Instellingen";
+"settings.makeAdminX" = "%@ tot admin maken";
+"settings.transferConfirm" = "%@ wordt de nieuwe admin. Je verliest je adminrechten.";
+"settings.chooseNewAdmin" = "Nieuwe admin kiezen";
+"settings.bonusManageDesc" = "Kies per competitie & beker welke bonustips beschikbaar zijn. Bij gestarte competities kun je alleen nog afvinken.";
+"settings.runningOnlyDeselect" = "Al bezig – alleen afvinken";
+"settings.noCategoriesActive" = "Geen categorieën actief. Na de start kunnen er geen meer worden toegevoegd.";
+"settings.chooseCompetitions" = "Kies de competities voor je tipperscompetitie.";
+"settings.continueWithLeagues" = "Doorgaan met deze competities?";
+"settings.noMoreMembers" = "Geen andere leden";
+
+/* Community aanmaken / foto / globale selectie / polls */
+"createCom.found" = "Nu oprichten";
+"photo.takePhoto" = "Foto maken";
+"photo.choosePhoto" = "Kies uit foto's";
+"photo.useFile" = "Bestand gebruiken";
+"globalSel.chooseLeagues" = "Kies de competities waarvoor je wilt meespelen in de wereldwijde ranglijst.";
+"globalSel.removeConfirm" = "Je punten voor \"%@\" worden uit de globale community verwijderd. Als je het opnieuw toevoegt, begin je bij 0 punten.";
+"poll.create" = "Stemming aanmaken";
+"poll.startButton" = "Starten";
+"poll.noGames" = "Geen wedstrijden beschikbaar";
+"poll.allowMultiple" = "Meerkeuze toestaan";
+
+/* Globale tipdetail / punten uitgelegd / notif-prompt / challenge / poll */
+"globalTippen.noCompetitions" = "Geen competities geselecteerd";
+"globalTippen.chooseHint" = "Kies competities in het Community-tabblad.";
+"globalTippen.noData" = "Nog geen gegevens";
+"pointsExpl.perGame" = "PUNTEN PER WEDSTRIJD";
+"pointsExpl.exact" = "Exacte tip (alles goed): **maximaal 7 punten** per wedstrijd";
+"pointsExpl.bonus" = "BONUSTIPS (EXTRA)";
+"pointsExpl.title" = "Punten uitgelegd";
+"pointsExpl.ko" = "KNOCK-OUTWEDSTRIJDEN";
+"pointsExpl.ko.body" = "Bij knock-outwedstrijden telt de uitslag na 120 minuten (incl. verlenging). De strafschoppenserie telt niet mee. Gaat een wedstrijd naar strafschoppen, tip dan gelijkspel.";
+"community.pointsInfo" = "Zo werken de punten";
+"notifPrompt.title" = "Mis nooit meer een tip";
+"notifPrompt.desc" = "We herinneren je op tijd voor aftrap als je nog niet hebt getipt. Standaard: **1 uur vooraf** – altijd aanpasbaar in je profiel.";
+"notifPrompt.allow" = "Meldingen toestaan";
+"notifPrompt.later" = "Misschien later";
+"joinChallenge.newLeague" = "Nieuwe competitie starten";
+"joinChallenge.createOpen" = "Competitie aanmaken & openen";
+"poll.closed" = "Gesloten";
+"poll.apply" = "Toepassen ✓";
+
+/* Globale liga / favorieten / comm-competities / admin-resultaten / bonuscat / speelweek / bonuskaart */
+"globalLeague.matchdays" = "Speeldagen";
+"globalLeague.ranking" = "Rangschikking";
+"favorites.searchLeague" = "Competitie zoeken";
+"favorites.noTableData" = "Geen tabelgegevens beschikbaar.";
+"favorites.title" = "Favorieten";
+"commLeagues.chooseCompetition" = "Wedstrijd kiezen";
+"commLeagues.bonusSubtitle" = "Seizoenstips indienen & extra punten verdienen";
+"adminResults.title" = "Bonusresultaten";
+"adminResults.desc" = "Voer hier de echte seizoensresultaten in. De bonuspunten van alle spelers worden automatisch berekend.";
+"bonusCat.title" = "Bonustips";
+"bonusCat.all" = "Alle";
+"spielwoche.noGames" = "Geen wedstrijden";
+"bonusCard.noCategories" = "Geen categorieën";
+"bonusCard.started" = "Gestart – tips van iedereen zichtbaar";
+
+/* Overzicht / bijsnijden / tip-popup / deelnemen */
+"allComm.titleX" = "Al mijn competities (%d)";
+"allComm.overview" = "Overzicht";
+"crop.hint" = "Verschuiven & zoomen om bij te snijden";
+"crop.title" = "Foto bijsnijden";
+"tippPopup.yourTip" = "Jouw tip";
+"tippPopup.enterResult" = "Voer je uitslag in";
+"joinComm.title" = "Deelnemen of competitie oprichten";
+"joinComm.createOpen" = "Aanmaken & openen";
+
+/* Badges */
+"badge.earnHint" = "Tip meer, bouw reeksen op en plaats exacte tips om badges te verdienen.";
+"badge.unlockedToast" = "Badge ontgrendeld!";
+
+/* Bonuscategorie-namen */
+"bonus.cat.wmGroup" = "Groep %@";
+"bonus.cat.groupStage" = "Groepsfase tabel";
+"bonus.cat.winner" = "Winnaar tippen";
+"bonus.cat.finalists" = "Finalisten tippen";
+"bonus.cat.semifinalists" = "Halvefinalisten tippen";
+"bonus.cat.topScorer" = "Topscorer";
+"bonus.cat.mostAssists" = "Meeste assists";
+"bonus.cat.mostGoalsTeam" = "Meeste goals (team)";
+"bonus.cat.mostConceded" = "Meeste tegendoelpunten";
+"bonus.cat.finalTable" = "Eindtabel";
+"bonus.cat.mostWoodwork" = "Meeste keer paal/lat";
+"bonus.cat.mostCards" = "Meeste kaarten";
+"bonus.cat.mostCleanSheets" = "Meeste clean sheets";
+"bonusCat.groupSpecials" = "Specials";
+"bonusCat.groupKO" = "Knock-outrondes";
+"bonusCat.groupWM" = "WK / EK";
+
+"bonusTipp.windowInfo" = "Bonusvoorspellingen openen zodra de hoofdronde van een competitie vaststaat en sluiten automatisch bij het startsignaal van de eerste wedstrijd.";
+"bonusTipp.notAvailable" = "Nog niet beschikbaar (hoofdronde nog niet bekend): %@";
+"leagueBet.awaitingMainRound" = "De hoofdronde heeft nog geen gegevens, dus voorspellen is nog niet mogelijk.";
+"betting.saveFailed" = "Voorspelling kon niet worden opgeslagen. Controleer je verbinding en probeer het opnieuw.";
+"profile.deleteAccount.reauth" = "Log opnieuw in en verwijder je account daarna nog een keer.";
+"login.socialFailed" = "Inloggen mislukt. Probeer het opnieuw.";

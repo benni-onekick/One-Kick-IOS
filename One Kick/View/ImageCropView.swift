@@ -73,22 +73,22 @@ struct ImageCropView: View {
                         )
                     )
 
-                    Text("Verschieben & zoomen zum Zuschneiden")
+                    Text(LanguageManager.shared.t("crop.hint"))
                         .font(.caption).foregroundColor(.gray)
                         .padding(.top, 16)
 
                     Spacer()
                 }
             }
-            .navigationTitle("Foto zuschneiden")
+            .navigationTitle(LanguageManager.shared.t("crop.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { onCancel() }.foregroundColor(.white)
+                    Button(LanguageManager.shared.t("action.cancel")) { onCancel() }.foregroundColor(.white)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") {
+                    Button(LanguageManager.shared.t("action.done")) {
                         HapticManager.instance.impact(style: .light)
                         onCrop(renderCrop())
                     }

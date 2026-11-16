@@ -16,19 +16,19 @@ struct BonusCategorySelectionSheet: View {
     @Binding var selected: Set<String>
     @Environment(\.dismiss) var dismiss
 
-    private let groups: [BonusCategory] = [
-        BonusCategory(name: "Allgemein", categories: [
+    private var groups: [BonusCategory] { [
+        BonusCategory(name: LanguageManager.shared.t("settings.general"), categories: [
             "Torschützenkönig", "Meiste Vorlagen",
             "Meiste Tore (Team)", "Meiste Gegentore", "Endtabelle"
         ]),
-        BonusCategory(name: "Specials", categories: [
-            "Meiste Aluminium-Treffer", "Meiste Karten", "Meiste Zu-Null-Spiele"
+        BonusCategory(name: LanguageManager.shared.t("bonusCat.groupSpecials"), categories: [
+            "Meiste Zu-Null-Spiele"
         ]),
-        BonusCategory(name: "KO-Runden", categories: [
+        BonusCategory(name: LanguageManager.shared.t("bonusCat.groupKO"), categories: [
             "Sieger tippen", "Finalisten tippen", "Halbfinalisten tippen"
         ]),
-        BonusCategory(name: "WM / EM", categories: [groupStageCategory])
-    ]
+        BonusCategory(name: LanguageManager.shared.t("bonusCat.groupWM"), categories: [groupStageCategory])
+    ] }
 
     var body: some View {
         NavigationStack {
@@ -51,7 +51,7 @@ struct BonusCategorySelectionSheet: View {
                                 ) {
                                     ForEach(group.categories, id: \.self) { cat in
                                         LeagueSelectionChip(
-                                            title: cat,
+                                            title: localizedBonusCategory(cat),
                                             isSelected: isOn(cat),
                                             onTap: { toggle(cat) }
                                         )
@@ -71,18 +71,18 @@ struct BonusCategorySelectionSheet: View {
                     .padding(.vertical, 8)
                 }
             }
-            .navigationTitle("Bonus-Tipps")
+            .navigationTitle(LanguageManager.shared.t("bonusCat.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Alle") {
+                    Button(LanguageManager.shared.t("bonusCat.all")) {
                         HapticManager.instance.impact(style: .light)
                         selected = Set(allBonusCategories)
                     }
                     .foregroundColor(.gray)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") {
+                    Button(LanguageManager.shared.t("action.done")) {
                         HapticManager.instance.impact(style: .light)
                         dismiss()
                     }

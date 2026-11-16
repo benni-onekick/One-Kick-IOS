@@ -78,7 +78,11 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 manager.appBecameActive = .now
+                Task(priority: .utility) { await LeaderboardWarmer.shared.warmAll(manager.communities) }
             }
+        }
+        .onChange(of: manager.selectedTab) { _, _ in
+            manager.tabRefreshTick += 1
         }
         .task {
             guard !didAskNotif else { return }

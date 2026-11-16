@@ -25,6 +25,7 @@ final class LeaderboardCache {
 
     private var cache: [String: Entry] = [:]
     private let memoryTTL: TimeInterval = 15 * 60        // 15 Minuten
+    private let liveTTL:   TimeInterval = 60             // 60 Sekunden – während laufender Spiele
     private let diskTTL: TimeInterval    = 7 * 24 * 60 * 60 // 7 Tage – überlebt App-Updates
 
     // MARK: - Codable Slim-Struct für UserDefaults
@@ -71,9 +72,11 @@ final class LeaderboardCache {
     // MARK: - Get
 
     /// staleOkay = true → ignoriert TTL; zeigt veraltete Daten statt nil (Fallback bei Rate-Limiting)
-    func get(for communityId: String, staleOkay: Bool = false) -> [UserPointsEntry]? {
+    /// liveActive = true → kurze 60s-TTL statt 15min, damit Punkte während laufender Spiele frisch bleiben
+    func get(for communityId: String, staleOkay: Bool = false, liveActive: Bool = false) -> [UserPointsEntry]? {
+        let ttl = liveActive ? liveTTL : memoryTTL
         if let entry = cache[communityId] {
-            if staleOkay || Date().timeIntervalSince(entry.date) < memoryTTL {
+            if staleOkay || Date().timeIntervalSince(entry.date) < ttl {
                 return entry.rankings
             }
         }

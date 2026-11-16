@@ -51,17 +51,14 @@ struct CommunitySettingsView: View {
         _selectedLeagues = State(initialValue: community.activeLeagues)
         _communityPhotoBase64 = State(initialValue: community.photoBase64)
         // Globaler Fallback (für Speichern als Basis)
-        _selectedBonusCategories = State(
-            initialValue: community.activeBonusCategories.map { Set($0) }
-                ?? Set(allBonusCategories)
-        )
+        _selectedBonusCategories = State(initialValue: community.globalBonusCats)
         // Pro-Liga: aus activeBonusCategoriesPerLeague oder globalem Fallback
         var perLeague: [String: Set<String>] = [:]
         for leagueName in community.activeLeagues {
             if let existing = community.activeBonusCategoriesPerLeague?[leagueName], !existing.isEmpty {
                 perLeague[leagueName] = Set(existing)
             } else {
-                perLeague[leagueName] = community.activeBonusCategories.map { Set($0) } ?? Set(allBonusCategories)
+                perLeague[leagueName] = community.globalBonusCats
             }
         }
         _bonusCatsPerLeague = State(initialValue: perLeague)
@@ -79,7 +76,7 @@ struct CommunitySettingsView: View {
                 List {
                     // --- FOTO (nur Admin) ---
                     if liveCommunity.isAdmin {
-                        Section(header: sectionHeader("Community-Foto")) {
+                        Section(header: sectionHeader(LanguageManager.shared.t("settings.photo"))) {
                             HStack {
                                 Spacer()
                                 PhotosPicker(selection: $selectedPhoto, matching: .images) {
@@ -130,11 +127,11 @@ struct CommunitySettingsView: View {
                     }
 
                     // --- NAME ---
-                    Section(header: sectionHeader("Allgemein")) {
+                    Section(header: sectionHeader(LanguageManager.shared.t("settings.general"))) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Name der Runde").font(.caption2).foregroundColor(.gray)
+                            Text(LanguageManager.shared.t("settings.roundName")).font(.caption2).foregroundColor(.gray)
                             if liveCommunity.isAdmin {
-                                TextField("Name", text: $groupName)
+                                TextField(LanguageManager.shared.t("settings.namePlaceholder"), text: $groupName)
                                     .font(.headline).foregroundColor(.white)
                             } else {
                                 Text(community.name).font(.headline).foregroundColor(.white)
@@ -146,7 +143,7 @@ struct CommunitySettingsView: View {
 
                     // --- ADMIN-VERWALTUNG (nur Owner/Ersteller) ---
                     if liveCommunity.isOwner {
-                        Section(header: sectionHeader("Admin")) {
+                        Section(header: sectionHeader(LanguageManager.shared.t("settings.admin"))) {
                             // Admin hinzufügen (Co-Admin)
                             Button(action: {
                                 HapticManager.instance.impact(style: .medium)
@@ -154,9 +151,9 @@ struct CommunitySettingsView: View {
                             }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Admin hinzufügen")
+                                        Text(LanguageManager.shared.t("settings.addAdmin"))
                                             .font(.headline).foregroundColor(.white)
-                                        Text("Mitglied zusätzlich zum Admin machen")
+                                        Text(LanguageManager.shared.t("settings.addAdminDesc"))
                                             .font(.caption).foregroundColor(.gray)
                                     }
                                     Spacer()
@@ -183,7 +180,7 @@ struct CommunitySettingsView: View {
                                                 community: community, removeId: coAdminId)
                                         }
                                     }) {
-                                        Text("Entfernen")
+                                        Text(LanguageManager.shared.t("settings.remove"))
                                             .font(.caption.bold()).foregroundColor(.red)
                                     }
                                     .buttonStyle(.plain)
@@ -199,9 +196,9 @@ struct CommunitySettingsView: View {
                             }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Admin weitergeben")
+                                        Text(LanguageManager.shared.t("settings.transferAdmin"))
                                             .font(.headline).foregroundColor(.white)
-                                        Text("Ersteller-Rolle an ein Mitglied übergeben")
+                                        Text(LanguageManager.shared.t("settings.transferAdminDesc"))
                                             .font(.caption).foregroundColor(.gray)
                                     }
                                     Spacer()
@@ -217,16 +214,16 @@ struct CommunitySettingsView: View {
 
                     // --- WETTBEWERBE (nur Admin) ---
                     if liveCommunity.isAdmin {
-                        Section(header: sectionHeader("Wettbewerbe")) {
+                        Section(header: sectionHeader(LanguageManager.shared.t("createForm.competitions"))) {
                             Button(action: {
                                 HapticManager.instance.impact(style: .medium)
                                 showLeagueSelection = true
                             }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Ligen verwalten")
+                                        Text(LanguageManager.shared.t("settings.manageLeagues"))
                                             .font(.headline).foregroundColor(.white)
-                                        Text("\(selectedLeagues.count) Ligen aktiv")
+                                        Text(String(format: LanguageManager.shared.t("settings.leaguesActiveX"), selectedLeagues.count))
                                             .font(.caption).foregroundColor(.oneKickNeon)
                                     }
                                     Spacer()
@@ -241,16 +238,16 @@ struct CommunitySettingsView: View {
 
                     // --- BONUSTIPPS VERWALTEN (nur Admin) ---
                     if liveCommunity.isAdmin {
-                        Section(header: sectionHeader("Bonustipps")) {
+                        Section(header: sectionHeader(LanguageManager.shared.t("settings.bonusTips"))) {
                             Button(action: {
                                 HapticManager.instance.impact(style: .medium)
                                 showBonusManage = true
                             }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Bonustipps verwalten")
+                                        Text(LanguageManager.shared.t("settings.manageBonus"))
                                             .font(.headline).foregroundColor(.white)
-                                        Text("Pro Liga & Pokal festlegen")
+                                        Text(LanguageManager.shared.t("settings.bonusDesc"))
                                             .font(.caption).foregroundColor(.oneKickNeon)
                                     }
                                     Spacer()
@@ -265,16 +262,16 @@ struct CommunitySettingsView: View {
 
                     // --- BONUS NACHTRAGEN + ERGEBNISSE (nur Admin) ---
                     if liveCommunity.isAdmin {
-                        Section(header: sectionHeader("Mitglieder")) {
+                        Section(header: sectionHeader(LanguageManager.shared.t("settings.members"))) {
                             Button(action: {
                                 HapticManager.instance.impact(style: .medium)
                                 showBonusFill = true
                             }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Bonus-Tipps nachtragen")
+                                        Text(LanguageManager.shared.t("adminBonus.fillTitle"))
                                             .font(.headline).foregroundColor(.white)
-                                        Text("Für spät beigetretene Mitglieder ausfüllen")
+                                        Text(LanguageManager.shared.t("settings.fillLateDesc"))
                                             .font(.caption).foregroundColor(.oneKickNeon)
                                     }
                                     Spacer()
@@ -292,9 +289,9 @@ struct CommunitySettingsView: View {
                             }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Bonus-Ergebnisse eintragen")
+                                        Text(LanguageManager.shared.t("settings.enterResults"))
                                             .font(.headline).foregroundColor(.white)
-                                        Text("Korrekte Saison-Endantworten für Punkteberechnung")
+                                        Text(LanguageManager.shared.t("settings.enterResultsDesc"))
                                             .font(.caption).foregroundColor(.oneKickNeon)
                                     }
                                     Spacer()
@@ -309,10 +306,10 @@ struct CommunitySettingsView: View {
                     }
 
                     // --- EINLADEN ---
-                    Section(header: sectionHeader("Freunde einladen")) {
+                    Section(header: sectionHeader(LanguageManager.shared.t("settings.inviteFriends"))) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Dein Einladungscode").font(.caption2).foregroundColor(.gray)
+                                Text(LanguageManager.shared.t("community.inviteCode")).font(.caption2).foregroundColor(.gray)
                                 Text(inviteCode)
                                     .font(.title3).fontDesign(.monospaced).fontWeight(.bold)
                                     .foregroundColor(.oneKickNeon)
@@ -337,6 +334,9 @@ struct CommunitySettingsView: View {
                                         .font(.title2).foregroundColor(.oneKickNeon)
                                         .frame(width: 44, height: 44)
                                 }.buttonStyle(PlainButtonStyle())
+                                .simultaneousGesture(TapGesture().onEnded {
+                                    AppEvent.inviteShared(context: "community_settings")
+                                })
                             }
                         }
                         .padding(.vertical, 8)
@@ -344,13 +344,13 @@ struct CommunitySettingsView: View {
                     }
 
                     // --- GEFAHRENZONE ---
-                    Section(header: sectionHeader("Gefahrenzone", color: .red)) {
+                    Section(header: sectionHeader(LanguageManager.shared.t("settings.dangerZone"), color: .red)) {
                         if liveCommunity.isOwner {
                             Button(action: {
                                 HapticManager.instance.impact(style: .medium)
                                 showDeleteConfirm = true
                             }) {
-                                HStack { Image(systemName: "trash.fill"); Text("Community löschen"); Spacer() }
+                                HStack { Image(systemName: "trash.fill"); Text(LanguageManager.shared.t("settings.deleteCommunity")); Spacer() }
                                     .foregroundColor(.red).bold()
                                     .contentShape(Rectangle())
                             }
@@ -360,18 +360,18 @@ struct CommunitySettingsView: View {
                                 isPresented: $showDeleteConfirm,
                                 titleVisibility: .visible
                             ) {
-                                Button("Löschen", role: .destructive) {
+                                Button(LanguageManager.shared.t("action.delete"), role: .destructive) {
                                     HapticManager.instance.notification(type: .warning)
                                     communityManager.deleteCommunity(community)
                                     dismiss()
                                 }
-                                Button("Abbrechen", role: .cancel) {}
+                                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
                             } message: {
-                                Text("\"\(community.name)\" wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.")
+                                Text(String(format: LanguageManager.shared.t("settings.deleteConfirm"), community.name))
                             }
                         } else {
                             Button(action: { showLeaveConfirm = true }) {
-                                HStack { Image(systemName: "rectangle.portrait.and.arrow.right"); Text("Community verlassen"); Spacer() }
+                                HStack { Image(systemName: "rectangle.portrait.and.arrow.right"); Text(LanguageManager.shared.t("settings.leaveCommunity")); Spacer() }
                                     .foregroundColor(.red).bold()
                                     .contentShape(Rectangle())
                             }
@@ -381,16 +381,16 @@ struct CommunitySettingsView: View {
                                 isPresented: $showLeaveConfirm,
                                 titleVisibility: .visible
                             ) {
-                                Button("Verlassen", role: .destructive) {
+                                Button(LanguageManager.shared.t("action.leave"), role: .destructive) {
                                     HapticManager.instance.notification(type: .warning)
                                     Task {
                                         await communityManager.leaveCommunity(community)
                                         dismiss()
                                     }
                                 }
-                                Button("Abbrechen", role: .cancel) {}
+                                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
                             } message: {
-                                Text("Du wirst aus \"\(community.name)\" entfernt und siehst die Gruppe nicht mehr.")
+                                Text(String(format: LanguageManager.shared.t("settings.leaveConfirm"), community.name))
                             }
                         }
                     }
@@ -398,11 +398,11 @@ struct CommunitySettingsView: View {
                 .scrollContentBackground(.hidden)
                 .padding(.top, 10)
             }
-            .navigationTitle("Einstellungen")
+            .navigationTitle(LanguageManager.shared.t("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") {
+                    Button(LanguageManager.shared.t("action.done")) {
                         HapticManager.instance.impact(style: .light)
                         if liveCommunity.isAdmin {
                             communityManager.updateActiveLeagues(for: liveCommunity, newLeagues: selectedLeagues)
@@ -484,7 +484,7 @@ struct CommunitySettingsView: View {
                 titleVisibility: .visible
             ) {
                 if let member = pendingNewAdmin {
-                    Button("\(member.displayName) zum Admin machen", role: .destructive) {
+                    Button(String(format: LanguageManager.shared.t("settings.makeAdminX"), member.displayName), role: .destructive) {
                         Task {
                             try? await communityManager.transferAdmin(community: community, to: member.userId)
                             showTransferAdmin = false
@@ -492,10 +492,10 @@ struct CommunitySettingsView: View {
                         }
                     }
                 }
-                Button("Abbrechen", role: .cancel) {}
+                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
             } message: {
                 if let member = pendingNewAdmin {
-                    Text("\(member.displayName) wird neuer Admin. Du verlierst deine Admin-Rechte.")
+                    Text(String(format: LanguageManager.shared.t("settings.transferConfirm"), member.displayName))
                 }
             }
             .task {
@@ -514,14 +514,28 @@ struct CommunitySettingsView: View {
                 }
             }
             .task(id: community.id) {
-                // Pro-Liga-Lock: jede Liga prüft eigenständig ob md > 1
+                // Pro-Liga-Lock — gleiche, verlässliche Logik wie der Bonus-Tab:
+                // aktuelle Runde laden, gesperrt wenn Spieltag > 1 ODER ein Spiel begonnen hat (z. B. WM Runde 1).
+                // Rate-limit-schonend: sequenziell, nutzt vorhandene Caches.
+                let api = APIFootballService()
+                let startedStatuses: Set<String> = ["FT","AET","PEN","AWD","WO","1H","2H","HT","ET","P","LIVE"]
                 var locked = Set<String>()
                 for leagueName in community.activeLeagues {
                     let lid = LeagueMapper.getID(for: leagueName)
-                    if let d = UserDefaults.standard.dictionary(forKey: "lmd_\(lid)"),
-                       let md = d["md"] as? Int, md > 1 {
-                        locked.insert(leagueName)
+                    let max = LeagueMapper.getMaxMatchday(for: leagueName)
+                    let r   = await api.determineDisplayRoundWithMatches(for: lid, maxMatchday: max)
+                    var isLocked = r.matchday > 1
+                        || r.matches.contains { startedStatuses.contains($0.fixture.status.short) }
+                    if !isLocked && max == 0 {
+                        let iso = ISO8601DateFormatter()
+                        let from = String(iso.string(from: Date().addingTimeInterval(-90 * 86400)).prefix(10))
+                        let to   = String(iso.string(from: Date()).prefix(10))
+                        let recent = await api.fetchMatchesByDateRange(for: lid, from: from, to: to)
+                        if recent.contains(where: { startedStatuses.contains($0.fixture.status.short) }) {
+                            isLocked = true
+                        }
                     }
+                    if isLocked { locked.insert(leagueName) }
                 }
                 lockedLeagues = locked
             }
@@ -587,7 +601,7 @@ struct TransferAdminSheet: View {
                         Image(systemName: "person.2.slash")
                             .font(.system(size: 48))
                             .foregroundColor(.gray)
-                        Text("Keine weiteren Mitglieder")
+                        Text(LanguageManager.shared.t("settings.noMoreMembers"))
                             .foregroundColor(.gray)
                     }
                 } else {
@@ -614,11 +628,11 @@ struct TransferAdminSheet: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("Neuen Admin wählen")
+            .navigationTitle(LanguageManager.shared.t("settings.chooseNewAdmin"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { dismiss() }
+                    Button(LanguageManager.shared.t("action.cancel")) { dismiss() }
                         .foregroundColor(.white)
                 }
             }
@@ -647,7 +661,7 @@ struct AddAdminSheet: View {
                         Image(systemName: "person.2.slash")
                             .font(.system(size: 48))
                             .foregroundColor(.gray)
-                        Text("Keine weiteren Mitglieder")
+                        Text(LanguageManager.shared.t("settings.noMoreMembers"))
                             .foregroundColor(.gray)
                     }
                 } else {
@@ -674,11 +688,11 @@ struct AddAdminSheet: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("Admin hinzufügen")
+            .navigationTitle(LanguageManager.shared.t("settings.addAdmin"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Abbrechen") { dismiss() }
+                    Button(LanguageManager.shared.t("action.cancel")) { dismiss() }
                         .foregroundColor(.white)
                 }
             }
@@ -707,7 +721,7 @@ struct ManageBonusView: View {
 
                 ScrollView {
                     VStack(spacing: 12) {
-                        Text("Wähle pro Liga & Pokal, welche Bonustipps verfügbar sind. Gestartete Wettbewerbe sind gesperrt.")
+                        Text(LanguageManager.shared.t("settings.bonusManageDesc"))
                             .font(.caption).foregroundColor(.gray)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 4).padding(.bottom, 4)
@@ -744,11 +758,11 @@ struct ManageBonusView: View {
                     .padding(16)
                 }
             }
-            .navigationTitle("Bonustipps verwalten")
+            .navigationTitle(LanguageManager.shared.t("settings.manageBonus"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") { dismiss() }
+                    Button(LanguageManager.shared.t("action.done")) { dismiss() }
                         .font(.headline).foregroundColor(.oneKickNeon)
                 }
             }
@@ -775,20 +789,29 @@ struct LeagueBonusEditView: View {
         return currentSet.contains(category)
     }
 
+    /// Nach Start (isLocked) nur die bereits aktivierten Kategorien zeigen — keine hinzufügbar.
+    private var visibleCategories: [String] {
+        let all = allBonusCategoriesForLeague(leagueName)
+        return isLocked ? all.filter { isOn($0) } : all
+    }
+
     private func toggle(_ category: String) {
-        guard !isLocked else { return }
         HapticManager.instance.impact(style: .light)
         var updated = bonusCatsPerLeague[leagueName] ?? Set(allBonusCategories)
+        // Nach Start (isLocked): Abwählen/Entfernen erlaubt, Hinzufügen wird ignoriert.
         if category == groupStageCategory {
-            if wmGroupCategories.allSatisfy({ updated.contains($0) }) {
-                wmGroupCategories.forEach { updated.remove($0) }
-            } else {
-                wmGroupCategories.forEach { updated.insert($0) }
-            }
+            let allPresent = wmGroupCategories.allSatisfy { updated.contains($0) }
+            if allPresent {
+                wmGroupCategories.forEach { updated.remove($0) }      // entfernen (auch gesperrt)
+            } else if !isLocked {
+                wmGroupCategories.forEach { updated.insert($0) }      // hinzufügen nur ungesperrt
+            } else { return }
         } else if updated.contains(category) {
-            updated.remove(category)
+            updated.remove(category)                                  // entfernen (auch gesperrt)
+        } else if !isLocked {
+            updated.insert(category)                                  // hinzufügen nur ungesperrt
         } else {
-            updated.insert(category)
+            return
         }
         bonusCatsPerLeague[leagueName] = updated
     }
@@ -803,15 +826,21 @@ struct LeagueBonusEditView: View {
                             .font(.title3).bold().foregroundColor(.white)
                         if isLocked {
                             Image(systemName: "lock.fill").foregroundColor(.orange).font(.caption)
-                            Text("Läuft bereits").font(.caption).foregroundColor(.orange)
+                            Text(LanguageManager.shared.t("settings.runningOnlyDeselect")).font(.caption).foregroundColor(.orange)
                         }
                     }
                     .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
 
-                    ForEach(allBonusCategoriesForLeague(leagueName), id: \.self) { category in
+                    if isLocked && visibleCategories.isEmpty {
+                        Text(LanguageManager.shared.t("settings.noCategoriesActive"))
+                            .font(.subheadline).foregroundColor(.gray)
+                            .padding(.horizontal, 16).padding(.vertical, 24)
+                    }
+
+                    ForEach(visibleCategories, id: \.self) { category in
                         let on = isOn(category)
                         HStack {
-                            Text(category)
+                            Text(localizedBonusCategory(category))
                                 .font(.subheadline)
                                 .foregroundColor(on ? .white : .gray)
                             Spacer()
@@ -822,7 +851,8 @@ struct LeagueBonusEditView: View {
                         .contentShape(Rectangle())
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .onTapGesture { toggle(category) }
-                        .opacity(isLocked ? 0.6 : 1.0)
+                        // Gesperrt: aktive (abwählbare) Kategorien normal, inaktive (nicht hinzufügbar) gedimmt.
+                        .opacity(isLocked && !isOn(category) ? 0.45 : 1.0)
 
                         Divider().background(Color.white.opacity(0.06)).padding(.leading, 16)
                     }
@@ -830,7 +860,7 @@ struct LeagueBonusEditView: View {
                 .padding(.vertical, 8)
             }
         }
-        .navigationTitle("Bonustipps")
+        .navigationTitle(LanguageManager.shared.t("settings.bonusTips"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -861,20 +891,20 @@ struct ManageLeaguesView: View {
             VStack {
                 HStack {
                     Spacer()
-                    Text("Ligen verwalten").font(.headline).bold().foregroundColor(.white)
+                    Text(LanguageManager.shared.t("settings.manageLeagues")).font(.headline).bold().foregroundColor(.white)
                     Spacer()
                 }
                 .padding()
                 .overlay(
                     HStack {
-                        Button("Abbrechen") { dismiss() }.font(.subheadline).foregroundColor(.white)
+                        Button(LanguageManager.shared.t("action.cancel")) { dismiss() }.font(.subheadline).foregroundColor(.white)
                         Spacer()
                     }.padding(.horizontal)
                 )
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Text("Wähle die Wettbewerbe für deine Tipprunde.")
+                        Text(LanguageManager.shared.t("settings.chooseCompetitions"))
                             .font(.caption).foregroundColor(.gray).padding(.horizontal)
 
                         ForEach(categories, id: \.name) { category in
@@ -915,7 +945,7 @@ struct ManageLeaguesView: View {
                     HapticManager.instance.impact(style: .medium)
                     withAnimation(.spring()) { showConfirmPopup = true }
                 }) {
-                    Text("Bestätigen").font(.headline).bold().foregroundColor(.black)
+                    Text(LanguageManager.shared.t("action.confirm")).font(.headline).bold().foregroundColor(.black)
                         .frame(maxWidth: .infinity).padding()
                         .background(Color.oneKickNeon).cornerRadius(15)
                 }
@@ -928,7 +958,7 @@ struct ManageLeaguesView: View {
                 Color.black.opacity(0.6).ignoresSafeArea()
 
                 VStack(spacing: 20) {
-                    Text("Willst du mit diesen Ligen fortfahren?")
+                    Text(LanguageManager.shared.t("settings.continueWithLeagues"))
                         .font(.headline).multilineTextAlignment(.center).foregroundColor(.white).padding(.top, 10)
 
                     HStack(spacing: 15) {
@@ -936,7 +966,7 @@ struct ManageLeaguesView: View {
                             HapticManager.instance.impact(style: .light)
                             withAnimation { showConfirmPopup = false }
                         }) {
-                            Text("Nein").font(.headline).bold().foregroundColor(.white)
+                            Text(LanguageManager.shared.t("general.no")).font(.headline).bold().foregroundColor(.white)
                                 .frame(maxWidth: .infinity).padding()
                                 .background(Color.red).cornerRadius(12)
                         }
@@ -945,7 +975,7 @@ struct ManageLeaguesView: View {
                             withAnimation { showConfirmPopup = false }
                             dismiss()
                         }) {
-                            Text("Ja").font(.headline).bold().foregroundColor(.black)
+                            Text(LanguageManager.shared.t("general.yes")).font(.headline).bold().foregroundColor(.black)
                                 .frame(maxWidth: .infinity).padding()
                                 .background(Color.oneKickNeon).cornerRadius(12)
                         }
