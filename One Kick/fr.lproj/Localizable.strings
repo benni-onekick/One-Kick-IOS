@@ -74,7 +74,6 @@
 "match.info" = "Infos";
 "match.liveInfo" = "Infos en direct";
 "home.allOpenTips" = "Tous les pronostics ouverts";
-"home.exploreLeagues" = "Découvrir les compétitions";
 "openTips.tabOpen" = "Pronostics ouverts";
 "openTips.tabLive" = "Matchs en direct";
 "openTips.noLive" = "Aucun match en direct pour le moment";

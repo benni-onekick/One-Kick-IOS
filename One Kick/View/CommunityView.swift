@@ -25,7 +25,7 @@ struct CommunityView: View {
     @State private var showGlobalLeagueSelection = false
 
     var myCommunities: [CommunityModel] { manager.communities }
-    var isUserNew: Bool { manager.communities.isEmpty }
+    var isUserNew: Bool { manager.communities.isEmpty && globalCommunityVM.selectedLeagues.isEmpty }
     
     init() {
         UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: UIColor.white]
@@ -76,6 +76,9 @@ struct CommunityView: View {
             }
             .onChange(of: manager.appBecameActive) { _, _ in
                 ChatUnreadManager.shared.refresh(manager.communities)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .globalLeaguesChanged)) { _ in
+                Task { await globalCommunityVM.load() }
             }
             .task {
                 await globalCommunityVM.load()

@@ -79,6 +79,9 @@ class NewsService: ObservableObject {
 
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let appCheck = await AppCheckSetup.token() {
+            request.setValue(appCheck, forHTTPHeaderField: "X-Firebase-AppCheck")
+        }
 
         guard let (data, _) = try? await URLSession.shared.data(for: request),
               let response = AppLog.decode(NewsResponse.self, from: data) else {

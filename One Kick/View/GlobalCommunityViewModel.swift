@@ -277,6 +277,8 @@ class GlobalCommunityViewModel: ObservableObject {
             ["globalCommunityLeagues": leagues], merge: true
         )
         selectedLeagues = leagues
+        // Andere Instanzen (Community-/Tippen-Tab) sollen den neuen Stand sofort zeigen.
+        NotificationCenter.default.post(name: .globalLeaguesChanged, object: nil)
         await load()
     }
 }

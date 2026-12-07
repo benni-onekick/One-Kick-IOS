@@ -1669,6 +1669,9 @@ class APIFootballService {
         let token = try await currentIDToken()
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let appCheck = await AppCheckSetup.token() {
+            request.setValue(appCheck, forHTTPHeaderField: "X-Firebase-AppCheck")
+        }
         // Nur den eigentlichen Netzwerk-Call durch das globale Gate schleusen. Der 429-Backoff-Sleep
         // unten läuft OHNE Slot, damit ein wartender Request die Drossel nicht blockiert.
         await Self.requestGate.acquire()

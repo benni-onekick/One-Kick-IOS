@@ -15,6 +15,7 @@ struct CommunityStartMenu: View {
     @State private var showCreateCommunity = false
     @State private var showJoinCommunity = false
     @State private var showGlobalJoin = false
+    @State private var didJoinGlobal = false
     
     var body: some View {
         NavigationStack {
@@ -128,8 +129,11 @@ struct CommunityStartMenu: View {
             .sheet(isPresented: $showJoinCommunity) {
                 JoinCommunitySheet().environmentObject(manager)
             }
-            .sheet(isPresented: $showGlobalJoin) {
-                GlobalCommunityLeagueSelectionView()
+            .sheet(isPresented: $showGlobalJoin, onDismiss: {
+                // Nach dem Speichern auch das Startmenü schließen, nicht nur die Liga-Auswahl.
+                if didJoinGlobal { dismiss() }
+            }) {
+                GlobalCommunityLeagueSelectionView(onSaved: { didJoinGlobal = true })
             }
         }
     }

@@ -286,6 +286,7 @@ class CommunityManager: ObservableObject {
     func createCommunity(
         name: String,
         activeLeagues: Set<String>,
+        activeBonusCategories: [String]? = nil,
         completion: ((Result<CommunityModel, Error>) -> Void)? = nil
     ) {
         guard let userId = Auth.auth().currentUser?.uid else {
@@ -304,6 +305,7 @@ class CommunityManager: ObservableObject {
             name: trimmedName,
             memberIds: [userId],
             activeLeagues: activeLeagues,
+            activeBonusCategories: activeBonusCategories,
             inviteCode: Self.generateInviteCode(),
             createdAt: Date()
         )
@@ -333,7 +335,11 @@ class CommunityManager: ObservableObject {
 
     /// Legacy-API für bestehende Views (z.B. CreateCommunityView, AddCommunitySheet).
     func addCommunity(_ community: CommunityModel) {
-        createCommunity(name: community.name, activeLeagues: community.activeLeagues) { [weak self] result in
+        createCommunity(
+            name: community.name,
+            activeLeagues: community.activeLeagues,
+            activeBonusCategories: community.activeBonusCategories
+        ) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
                 case .success:

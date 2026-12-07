@@ -44,7 +44,7 @@ struct CreateCommunityView: View {
                     onBonusCategoriesTap: { showBonusSelection = true }
                 )
 
-                // Fester Button am unteren Rand – bewegt sich NICHT mit der Tastatur
+                // Fester Button am unteren Rand – bleibt hinter der Tastatur statt mit hochzurutschen
                 VStack(spacing: 0) {
                     Button(action: createCommunity) {
                         Text(LanguageManager.shared.t("createCom.found"))
@@ -66,6 +66,7 @@ struct CreateCommunityView: View {
                     .shadow(color: canCreate ? Color.oneKickNeon.opacity(0.3) : .clear, radius: 20, x: 0, y: 10)
                     .background(Color.oneKickBlack)
                 }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
             .navigationTitle(LanguageManager.shared.t("onboarding.create"))
             .navigationBarTitleDisplayMode(.inline)

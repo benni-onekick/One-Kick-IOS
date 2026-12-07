@@ -21,6 +21,29 @@ async function isAuthorized(req: functions.https.Request): Promise<boolean> {
   }
 }
 
+// App Check: Nachweis, dass die Anfrage aus der echten App kommt (App Attest).
+// Rollout in zwei Stufen: solange ENFORCE_APP_CHECK = false, werden fehlende/ungültige Tokens nur
+// geloggt (ältere App-Builds senden noch keins). Erst wenn minBuild in config/app auf den ersten
+// Build mit App Check steht und die Logs sauber sind, auf true stellen und neu deployen.
+const ENFORCE_APP_CHECK = false;
+
+async function passesAppCheck(req: functions.https.Request, fn: string): Promise<boolean> {
+  const token = req.header("X-Firebase-AppCheck");
+  let valid = false;
+  if (token) {
+    try {
+      await admin.appCheck().verifyToken(token);
+      valid = true;
+    } catch {
+      valid = false;
+    }
+  }
+  if (!valid) {
+    functions.logger.warn("app_check_failed", { fn, hasToken: !!token, enforced: ENFORCE_APP_CHECK });
+  }
+  return valid || !ENFORCE_APP_CHECK;
+}
+
 // Upstream-Abruf mit Retry: api-sports drosselt bei Bursts kurzzeitig pro IP (429) oder
 // liefert vereinzelt 5xx. Ohne Retry würde der Client leere Daten sehen → Ligen fallen weg.
 // GETs sind idempotent, daher unbedenklich. Timeout via AbortController, damit ein hängender
@@ -57,12 +80,11 @@ async function fetchUpstreamWithRetry(
 // nie im App-Binary. Die App ruft …/footballProxy/<endpoint>?<query> mit Firebase-ID-Token.
 export const footballProxy = functions
   .region(REGION)
-  // minInstances: 1 — EINE warme Instanz gegen Kaltstarts. Jede dauerhaft laufende 512-MB-Instanz
-  // kostet ~15 €/Monat, unabhängig von der Auslastung; die tatsächlichen Aufrufe (~10k/Monat) liegen
-  // dagegen weit im kostenlosen Kontingent (2 Mio./Monat). Nicht ohne Kostengrund erhöhen.
-  .runWith({ secrets: ["API_FOOTBALL_KEY"], minInstances: 1, maxInstances: 20, memory: "512MB" })
+  // minInstances: 0 — keine warme Instanz (spart ~15 €/Monat); Kaltstart ~2–4 s nach Ruhephasen.
+  // Die Aufrufe (~10k/Monat) liegen weit im kostenlosen Kontingent. Für große Turniere ggf. auf 1 setzen.
+  .runWith({ secrets: ["API_FOOTBALL_KEY"], minInstances: 0, maxInstances: 20, memory: "512MB" })
   .https.onRequest(async (req, res) => {
-    if (!(await isAuthorized(req))) {
+    if (!(await isAuthorized(req)) || !(await passesAppCheck(req, "footballProxy"))) {
       res.status(401).json({ error: "unauthorized" });
       return;
     }
@@ -79,7 +101,7 @@ export const newsProxy = functions
   // minInstances: 0 — News werden seltener geöffnet, ein Kaltstart ist hier vertretbar (spart ~15 €/Monat).
   .runWith({ secrets: ["NEWS_API_KEY"], minInstances: 0, maxInstances: 10, memory: "512MB" })
   .https.onRequest(async (req, res) => {
-    if (!(await isAuthorized(req))) {
+    if (!(await isAuthorized(req)) || !(await passesAppCheck(req, "newsProxy"))) {
       res.status(401).json({ error: "unauthorized" });
       return;
     }

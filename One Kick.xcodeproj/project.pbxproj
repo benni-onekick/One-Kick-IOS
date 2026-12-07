@@ -14,6 +14,7 @@
 		B307BD5C2FBB0D6500E776C0 /* TipNotificationExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B307BD4D2FBB0D6400E776C0 /* TipNotificationExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B355B3EF30A9C15800DA6FA2 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = B355B3EE30A9C15800DA6FA2 /* FirebaseCrashlytics */; };
 		B3A10A0B2FCECCAC006E655D /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = B3A10A0A2FCECCAC006E655D /* FirebaseMessaging */; };
+		B3B5A4C130C740740059DAF0 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = B3B5A4C030C740740059DAF0 /* FirebaseAppCheck */; };
 		B3D60F962FD08C60008D2757 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = B3D60F952FD08C60008D2757 /* GoogleSignIn */; };
 		B3D60F982FD08C60008D2757 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = B3D60F972FD08C60008D2757 /* GoogleSignInSwift */; };
 		B3F576702FEBC52B008CC9D2 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = B3F5766F2FEBC52B008CC9D2 /* FirebaseAnalytics */; };
@@ -112,6 +113,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B3B5A4C130C740740059DAF0 /* FirebaseAppCheck in Frameworks */,
 				B3D60F982FD08C60008D2757 /* GoogleSignInSwift in Frameworks */,
 				B3A10A0B2FCECCAC006E655D /* FirebaseMessaging in Frameworks */,
 				B3F576702FEBC52B008CC9D2 /* FirebaseAnalytics in Frameworks */,
@@ -231,6 +233,7 @@
 				B3D60F972FD08C60008D2757 /* GoogleSignInSwift */,
 				B3F5766F2FEBC52B008CC9D2 /* FirebaseAnalytics */,
 				B355B3EE30A9C15800DA6FA2 /* FirebaseCrashlytics */,
+				B3B5A4C030C740740059DAF0 /* FirebaseAppCheck */,
 			);
 			productName = "One Kick";
 			productReference = B3FBDA382EF02BCC00198DD6 /* One Kick.app */;
@@ -356,7 +359,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TipNotificationExtension/TipNotificationExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TipNotificationExtension/Info.plist;
@@ -368,7 +371,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.17;
+				MARKETING_VERSION = 1.18;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick.TipNotificationExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -385,7 +388,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TipNotificationExtension/TipNotificationExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TipNotificationExtension/Info.plist;
@@ -397,7 +400,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.17;
+				MARKETING_VERSION = 1.18;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick.TipNotificationExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -578,7 +581,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "One Kick/One Kick.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -594,7 +597,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.17;
+				MARKETING_VERSION = 1.18;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -614,7 +617,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "One Kick/One Kick.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = FCGG86Y2QQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -630,7 +633,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.17;
+				MARKETING_VERSION = 1.18;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.Benni.One-Kick";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -723,6 +726,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B30569352F76F50E0018A25F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseMessaging;
+		};
+		B3B5A4C030C740740059DAF0 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B30569352F76F50E0018A25F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
 		};
 		B3D60F952FD08C60008D2757 /* GoogleSignIn */ = {
 			isa = XCSwiftPackageProductDependency;

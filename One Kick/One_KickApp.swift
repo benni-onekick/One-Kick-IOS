@@ -18,7 +18,9 @@ struct One_KickApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        AppCheckSetup.configure()   // muss VOR FirebaseApp.configure() laufen
         FirebaseApp.configure()
+        KeyboardDoneAccessory.install()
         UIApplication.shared.registerForRemoteNotifications()
         Auth.auth().languageCode = "de"
         let cacheVersion = "v10"

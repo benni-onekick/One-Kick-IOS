@@ -88,19 +88,18 @@ class StartseiteViewModel: ObservableObject {
         }
     }
 
-    func loadData(communities: [CommunityModel]) async {
-        guard !communities.isEmpty else { return }
+    /// `extraLeagueNames`: Ligen der globalen Community — damit Nutzer ohne eigene Liga Top-Spiele sehen.
+    func loadData(communities: [CommunityModel], extraLeagueNames: [String] = []) async {
+        guard !communities.isEmpty || !extraLeagueNames.isEmpty else { return }
         // Ladeindikator ab Start anzeigen (nicht erst in Phase 4) — sonst zeigt die leere Liste während
         // des ~10 s Fetches fälschlich „alle getippt" ohne Spinner.
         isLoadingTips = true
         isLoadingTop = true
         var seen = Set<Int>()
         var activeLeagueIds: [Int] = []
-        for community in communities {
-            for leagueName in community.activeLeagues {
-                let id = LeagueMapper.getID(for: leagueName)
-                if seen.insert(id).inserted { activeLeagueIds.append(id) }
-            }
+        for leagueName in communities.flatMap({ Array($0.activeLeagues) }) + extraLeagueNames {
+            let id = LeagueMapper.getID(for: leagueName)
+            if seen.insert(id).inserted { activeLeagueIds.append(id) }
         }
         let settings = UserSettings.shared
         let allNeededIds = Array(Set(activeLeagueIds + settings.favoriteLeagueIds))
@@ -347,16 +346,23 @@ struct StartseiteView: View {
     @State private var showCommunityMenu = false
     @State private var liveMatchForInfo: MatchData?
     @State private var showAllOpenTips = false
-    @State private var showLeagueBrowser = false
     @State private var lastRefreshAt: Date = .distantPast
+    @StateObject private var globalVM = GlobalCommunityViewModel()
+    @State private var showGlobalCommunity = false
+
+    private func reload() async {
+        await viewModel.loadData(communities: communityManager.communities,
+                                 extraLeagueNames: globalVM.selectedLeagues)
+    }
 
     private func refreshIfStale() {
         guard Date().timeIntervalSince(lastRefreshAt) > 30 else { return }
         lastRefreshAt = .now
-        Task { await viewModel.loadData(communities: communityManager.communities) }
+        Task { await reload() }
     }
 
     private var hasCommunities: Bool { !communityManager.communities.isEmpty }
+    private var isGlobalOnly: Bool { !hasCommunities && !globalVM.selectedLeagues.isEmpty }
 
     private var greetingName: String {
         if let name = authManager.displayName, !name.isEmpty { return ", \(name)" }
@@ -380,28 +386,14 @@ struct StartseiteView: View {
                         .padding(.horizontal)
                         .padding(.top, -8)
 
-                    Button(action: {
-                        HapticManager.instance.impact(style: .light)
-                        showLeagueBrowser = true
-                    }) {
-                        HStack(spacing: 10) {
-                            Image(systemName: "trophy.fill")
-                                .font(.system(size: 15, weight: .bold))
-                            Text(lm.t("home.exploreLeagues"))
-                                .font(.system(size: 15, weight: .bold))
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .bold))
-                        }
-                        .foregroundColor(.oneKickNeon)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                        .background(Color.oneKickDarkGray)
-                        .cornerRadius(14)
+                    if isGlobalOnly {
+                        GlobalCommunityTipCard(leagueCount: globalVM.selectedLeagues.count,
+                                               openTipsCount: globalVM.totalOpenTips,
+                                               onTap: { showGlobalCommunity = true })
                     }
-                    .padding(.horizontal)
 
-                    if hasCommunities {
+                    if hasCommunities || isGlobalOnly {
+                      if hasCommunities {
                         sectionHeader(lm.t("home.openTips"))
 
                         if viewModel.isLoadingTips && viewModel.openTips.isEmpty {
@@ -444,6 +436,7 @@ struct StartseiteView: View {
                             .cornerRadius(12)
                         }
                         .padding(.horizontal)
+                      }
 
                         sectionHeader(lm.t("home.topMatches"))
 
@@ -508,7 +501,7 @@ struct StartseiteView: View {
                         viewModel.removeTip(tip)
                         Task {
                             try? await Task.sleep(for: .seconds(2))
-                            await viewModel.loadData(communities: communityManager.communities)
+                            await reload()
                         }
                     }
                 )
@@ -517,6 +510,19 @@ struct StartseiteView: View {
         }
         .sheet(isPresented: $showProfileSheet) {
             ProfileView()
+        }
+        .sheet(isPresented: $showGlobalCommunity, onDismiss: {
+            Task { await globalVM.load() }
+        }) {
+            GlobalCommunityTippenDetailView(vm: globalVM)
+                .environmentObject(communityManager)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .globalLeaguesChanged)) { _ in
+            Task { await globalVM.load() }
+        }
+        .onChange(of: globalVM.selectedLeagues) { _, _ in
+            guard !hasCommunities else { return }
+            Task { await reload() }
         }
         .sheet(isPresented: $showCommunityMenu) {
             CommunityStartMenu()
@@ -529,20 +535,20 @@ struct StartseiteView: View {
             AllOpenTipsView(viewModel: viewModel, onTipSaved: {
                 Task {
                     try? await Task.sleep(for: .seconds(2))
-                    await viewModel.loadData(communities: communityManager.communities)
+                    await reload()
                 }
             })
         }
-        .sheet(isPresented: $showLeagueBrowser) {
-            LeagueBrowserView()
+        .task {
+            Task { await globalVM.load() }
+            await reload()
         }
-        .task { await viewModel.loadData(communities: communityManager.communities) }
-        .onChange(of: communityManager.communities) { _, communities in
-            Task { await viewModel.loadData(communities: communities) }
+        .onChange(of: communityManager.communities) { _, _ in
+            Task { await reload() }
         }
         .onAppear { refreshIfStale() }
         .onChange(of: communityManager.appBecameActive) { _, _ in
-            Task { await viewModel.loadData(communities: communityManager.communities) }
+            Task { await reload() }
         }
         .onChange(of: communityManager.tabRefreshTick) { _, _ in
             refreshIfStale()

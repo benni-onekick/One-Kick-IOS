@@ -12,8 +12,11 @@ service cloud.firestore {
 
     // GLOBALE COMMUNITY – Tipps (jeder liest die Liga, schreibt nur eigene Tipps)
     // Spicken-Schutz wie bei Community-Tipps: nur vor Anpfiff setzen/ändern.
+    // Lesen: eigene Tipps immer, fremde erst ab Anpfiff (die App fragt genau so in zwei Queries ab).
     match /globalCommunityBets/{leagueKey}/bets/{betId} {
-      allow read: if request.auth != null;
+      allow read: if request.auth != null
+                  && (resource.data.userId == request.auth.uid
+                      || resource.data.kickoff <= request.time);
       allow create: if request.auth != null
                     && request.resource.data.userId == request.auth.uid
                     && request.resource.data.kickoff is timestamp
@@ -104,13 +107,15 @@ service cloud.firestore {
       allow delete: if request.auth != null
                     && resource.data.adminId == request.auth.uid;
 
-      // BETS – Mitglieder lesen die Tipps ihrer Community.
-      // Serverseitiger Spicken-Schutz: Tipps dürfen nur vor Anpfiff (kickoff) gesetzt/geändert
-      // werden. Die kickoff-Zeit wird beim Speichern mitgeschrieben und darf beim Ändern nicht
-      // verschoben werden. Lesen bleibt unverändert (keine Query betroffen).
+      // BETS – Mitglieder lesen ihre eigenen Tipps immer, fremde erst ab Anpfiff (Spicken-Schutz
+      // serverseitig; die App fragt seit Build 20 genau so in zwei Queries ab: userId == ich /
+      // kickoff <= jetzt). Tipps dürfen nur vor Anpfiff gesetzt/geändert werden; die kickoff-Zeit
+      // wird beim Speichern mitgeschrieben und darf beim Ändern nicht verschoben werden.
       match /bets/{betId} {
         allow read: if request.auth != null
-                    && request.auth.uid in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds;
+                    && request.auth.uid in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds
+                    && (resource.data.userId == request.auth.uid
+                        || resource.data.kickoff <= request.time);
         allow create: if request.auth != null
                       && request.resource.data.userId == request.auth.uid
                       && request.resource.data.kickoff is timestamp

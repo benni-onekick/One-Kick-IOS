@@ -12,6 +12,7 @@ struct GlobalCommunityLeagueSelectionView: View {
     @State private var isSaving = false
     @State private var showRemoveAlert = false
     @State private var leagueToRemove = ""
+    var onSaved: (() -> Void)? = nil
 
     let categories: [(name: String, leagues: [String])] = [
         ("Deutscher Fußball", ["1. Bundesliga", "2. Bundesliga", "3. Liga", "DFB-Pokal"]),
@@ -131,6 +132,7 @@ struct GlobalCommunityLeagueSelectionView: View {
         Task {
             await vm.saveLeagues(Array(selected).sorted())
             isSaving = false
+            onSaved?()
             dismiss()
         }
     }

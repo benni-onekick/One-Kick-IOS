@@ -309,7 +309,7 @@ struct TippenView: View {
                         showProfileSheet = true
                     })
 
-                    if manager.communities.isEmpty {
+                    if manager.communities.isEmpty && globalVM.selectedLeagues.isEmpty {
                         EmptyStateView(
                             onJoin: { showJoinSheet = true },
                             onStart: { showCommunityMenu = true }
@@ -364,6 +364,9 @@ struct TippenView: View {
             }
             .onChange(of: manager.appBecameActive) { _, _ in refreshAll() }
             .onReceive(NotificationCenter.default.publisher(for: .tipSaved)) { handleTipSaved($0) }
+            .onReceive(NotificationCenter.default.publisher(for: .globalLeaguesChanged)) { _ in
+                Task { await globalVM.load() }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .leaderboardUpdated)) { notification in
                 guard let cid = notification.userInfo?["communityId"] as? String else { return }
                 vm.invalidateRank(for: cid)
@@ -387,6 +390,49 @@ extension Notification.Name {
     static let tipSaved         = Notification.Name("tipSaved")
     static let openTippenTab    = Notification.Name("openTippenTab")
     static let leaderboardUpdated = Notification.Name("leaderboardUpdated")
+    static let globalLeaguesChanged = Notification.Name("globalLeaguesChanged")
+}
+
+// MARK: - Globale Community (Karte für Tippen-Tab und Startseite)
+
+struct GlobalCommunityTipCard: View {
+    @EnvironmentObject var lm: LanguageManager
+    let leagueCount: Int
+    let openTipsCount: Int
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: {
+            HapticManager.instance.impact(style: .light)
+            onTap()
+        }) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(Color.oneKickNeon.opacity(0.15)).frame(width: 44, height: 44)
+                    Image(systemName: "globe.europe.africa.fill")
+                        .foregroundColor(.oneKickNeon).font(.system(size: 18))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(lm.t("community.global"))
+                        .font(.headline).foregroundColor(.white)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text("\(leagueCount) \(leagueCount == 1 ? lm.t("tippen.competition") : lm.t("tippen.competitions"))")
+                        .font(.caption).foregroundColor(.gray)
+                }
+                Spacer()
+                if openTipsCount > 0 {
+                    OpenTipsBadge(count: openTipsCount)
+                }
+                Image(systemName: "chevron.right").foregroundColor(.gray)
+            }
+            .padding()
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color.oneKickDarkGray)
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.oneKickNeon.opacity(0.25), lineWidth: 1))
+        .padding(.horizontal)
+    }
 }
 
 // MARK: - Community-Auswahl
@@ -476,36 +522,9 @@ struct CommunitySelectionView: View {
             .padding(.horizontal)
 
             if globalLeagueCount > 0 {
-                Button(action: {
-                    HapticManager.instance.impact(style: .light)
-                    onGlobalCommunity()
-                }) {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle().fill(Color.oneKickNeon.opacity(0.15)).frame(width: 44, height: 44)
-                            Image(systemName: "globe.europe.africa.fill")
-                                .foregroundColor(.oneKickNeon).font(.system(size: 18))
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(lm.t("community.global"))
-                                .font(.headline).foregroundColor(.white)
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                            Text("\(globalLeagueCount) \(globalLeagueCount == 1 ? lm.t("tippen.competition") : lm.t("tippen.competitions"))")
-                                .font(.caption).foregroundColor(.gray)
-                        }
-                        Spacer()
-                        if globalOpenTipsCount > 0 {
-                            OpenTipsBadge(count: globalOpenTipsCount)
-                        }
-                        Image(systemName: "chevron.right").foregroundColor(.gray)
-                    }
-                    .padding()
-                }
-                .frame(maxWidth: .infinity)
-                .background(Color.oneKickDarkGray)
-                .cornerRadius(16)
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.oneKickNeon.opacity(0.25), lineWidth: 1))
-                .padding(.horizontal)
+                GlobalCommunityTipCard(leagueCount: globalLeagueCount,
+                                       openTipsCount: globalOpenTipsCount,
+                                       onTap: onGlobalCommunity)
             }
 
                 // --- RANGLISTEN-ABSCHNITT ---

@@ -163,5 +163,6 @@ struct CreateCommunityForm: View {
             }
             .padding(.horizontal)
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 }

@@ -177,14 +177,16 @@ struct MemberBonusEditView: View {
         }
     }
 
-    /// Nachtragbare Kategorien je Liga: aktive Kategorien, ohne volle Rangfolgen
-    /// (Endtabelle / Gruppen-Tabellen brauchen eine eigene Picker-UI).
+    /// Nachtragbare Kategorien je Liga: nur die zum Liga-Typ passenden (KO vs. Liga) UND beim Gründen
+    /// bzw. in den Einstellungen aktivierten. WM-Gruppen-Tabellen werden hier nicht nachgetragen.
     private func categories(for league: String) -> [String] {
         let enabled = community.activeBonusCats(for: league)
-        return allBonusCategories.filter {
-            enabled.contains($0) && $0 != "Endtabelle" && !$0.hasPrefix("WM Gruppe ")
+        return allBonusCategoriesForLeague(league).filter {
+            enabled.contains($0) && $0 != groupStageCategory
         }
     }
+
+    private func isFullRanking(_ category: String) -> Bool { category == "Endtabelle" }
 
     private func existingParts(_ key: String) -> [String] {
         (originalAnswers[key] ?? "")
@@ -271,7 +273,10 @@ struct MemberBonusEditView: View {
 
                                     ForEach(incompleteCategories(for: league), id: \.self) { category in
                                         let key   = "\(league)|\(category)"
-                                        let picks = (slots[key] ?? []).filter { !$0.isEmpty }
+                                        let picks = (slots[key] ?? [])
+                                            .flatMap { $0.components(separatedBy: ",") }
+                                            .map { $0.trimmingCharacters(in: .whitespaces) }
+                                            .filter { !$0.isEmpty }
                                         let count = slotCount(category)
 
                                         Button(action: {
@@ -283,7 +288,7 @@ struct MemberBonusEditView: View {
                                                 HStack {
                                                     Text(localizedBonusCategory(category))
                                                         .font(.subheadline).bold().foregroundColor(.oneKickNeon)
-                                                    if count > 1 {
+                                                    if count > 1 && !isFullRanking(category) {
                                                         Text("\(picks.count)/\(count)")
                                                             .font(.caption2).foregroundColor(.gray)
                                                     }
@@ -344,6 +349,11 @@ struct MemberBonusEditView: View {
     // Picker-Auswahl übernehmen: bestehende (gespeicherte) Tipps bleiben erhalten,
     // neue werden bis slotCount ergänzt.
     private func applyPick(key: String, category: String, values: [String]) {
+        if isFullRanking(category) {
+            let ranking = values.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            slots[key] = [ranking.joined(separator: ",")]
+            return
+        }
         let count = slotCount(category)
         let existing = existingParts(key)
         var merged = existing
@@ -376,10 +386,23 @@ struct MemberBonusEditView: View {
                                 teams: teams, currentAnswer: current,
                                 onSave: { applyPick(key: key, category: sheet.category, values: $0) })
         case "Torschützenkönig", "Meiste Vorlagen":
-            PlayerSearchSheet(leagueName: sheet.leagueName, category: sheet.category, currentAnswer: current,
-                              onSelect: { applyPick(key: key, category: sheet.category, values: [$0]) },
-                              searchPlayers: { await dataVM.searchPlayers(in: sheet.leagueName, query: $0) },
-                              isNationalTeamLeague: koLeagueNames.contains(sheet.leagueName))
+            if nationalTeamLeagueNames.contains(sheet.leagueName) {
+                PlayerSearchSheet(leagueName: sheet.leagueName, category: sheet.category, currentAnswer: current,
+                                  onSelect: { applyPick(key: key, category: sheet.category, values: [$0]) },
+                                  searchPlayers: { await dataVM.searchPlayers(in: sheet.leagueName, query: $0) },
+                                  isNationalTeamLeague: true)
+            } else {
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    PlayerByTeamPickerSheet(leagueName: sheet.leagueName, category: sheet.category, teams: t,
+                                            currentAnswer: current,
+                                            onSelect: { applyPick(key: key, category: sheet.category, values: [$0]) })
+                }
+            }
+        case "Endtabelle":
+            LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                TableRankingSheet(leagueName: sheet.leagueName, teams: t, currentAnswer: current,
+                                  onSave: { applyPick(key: key, category: sheet.category, values: $0) })
+            }
         default:
             TeamPickerSheet(leagueName: sheet.leagueName, category: sheet.category, teams: teams,
                             currentAnswer: current,
@@ -397,6 +420,10 @@ struct MemberBonusEditView: View {
             for category in categories(for: league) {
                 let key   = "\(league)|\(category)"
                 let count = slotCount(category)
+                if isFullRanking(category) {
+                    initial[key] = [loaded[key] ?? ""]
+                    continue
+                }
                 let parts = (loaded[key] ?? "")
                     .components(separatedBy: ",")
                     .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -419,7 +446,9 @@ struct MemberBonusEditView: View {
         // über das Bestehende hinaus etwas befüllt hat. Gesperrte Slots bleiben unverändert.
         var toSave: [String: String] = [:]
         for (key, arr) in slots {
-            let values = arr.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            let values = arr.flatMap { $0.components(separatedBy: ",") }
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
             if values.count > existingParts(key).count {
                 toSave[key] = values.joined(separator: ",")
             }
