@@ -595,3 +595,10 @@
 "betting.saveFailed" = "Le pronostic n'a pas pu être enregistré. Vérifie ta connexion et réessaie.";
 "profile.deleteAccount.reauth" = "Reconnecte-toi, puis supprime à nouveau ton compte.";
 "login.socialFailed" = "La connexion a échoué. Réessaie.";
+
+/* Blockierte Nutzer */
+"profile.blockedUsers" = "Utilisateurs bloqués";
+"blocked.empty" = "Tu n'as bloqué personne.";
+"blocked.unblock" = "Débloquer";
+"blocked.hint" = "Les utilisateurs bloqués ne sont pas prévenus. Tu ne vois plus leurs messages ni leurs notifications.";
+"blocked.unknownUser" = "Utilisateur inconnu";

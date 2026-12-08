@@ -361,6 +361,11 @@ struct ProfileView: View {
                 rowButton(title: lm.t("profile.resetPassword"), icon: "lock.fill") {
                     showPasswordResetAlert = true
                 }
+                rowDivider
+                NavigationLink(destination: BlockedUsersView()) {
+                    rowContent(title: lm.t("profile.blockedUsers"), icon: "person.crop.circle.badge.xmark")
+                }
+                .buttonStyle(.plain)
             }
             .background(Color.oneKickDarkGray)
             .cornerRadius(16)

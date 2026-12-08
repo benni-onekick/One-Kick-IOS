@@ -139,9 +139,19 @@ exports.onNewChatMessage = functions
         return null;
     const memberIds = (_b = (_a = communityDoc.data()) === null || _a === void 0 ? void 0 : _a.memberIds) !== null && _b !== void 0 ? _b : [];
     const communityName = (_d = (_c = communityDoc.data()) === null || _c === void 0 ? void 0 : _c.name) !== null && _d !== void 0 ? _d : "One Kick";
-    // FCM-Tokens aller Mitglieder außer Absender laden
+    // FCM-Tokens aller Mitglieder außer Absender laden — ohne Mitglieder, die den Absender blockiert haben
     const recipients = memberIds.filter((uid) => uid !== senderId);
-    const tokenPromises = recipients.map((uid) => db.collection("users").doc(uid).get().then((doc) => { var _a; return (_a = doc.data()) === null || _a === void 0 ? void 0 : _a.fcmToken; }));
+    const tokenPromises = recipients.map(async (uid) => {
+        var _a;
+        const userRef = db.collection("users").doc(uid);
+        const [userDoc, blocked] = await Promise.all([
+            userRef.get(),
+            userRef.collection("blockedUsers").doc(senderId).get(),
+        ]);
+        if (blocked.exists)
+            return undefined;
+        return (_a = userDoc.data()) === null || _a === void 0 ? void 0 : _a.fcmToken;
+    });
     const rawTokens = await Promise.all(tokenPromises);
     const tokens = rawTokens.filter((t) => !!t);
     if (tokens.length === 0)

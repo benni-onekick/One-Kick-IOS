@@ -603,3 +603,10 @@
 "betting.saveFailed" = "Tipp konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.";
 "profile.deleteAccount.reauth" = "Bitte melde dich erneut an und lösche den Account dann noch einmal.";
 "login.socialFailed" = "Anmeldung fehlgeschlagen. Bitte erneut versuchen.";
+
+/* Blockierte Nutzer */
+"profile.blockedUsers" = "Blockierte Nutzer";
+"blocked.empty" = "Du hast niemanden blockiert.";
+"blocked.unblock" = "Freigeben";
+"blocked.hint" = "Blockierte Nutzer sehen nicht, dass du sie blockiert hast. Ihre Chat-Nachrichten und Push-Benachrichtigungen werden dir nicht mehr angezeigt.";
+"blocked.unknownUser" = "Unbekannter Nutzer";

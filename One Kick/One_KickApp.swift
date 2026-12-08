@@ -20,6 +20,7 @@ struct One_KickApp: App {
     init() {
         AppCheckSetup.configure()   // muss VOR FirebaseApp.configure() laufen
         FirebaseApp.configure()
+        AppCheckSetup.logDebugToken()
         KeyboardDoneAccessory.install()
         UIApplication.shared.registerForRemoteNotifications()
         Auth.auth().languageCode = "de"

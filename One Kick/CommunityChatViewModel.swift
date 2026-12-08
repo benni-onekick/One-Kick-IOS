@@ -39,10 +39,15 @@ class CommunityChatViewModel: ObservableObject {
 
     func blockUser(uid: String) async {
         guard let myUid = Auth.auth().currentUser?.uid, uid != myUid else { return }
-        try? await db.collection("users").document(myUid)
-            .collection("blockedUsers").document(uid)
-            .setData(["blockedAt": FieldValue.serverTimestamp()])
         blockedUserIds.insert(uid)
+        messages.removeAll { $0.userId == uid }   // sofort ausblenden, nicht erst beim nächsten Snapshot
+        do {
+            try await db.collection("users").document(myUid)
+                .collection("blockedUsers").document(uid)
+                .setData(["blockedAt": FieldValue.serverTimestamp()])
+        } catch {
+            AppLog.info("🚨 blockUser: \(error.localizedDescription)")
+        }
     }
 
     func startListening(communityId: String) {

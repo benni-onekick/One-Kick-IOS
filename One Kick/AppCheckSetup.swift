@@ -20,6 +20,15 @@ enum AppCheckSetup {
         #endif
     }
 
+    /// Debug-Builds: lokales Debug-Token gut auffindbar in die Xcode-Konsole schreiben
+    /// (Filter „ONEKICK“), damit es in der Firebase-Konsole eingetragen werden kann.
+    static func logDebugToken() {
+        #if DEBUG
+        guard let app = FirebaseApp.app(), let provider = AppCheckDebugProvider(app: app) else { return }
+        print("ONEKICK App Check debug token: \(provider.localDebugToken())")
+        #endif
+    }
+
     /// Aktuelles App-Check-Token (vom SDK gecacht). nil, wenn keins erzeugt werden kann —
     /// die Anfrage geht dann ohne Token raus und der Server entscheidet.
     static func token() async -> String? {

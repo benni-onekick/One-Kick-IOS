@@ -595,3 +595,10 @@
 "betting.saveFailed" = "Voorspelling kon niet worden opgeslagen. Controleer je verbinding en probeer het opnieuw.";
 "profile.deleteAccount.reauth" = "Log opnieuw in en verwijder je account daarna nog een keer.";
 "login.socialFailed" = "Inloggen mislukt. Probeer het opnieuw.";
+
+/* Blockierte Nutzer */
+"profile.blockedUsers" = "Geblokkeerde gebruikers";
+"blocked.empty" = "Je hebt niemand geblokkeerd.";
+"blocked.unblock" = "Deblokkeren";
+"blocked.hint" = "Geblokkeerde gebruikers krijgen geen melding. Je ziet hun berichten en meldingen niet meer.";
+"blocked.unknownUser" = "Onbekende gebruiker";

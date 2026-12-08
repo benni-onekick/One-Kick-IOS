@@ -603,3 +603,10 @@
 "betting.saveFailed" = "Tip could not be saved. Please check your connection and try again.";
 "profile.deleteAccount.reauth" = "Please sign in again, then delete your account once more.";
 "login.socialFailed" = "Sign-in failed. Please try again.";
+
+/* Blockierte Nutzer */
+"profile.blockedUsers" = "Blocked users";
+"blocked.empty" = "You haven't blocked anyone.";
+"blocked.unblock" = "Unblock";
+"blocked.hint" = "Blocked users aren't notified. You won't see their chat messages or receive their push notifications.";
+"blocked.unknownUser" = "Unknown user";

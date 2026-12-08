@@ -140,11 +140,17 @@ export const onNewChatMessage = functions
     const memberIds: string[] = communityDoc.data()?.memberIds ?? [];
     const communityName: string = communityDoc.data()?.name ?? "One Kick";
 
-    // FCM-Tokens aller Mitglieder außer Absender laden
+    // FCM-Tokens aller Mitglieder außer Absender laden — ohne Mitglieder, die den Absender blockiert haben
     const recipients = memberIds.filter((uid) => uid !== senderId);
-    const tokenPromises = recipients.map((uid) =>
-      db.collection("users").doc(uid).get().then((doc) => doc.data()?.fcmToken as string | undefined)
-    );
+    const tokenPromises = recipients.map(async (uid) => {
+      const userRef = db.collection("users").doc(uid);
+      const [userDoc, blocked] = await Promise.all([
+        userRef.get(),
+        userRef.collection("blockedUsers").doc(senderId).get(),
+      ]);
+      if (blocked.exists) return undefined;
+      return userDoc.data()?.fcmToken as string | undefined;
+    });
     const rawTokens = await Promise.all(tokenPromises);
     const tokens = rawTokens.filter((t): t is string => !!t);
 

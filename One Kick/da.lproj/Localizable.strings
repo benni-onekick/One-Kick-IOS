@@ -603,3 +603,10 @@
 "betting.saveFailed" = "Tippet kunne ikke gemmes. Tjek din forbindelse og prøv igen.";
 "profile.deleteAccount.reauth" = "Log ind igen, og slet derefter kontoen igen.";
 "login.socialFailed" = "Login mislykkedes. Prøv igen.";
+
+/* Blockierte Nutzer */
+"profile.blockedUsers" = "Blokerede brugere";
+"blocked.empty" = "Du har ikke blokeret nogen.";
+"blocked.unblock" = "Fjern blokering";
+"blocked.hint" = "Blokerede brugere får ikke besked. Du ser ikke længere deres beskeder eller notifikationer.";
+"blocked.unknownUser" = "Ukendt bruger";

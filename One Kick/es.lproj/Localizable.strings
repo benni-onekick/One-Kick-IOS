@@ -603,3 +603,10 @@
 "betting.saveFailed" = "No se pudo guardar el pronóstico. Comprueba tu conexión e inténtalo de nuevo.";
 "profile.deleteAccount.reauth" = "Vuelve a iniciar sesión y elimina la cuenta de nuevo.";
 "login.socialFailed" = "Error al iniciar sesión. Inténtalo de nuevo.";
+
+/* Blockierte Nutzer */
+"profile.blockedUsers" = "Usuarios bloqueados";
+"blocked.empty" = "No has bloqueado a nadie.";
+"blocked.unblock" = "Desbloquear";
+"blocked.hint" = "Los usuarios bloqueados no reciben aviso. No verás sus mensajes ni sus notificaciones.";
+"blocked.unknownUser" = "Usuario desconocido";
