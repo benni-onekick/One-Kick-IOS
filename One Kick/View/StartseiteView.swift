@@ -89,7 +89,28 @@ class StartseiteViewModel: ObservableObject {
     }
 
     /// `extraLeagueNames`: Ligen der globalen Community — damit Nutzer ohne eigene Liga Top-Spiele sehen.
+    private var isLoadingData = false
+    private var pendingReload: (communities: [CommunityModel], extraLeagueNames: [String])?
+
+    /// Beim Start feuern .task, onAppear, Community-Listener und App-Aktivierung fast gleichzeitig.
+    /// Statt mehrerer paralleler Ladeläufe (jeweils dutzende Proxy-Requests) läuft immer nur einer;
+    /// Anfragen währenddessen werden zu genau einem Nachlauf mit den neuesten Parametern zusammengefasst.
     func loadData(communities: [CommunityModel], extraLeagueNames: [String] = []) async {
+        if isLoadingData {
+            pendingReload = (communities, extraLeagueNames)
+            return
+        }
+        isLoadingData = true
+        defer { isLoadingData = false }
+        var next: (communities: [CommunityModel], extraLeagueNames: [String])? = (communities, extraLeagueNames)
+        while let args = next {
+            pendingReload = nil
+            await performLoad(communities: args.communities, extraLeagueNames: args.extraLeagueNames)
+            next = pendingReload
+        }
+    }
+
+    private func performLoad(communities: [CommunityModel], extraLeagueNames: [String]) async {
         guard !communities.isEmpty || !extraLeagueNames.isEmpty else { return }
         // Ladeindikator ab Start anzeigen (nicht erst in Phase 4) — sonst zeigt die leere Liste während
         // des ~10 s Fetches fälschlich „alle getippt" ohne Spinner.
@@ -227,9 +248,12 @@ class StartseiteViewModel: ObservableObject {
         defer { isLoadingTips = false }
 
         var communityBets: [String: Set<Int>] = [:]
-        for community in communities {
-            guard let cid = community.id else { continue }
-            communityBets[cid] = await betManager.loadBets(communityId: cid)
+        await withTaskGroup(of: (String, Set<Int>).self) { group in
+            for community in communities {
+                guard let cid = community.id else { continue }
+                group.addTask { (cid, await self.betManager.loadBets(communityId: cid)) }
+            }
+            for await (cid, bets) in group { communityBets[cid] = bets }
         }
 
         let playoffKw = ["relegation", "playoff", "play-off", "barrage", "qualifying",
@@ -351,6 +375,9 @@ struct StartseiteView: View {
     @State private var showGlobalCommunity = false
 
     private func reload() async {
+        // Erst laden, wenn der Community-Listener geantwortet hat. Sonst läuft ein Durchgang mit
+        // leerer Community-Liste, leert die gespeicherten offenen Tipps und überschreibt den Snapshot.
+        guard communityManager.didLoadCommunities else { return }
         await viewModel.loadData(communities: communityManager.communities,
                                  extraLeagueNames: globalVM.selectedLeagues)
     }
@@ -544,6 +571,9 @@ struct StartseiteView: View {
             await reload()
         }
         .onChange(of: communityManager.communities) { _, _ in
+            Task { await reload() }
+        }
+        .onChange(of: communityManager.didLoadCommunities) { _, _ in
             Task { await reload() }
         }
         .onAppear { refreshIfStale() }

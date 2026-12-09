@@ -67,9 +67,10 @@ class APIFootballService {
         return URLSession(configuration: cfg)
     }()
 
-    // Globales Concurrency-Limit für ALLE Proxy-Requests (siehe RequestGate). 4 gleichzeitig hält
-    // uns sicher unter dem api-football-Minutenlimit → 429 entstehen praktisch nicht mehr.
-    private static let requestGate = RequestGate(limit: 4)
+    // Globales Concurrency-Limit für ALLE Proxy-Requests (siehe RequestGate). Der Proxy (2nd Gen,
+    // concurrency 80) bedient alle parallel aus einer Instanz und cacht/bündelt identische Abrufe,
+    // daher sind 8 gleichzeitig unkritisch fürs api-football-Minutenlimit.
+    private static let requestGate = RequestGate(limit: 8)
 
     // ID-Token cachen: bei bis zu ~4 parallelen Requests nicht jedes Mal neu holen
     // (vermeidet Serialisierung im Firebase-SDK unter Nebenläufigkeit). NSLock, da off-MainActor.
@@ -131,6 +132,11 @@ class APIFootballService {
     private static var upcomingLastGood: [Int: (matches: [MatchData], date: Date)] = [:]
     private static let upcomingLastGoodTTL: TimeInterval = 2 * 3600
 
+    // Bestätigt leere Wettbewerbe (z. B. beendete WM) kurz merken. Sonst löst jeder Aufruf erneut
+    // 2× drei Requests plus 0,5 s Wartezeit aus — beim Start dutzendfach hintereinander.
+    private static var upcomingEmptyUntil: [Int: Date] = [:]
+    private static let upcomingEmptyTTL: TimeInterval = 3 * 60
+
     // In-Flight-Deduplizierung: verhindert doppelte API-Calls wenn StartseiteView + TippenView
     // gleichzeitig dieselbe Liga laden (beide würden sonst Cache-Miss sehen und Rate-Limit auslösen)
     @MainActor private static var inFlightUpcoming: [Int: Task<[MatchData], Never>] = [:]
@@ -154,6 +160,7 @@ class APIFootballService {
         dateRangeCache.removeAll()
         roundCache.removeAll()
         upcomingCache.removeAll()
+        upcomingEmptyUntil.removeAll()
         allRoundsCache.removeAll()
         if let files = try? FileManager.default.contentsOfDirectory(atPath: diskCacheDir.path) {
             for file in files {
@@ -945,6 +952,14 @@ class APIFootballService {
             if !hasStarted && !hasLive { return c.matches }
         }
 
+        if let until = Self.upcomingEmptyUntil[leagueID], until > Date() {
+            if let lg = Self.upcomingLastGood[leagueID],
+               Date().timeIntervalSince(lg.date) < Self.upcomingLastGoodTTL {
+                return lg.matches
+            }
+            return []
+        }
+
         // Laufenden Request für diese Liga abwarten statt doppelten API-Call zu machen
         if let existing = Self.inFlightUpcoming[leagueID] {
             return await existing.value
@@ -965,6 +980,7 @@ class APIFootballService {
         Self.inFlightUpcoming.removeValue(forKey: leagueID)
 
         if result.isEmpty {
+            Self.upcomingEmptyUntil[leagueID] = Date().addingTimeInterval(Self.upcomingEmptyTTL)
             // Weiterhin leer: den guten 5-Min-Cache NICHT mit [] überschreiben. Frisches
             // Last-Good (<2h) zurückgeben, damit die Liga in allen Sektionen sichtbar bleibt.
             if let lg = Self.upcomingLastGood[leagueID],

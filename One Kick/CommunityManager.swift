@@ -178,6 +178,8 @@ class CommunityManager: ObservableObject {
     @Published var selectedCommunity: CommunityModel? = nil
     @Published var selectedTab: Int = 0
     @Published var isLoading: Bool = false
+    /// true, sobald der Community-Listener einmal geantwortet hat (auch mit 0 Ligen).
+    @Published var didLoadCommunities = false
     @Published var errorMessage: String? = nil
     /// Wird aktualisiert sobald die App in den Vordergrund kommt → Views reagieren mit Refresh
     @Published var appBecameActive: Date = .now
@@ -212,6 +214,7 @@ class CommunityManager: ObservableObject {
                 DispatchQueue.main.async {
                     self.communities = []
                     self.selectedCommunity = nil
+                    self.didLoadCommunities = false
                 }
             }
         }
@@ -229,7 +232,10 @@ class CommunityManager: ObservableObject {
             .addSnapshotListener { [weak self] snapshot, error in
                 guard let self = self else { return }
 
-                DispatchQueue.main.async { self.isLoading = false }
+                DispatchQueue.main.async {
+                    self.isLoading = false
+                    self.didLoadCommunities = true
+                }
 
                 if let error = error {
                     AppLog.info("🚨 Firestore Listener Fehler: \(error.localizedDescription)")

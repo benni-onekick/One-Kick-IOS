@@ -1,5 +1,6 @@
 import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
+import { onRequest } from "firebase-functions/v2/https";
 import { wmAllPlayerNames } from "./wmSquads";
 
 admin.initializeApp();
@@ -76,23 +77,100 @@ async function fetchUpstreamWithRetry(
   return last;
 }
 
+// Kurzzeit-Cache im Speicher der Instanz. Viele Nutzer (und eine App beim Start) fragen dieselben
+// Daten ab; ein Treffer spart den Weg zu api-sports. Gleichzeitige identische Anfragen teilen sich
+// einen Upstream-Abruf. Nur fehlerfreie Antworten werden gecacht.
+type CachedResponse = { status: number; body: string; expires: number };
+const proxyCache = new Map<string, CachedResponse>();
+const inFlight = new Map<string, Promise<{ status: number; body: string }>>();
+const MAX_CACHE_CHARS = 150_000_000;
+let cacheChars = 0;
+
+function ttlSeconds(path: string, params: URLSearchParams): number {
+  if (params.has("live")) return 15;
+  switch (path) {
+    case "/fixtures/rounds": return 6 * 3600;
+    case "/teams": case "/players/squads": case "/players": return 6 * 3600;
+    case "/standings": return 10 * 60;
+    case "/odds": case "/injuries": return 30 * 60;
+    case "/fixtures/lineups": return 5 * 60;
+    case "/fixtures/events": case "/fixtures/statistics": case "/fixtures/players": return 30;
+    case "/fixtures": return params.has("id") || params.has("ids") ? 20 : 30;
+    default: return 30;
+  }
+}
+
+function isCacheable(status: number, body: string): boolean {
+  if (status !== 200) return false;
+  try {
+    const errors = (JSON.parse(body) as { errors?: unknown }).errors;
+    if (Array.isArray(errors)) return errors.length === 0;
+    return !errors || Object.keys(errors as object).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+function storeInCache(key: string, entry: CachedResponse): void {
+  const old = proxyCache.get(key);
+  if (old) cacheChars -= old.body.length;
+  proxyCache.set(key, entry);
+  cacheChars += entry.body.length;
+  // Älteste Einträge zuerst verwerfen (Map hält die Einfügereihenfolge).
+  for (const [k, v] of proxyCache) {
+    if (cacheChars <= MAX_CACHE_CHARS) break;
+    proxyCache.delete(k);
+    cacheChars -= v.body.length;
+  }
+}
+
 // Proxy für API-Football (api-sports.io). Der API-Key liegt serverseitig als Secret,
 // nie im App-Binary. Die App ruft …/footballProxy/<endpoint>?<query> mit Firebase-ID-Token.
-export const footballProxy = functions
-  .region(REGION)
-  // minInstances: 0 — keine warme Instanz (spart ~15 €/Monat); Kaltstart ~2–4 s nach Ruhephasen.
-  // Die Aufrufe (~10k/Monat) liegen weit im kostenlosen Kontingent. Für große Turniere ggf. auf 1 setzen.
-  .runWith({ secrets: ["API_FOOTBALL_KEY"], minInstances: 0, maxInstances: 20, memory: "512MB" })
-  .https.onRequest(async (req, res) => {
+// 2nd Gen mit concurrency: eine Instanz bedient alle parallelen Requests einer App gleichzeitig,
+// statt pro Request eine eigene (Gen1-)Instanz kalt zu starten. Der Cache wird so auch geteilt.
+export const footballProxy = onRequest(
+  {
+    region: REGION,
+    secrets: ["API_FOOTBALL_KEY"],
+    minInstances: 0,
+    maxInstances: 10,
+    concurrency: 80,
+    cpu: 1,
+    memory: "512MiB",
+    timeoutSeconds: 60,
+  },
+  async (req, res) => {
     if (!(await isAuthorized(req)) || !(await passesAppCheck(req, "footballProxy"))) {
       res.status(401).json({ error: "unauthorized" });
       return;
     }
-    const query = new URLSearchParams(req.query as Record<string, string>).toString();
-    const url = `https://v3.football.api-sports.io${req.path}${query ? "?" + query : ""}`;
-    const { status, body } = await fetchUpstreamWithRetry(url);
+    // Je nach Aufruf-URL (cloudfunctions.net vs. run.app) steht der Funktionsname noch im Pfad.
+    const path = req.path.replace(/^\/footballProxy(?=\/|$)/, "") || "/";
+    const params = new URLSearchParams(req.query as Record<string, string>);
+    params.sort();
+    const query = params.toString();
+    const key = `${path}?${query}`;
+    const now = Date.now();
+
+    const hit = proxyCache.get(key);
+    if (hit && hit.expires > now) {
+      res.status(hit.status).type("application/json").send(hit.body);
+      return;
+    }
+
+    let pending = inFlight.get(key);
+    if (!pending) {
+      const url = `https://v3.football.api-sports.io${path}${query ? "?" + query : ""}`;
+      pending = fetchUpstreamWithRetry(url).finally(() => inFlight.delete(key));
+      inFlight.set(key, pending);
+    }
+    const { status, body } = await pending;
+    if (isCacheable(status, body)) {
+      storeInCache(key, { status, body, expires: Date.now() + ttlSeconds(path, params) * 1000 });
+    }
     res.status(status).type("application/json").send(body);
-  });
+  }
+);
 
 // Proxy für NewsData.io. apikey wird serverseitig angehängt.
 // App ruft …/newsProxy?<query> (z.B. q, language) mit Firebase-ID-Token.
