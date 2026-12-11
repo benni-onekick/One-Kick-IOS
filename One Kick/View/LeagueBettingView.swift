@@ -424,6 +424,11 @@ struct LeagueBettingView: View {
         }
     }
 
+    /// Spiele dieses Spieltags/dieser Runde, eingeschränkt auf den Teamfilter der Community.
+    private var visibleMatches: [MatchData] {
+        viewModel.matches.filter { community.includes($0, leagueName: leagueName) }
+    }
+
     @ViewBuilder
     private var contentForCurrentState: some View {
         if viewModel.isLoading {
@@ -456,12 +461,14 @@ struct LeagueBettingView: View {
             }
             .frame(maxWidth: .infinity).padding(.vertical, 30).padding(.horizontal)
 
-        } else if viewModel.matches.isEmpty {
+        } else if visibleMatches.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "sportscourt").font(.system(size: 40)).foregroundColor(.gray)
                 Text(lm.t("leagueBet.noGames")).font(.headline).bold().foregroundColor(.white)
                 Text(viewModel.awaitingMainRound
                      ? lm.t("leagueBet.awaitingMainRound")
+                     : !viewModel.matches.isEmpty
+                     ? lm.t("teamFilter.noGamesInRound")
                      : (maxMatchday > 0
                         ? "Für Spieltag \(viewModel.currentMatchday) gibt es keine Daten."
                         : "Aktuell keine Spiele verfügbar."))
@@ -470,7 +477,7 @@ struct LeagueBettingView: View {
             .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal)
 
         } else {
-            ForEach(viewModel.matches, id: \.fixture.id) { match in
+            ForEach(visibleMatches, id: \.fixture.id) { match in
                 ApiMatchRow(
                     match: match,
                     onTapTip: {

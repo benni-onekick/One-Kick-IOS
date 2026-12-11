@@ -35,6 +35,8 @@ class CommunityPunkteViewModel: ObservableObject {
     @Published var isLoadingBonus      = false
     // bonusCorrectAnswers: leagueName → { category → correctAnswer }
     @Published var bonusCorrectAnswers: [String: [String: String]] = [:]
+    /// Zwischenstand „wenn jetzt Schluss wäre" je Wettbewerb → nur Vorschau im Bonus-Reiter.
+    @Published var bonusProvisionalAnswers: [String: [String: String]] = [:]
 
     private let db  = Firestore.firestore()
     private let api = APIFootballService()
@@ -128,6 +130,19 @@ class CommunityPunkteViewModel: ObservableObject {
             }
         }
         bonusLockedLeagues = locked
+
+        // Zwischenstand je Wettbewerb (global) – nur Vorschau, fließt nicht in die Punkte.
+        var provisional: [String: [String: String]] = [:]
+        await withTaskGroup(of: (String, [String: String]?).self) { group in
+            for name in leagueNames where LeagueMapper.getID(for: name) != 9999 {
+                group.addTask {
+                    let doc = try? await self.db.collection("bonusProvisional").document(name).getDocument()
+                    return (name, doc?.data()?["answers"] as? [String: String])
+                }
+            }
+            for await (name, answers) in group { if let answers { provisional[name] = answers } }
+        }
+        bonusProvisionalAnswers = provisional
 
         async let betsSnap    = db.collection("communities").document(communityId)
             .collection("bonusBets").getDocuments()
@@ -317,7 +332,7 @@ class CommunityPunkteViewModel: ObservableObject {
             filteredCurrent = currentMatches
         }
 
-        // weekMatches (immer frischer API-Call, kein Cache) überschreibt → verhindert,
+        // weekMatches (gecacht, aber bei laufenden/angepfiffenen Spielen immer frisch geladen) überschreibt → verhindert,
         // dass veraltete NS-Cache-Daten Live/FT-Ergebnisse zunichte machen.
         var weekDict: [Int: MatchData] = [:]
         for m in filteredCurrent { weekDict[m.fixture.id] = m }
@@ -329,8 +344,11 @@ class CommunityPunkteViewModel: ObservableObject {
             .map { leagueIdToDisplayName[$0.league.id] ?? $0.league.name }
         )
 
+        // Teamfilter: nicht ausgewählte Spiele ausblenden – außer jemand hat sie schon getippt
+        // (z. B. vor dem Setzen des Filters), dann bleiben sie samt Punkten sichtbar.
+        let bettedFixtureIds = Set(betsByUser.values.flatMap { $0.map(\.fixtureId) })
         var wml: [String: [MatchData]] = [:]
-        for m in weekDict.values {
+        for m in weekDict.values where community.includes(m) || bettedFixtureIds.contains(m.fixture.id) {
             let lName = leagueIdToDisplayName[m.league.id] ?? m.league.name
             wml[lName, default: []].append(m)
         }
@@ -616,7 +634,7 @@ class CommunityPunkteViewModel: ObservableObject {
         }
 
         // Fallback-Pfad (Server-Scores fehlen): rein lokale Berechnung wie zuvor.
-        totalLeaderboard = leaderboard.sorted { $0.totalPoints > $1.totalPoints }
+        totalLeaderboard = applyAdjustments(leaderboard)
         LeaderboardCache.shared.store(totalLeaderboard, for: cid)
         NotificationCenter.default.post(name: .leaderboardUpdated, object: nil,
                                         userInfo: ["communityId": cid])
@@ -877,8 +895,11 @@ class CommunityPunkteViewModel: ObservableObject {
                   let away      = fsInt(d["awayGoals"]) else { return nil }
             // Anzeigename kommt aus users/{uid} (memberNames); hier nur uid als Fallback.
             return CommunityBet(id: doc.documentID, userId: userId, displayName: userId,
-                                fixtureId: fixtureId, homeGoals: home, awayGoals: away)
+                                fixtureId: fixtureId, homeGoals: home, awayGoals: away,
+                                kickoff: (d["kickoff"] as? Timestamp)?.dateValue())
         }
+        // „Wertung ab" (Admin): Tipps auf frühere Spiele zählen nicht – spiegelt scoreOneCommunity.
+        .filter { community.countsForScoring(kickoff: $0.kickoff) }
     }
 
     /// Liest die server-autoritativen Match-Punkte aus `communities/{cid}/scores/*`.
@@ -986,14 +1007,15 @@ class CommunityPunkteViewModel: ObservableObject {
                                    photoBase64: cachedMemberPhotos[uid] ?? nil)
         }.sorted { $0.totalPoints > $1.totalPoints }
 
-        totalLeaderboard = board
-        LeaderboardCache.shared.store(board, for: cid)
+        let ranked = applyAdjustments(board)
+        totalLeaderboard = ranked
+        LeaderboardCache.shared.store(ranked, for: cid)
         NotificationCenter.default.post(name: .leaderboardUpdated, object: nil,
                                         userInfo: ["communityId": cid])
 
         if let uid = Auth.auth().currentUser?.uid,
-           let rank = board.firstIndex(where: { $0.id == uid }) {
-            Task { await BadgeSystem.shared.checkAndUnlockCommunity(rank: rank + 1, totalUsers: board.count) }
+           let rank = ranked.firstIndex(where: { $0.id == uid }) {
+            Task { await BadgeSystem.shared.checkAndUnlockCommunity(rank: rank + 1, totalUsers: ranked.count) }
         }
     }
 
@@ -1039,6 +1061,26 @@ class CommunityPunkteViewModel: ObservableObject {
             if sum != 0 { out[uid] = sum }
         }
         return out
+    }
+
+    // MARK: Ausgleichspunkte (Spätstarter)
+
+    static let adjustmentBreakdownId = "_adjustment"
+
+    /// Addiert die vom Admin vergebenen Ausgleichspunkte auf die Spielpunkte und zeigt sie in der
+    /// Aufschlüsselung als eigene Zeile „Ausgleich".
+    private func applyAdjustments(_ board: [UserPointsEntry]) -> [UserPointsEntry] {
+        let adjustments = community.pointAdjustments ?? [:]
+        return board.map { entry in
+            guard let adj = adjustments[entry.id], adj != 0 else { return entry }
+            var e = entry
+            e.points += adj
+            e.leagueBreakdown.append(LeaguePointsEntry(
+                id: Self.adjustmentBreakdownId,
+                leagueName: LanguageManager.shared.t("latejoin.adjustment"),
+                points: adj, matchTips: []))
+            return e
+        }.sorted { $0.totalPoints > $1.totalPoints }
     }
 
     // MARK: Helpers

@@ -16,6 +16,7 @@ struct CommunityBet: Identifiable {
     let fixtureId: Int
     let homeGoals: Int
     let awayGoals: Int
+    var kickoff: Date? = nil
 }
 
 struct UserPointsEntry: Identifiable {

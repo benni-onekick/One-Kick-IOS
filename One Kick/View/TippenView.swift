@@ -117,7 +117,8 @@ class TippenViewModel: ObservableObject {
                 // fälschlich als „offen" mit und lassen die Zahl springen (140→201).
                 let staleCutoff = now.addingTimeInterval(-3 * 3600)
                 let upcoming = allMatches.filter { m in
-                    guard ["NS", "TBD"].contains(m.fixture.status.short) else { return false }
+                    guard ["NS", "TBD"].contains(m.fixture.status.short),
+                          community.includes(m, leagueName: leagueName) else { return false }
                     if let ko = isoFmt.date(from: m.fixture.date), ko < staleCutoff { return false }
                     return true
                 }
@@ -186,7 +187,8 @@ class TippenViewModel: ObservableObject {
                     let lid = LeagueMapper.getID(for: leagueName)
                     for match in leagueMatchCache[lid] ?? []
                     where ["NS", "TBD"].contains(match.fixture.status.short)
-                       && !betIds.contains(match.fixture.id) {
+                       && !betIds.contains(match.fixture.id)
+                       && community.includes(match, leagueName: leagueName) {
                         if var existing = untippedMap[match.fixture.id] {
                             existing.communityIds.append(cid)
                             untippedMap[match.fixture.id] = existing

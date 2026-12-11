@@ -479,6 +479,7 @@ class CommunityLeaguesViewModel: ObservableObject {
             let open = result.matches.filter { m in
                 guard ["NS", "TBD"].contains(m.fixture.status.short),
                       !bettedIds.contains(m.fixture.id),
+                      community.includes(m, leagueName: leagueName),
                       !isRelegationOrPlayoff(m.league.round ?? "") else { return false }
                 if let ko = isoFmt.date(from: m.fixture.date), ko < staleCutoff { return false }
                 return true

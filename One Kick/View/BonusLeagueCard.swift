@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import FirebaseAuth
 
 // MARK: - Bonus-Antwort-Modell (geteilt zwischen Punkte- und BonusTipp-View)
 
@@ -30,6 +31,10 @@ let allBonusCategories: [String] = [
     "WM Gruppe E", "WM Gruppe F", "WM Gruppe G", "WM Gruppe H",
     "WM Gruppe I", "WM Gruppe J", "WM Gruppe K", "WM Gruppe L"
 ]
+
+/// Platzhalter in `activeBonusCategoriesPerLeague`, wenn für einen Wettbewerb bewusst KEINE Kategorie aktiv
+/// ist (ein leeres Array bedeutet „nicht konfiguriert" → globaler Fallback).
+let noBonusCategoriesMarker = "__none__"
 
 let koLeagueNames: Set<String> = [
     "Champions League", "Europa League", "Conference League",
@@ -212,34 +217,111 @@ struct BonusAnswerCard: View {
     let entries: [UserBonusEntry]
     /// Server-abgeleitete korrekte Antworten dieser Liga (category → answer) → Punkte je Mitglied.
     var correctAnswers: [String: String] = [:]
+    /// Zwischenstand „wenn jetzt Schluss wäre" (category → answer). Nur Vorschau, zählt nicht.
+    var provisionalAnswers: [String: String] = [:]
 
     @State private var isExpanded = false
 
     private var isKO: Bool { koLeagueNames.contains(leagueName) }
 
+    @State private var expandedRows: Set<String> = []
+
+    /// Nur Kategorien, die es für diesen Wettbewerb gibt UND die aktiv sind (Bundesliga zeigt also nie
+    /// Sieger/Finalisten/Halbfinalisten, abgewählte Kategorien fehlen ganz).
     private var categories: [String] {
-        let enabled = enabledCategories ?? Set(allBonusCategories)
-        return allBonusCategories.filter { enabled.contains($0) }
+        bonusCategoriesForLeague(leagueName, activeCategorySet: enabledCategories ?? Set(allBonusCategories))
     }
 
     private struct AnswerItem {
+        let userId: String
         let name: String
         let answer: String
+        let parts: [String]
         let isEmpty: Bool
         let points: Int
+        /// true = Punkte sind nur eine Vorschau auf Basis des Zwischenstands.
+        let isPreview: Bool
+        let isMe: Bool
     }
 
     private func answers(for category: String) -> [AnswerItem] {
         let key = "\(leagueName)|\(category)"
-        let correct = correctAnswers[category] ?? ""
+        let final = correctAnswers[category] ?? ""
+        let preview = final.isEmpty ? (provisionalAnswers[category] ?? "") : ""
+        let reference = final.isEmpty ? preview : final
+        let me = Auth.auth().currentUser?.uid
         return entries.map { e in
             let a = e.answers[key] ?? ""
-            let pts = (a.isEmpty || correct.isEmpty) ? 0
-                : BonusScoringEngine.score(userAnswer: a, correctAnswer: correct, category: category)
-            return AnswerItem(name: e.displayName,
-                              answer: a.isEmpty ? "–" : localizedAnswer(a),
-                              isEmpty: a.isEmpty, points: pts)
-        }.sorted { $0.name < $1.name }
+            let pts = (a.isEmpty || reference.isEmpty) ? 0
+                : BonusScoringEngine.score(userAnswer: a, correctAnswer: reference, category: category)
+            let parts = a.split(separator: ",")
+                .map { localizedTeamName($0.trimmingCharacters(in: .whitespaces)) }
+                .filter { !$0.isEmpty }
+            return AnswerItem(userId: e.id, name: e.displayName,
+                              answer: a.isEmpty ? "–" : parts.joined(separator: ", "),
+                              parts: parts, isEmpty: a.isEmpty, points: pts,
+                              isPreview: final.isEmpty && !preview.isEmpty, isMe: e.id == me)
+        }
+        // Eigene Tipps immer zuerst, danach alphabetisch.
+        .sorted { $0.isMe != $1.isMe ? $0.isMe : $0.name < $1.name }
+    }
+
+    /// Eine Antwortzeile. Mehrteilige Antworten (Endtabelle, Finalisten …) sind eingeklappt einzeilig;
+    /// Antippen zeigt die komplette Antwort – Endtabelle/Gruppen nummeriert.
+    @ViewBuilder
+    private func answerRow(_ item: AnswerItem, rowKey: String, numbered: Bool) -> some View {
+        let expandable = item.parts.count > 1
+        let expanded = expandedRows.contains(rowKey)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(item.isMe ? "\(item.name) (\(LanguageManager.shared.t("bonusCard.you")))" : item.name)
+                    .font(.subheadline.weight(item.isMe ? .bold : .regular))
+                    .foregroundColor(item.isMe ? .oneKickNeon : .white)
+                    .lineLimit(1)
+                Spacer()
+                if !expanded {
+                    Text(item.answer)
+                        .font(.subheadline)
+                        .foregroundColor(item.isEmpty ? .gray.opacity(0.5) : .oneKickNeon)
+                        .lineLimit(1)
+                }
+                if expandable {
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption2.bold()).foregroundColor(.gray)
+                }
+                HStack(spacing: 2) {
+                    if item.isPreview {
+                        Image(systemName: "clock").font(.system(size: 9))
+                    }
+                    Text("+\(item.points)")
+                }
+                .font(.caption.bold())
+                .foregroundColor(item.points > 0
+                                 ? (item.isPreview ? .oneKickNeon.opacity(0.6) : .oneKickNeon)
+                                 : .gray.opacity(0.5))
+                .frame(minWidth: 40, alignment: .trailing)
+            }
+            if expanded {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(item.parts.enumerated()), id: \.offset) { idx, part in
+                        Text(numbered ? "\(idx + 1). \(part)" : part)
+                            .font(.subheadline).foregroundColor(.oneKickNeon)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.leading, 8)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 5)
+        .background(item.isMe ? Color.oneKickNeon.opacity(0.05) : Color.clear)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard expandable else { return }
+            HapticManager.instance.impact(style: .light)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                if expanded { expandedRows.remove(rowKey) } else { expandedRows.insert(rowKey) }
+            }
+        }
     }
 
     /// Übersetzt Team-/Nationen-Antworten (ggf. kommagetrennte Mehrfachauswahl) in die App-Sprache.
@@ -277,6 +359,16 @@ struct BonusAnswerCard: View {
             if isExpanded {
                 Divider().background(Color.white.opacity(0.07)).padding(.horizontal, 16)
 
+                if categories.contains(where: { (correctAnswers[$0] ?? "").isEmpty && !(provisionalAnswers[$0] ?? "").isEmpty }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock").font(.caption2)
+                        Text(LanguageManager.shared.t("bonusCard.previewHint"))
+                            .font(.caption2)
+                    }
+                    .foregroundColor(.gray)
+                    .padding(.horizontal, 16).padding(.top, 10)
+                }
+
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(categories, id: \.self) { category in
                         let items = answers(for: category)
@@ -289,25 +381,22 @@ struct BonusAnswerCard: View {
                                     Text("✓ \(localizedAnswer(c))")
                                         .font(.caption2.bold()).foregroundColor(.oneKickNeon)
                                         .lineLimit(1)
+                                } else if let p = provisionalAnswers[category], !p.isEmpty {
+                                    // Bei Tabellen nur die Spitze zeigen, die ganze Liste wäre zu lang.
+                                    let shown = category == "Endtabelle" || category.hasPrefix("WM Gruppe")
+                                        ? String(format: LanguageManager.shared.t("bonusCard.leaderX"),
+                                                 localizedAnswer(p.components(separatedBy: ",").first ?? ""))
+                                        : localizedAnswer(p)
+                                    Text(String(format: LanguageManager.shared.t("bonusCard.currentlyX"), shown))
+                                        .font(.caption2).foregroundColor(.gray)
+                                        .lineLimit(1)
                                 }
                             }
                             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
 
-                            ForEach(items, id: \.name) { item in
-                                HStack(spacing: 8) {
-                                    Text(item.name)
-                                        .font(.subheadline).foregroundColor(.white)
-                                    Spacer()
-                                    Text(item.answer)
-                                        .font(.subheadline)
-                                        .foregroundColor(item.isEmpty ? .gray.opacity(0.5) : .oneKickNeon)
-                                        .lineLimit(1)
-                                    Text("+\(item.points)")
-                                        .font(.caption.bold())
-                                        .foregroundColor(item.points > 0 ? .oneKickNeon : .gray.opacity(0.5))
-                                        .frame(minWidth: 30, alignment: .trailing)
-                                }
-                                .padding(.horizontal, 16).padding(.vertical, 5)
+                            ForEach(items, id: \.userId) { item in
+                                answerRow(item, rowKey: "\(category)|\(item.userId)",
+                                          numbered: category == "Endtabelle" || category.hasPrefix("WM Gruppe"))
                             }
                             Divider().background(Color.white.opacity(0.06)).padding(.horizontal, 16)
                         }

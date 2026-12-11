@@ -34,8 +34,10 @@ struct BettingPopupView: View {
         let leagueName = match.league.name
         let mappedName = LeagueMapper.getName(for: match.league.id)
         return communityManager.communities.filter { community in
-            community.activeLeagues.contains(leagueName) ||
-            (mappedName != nil && community.activeLeagues.contains(mappedName!))
+            let hasLeague = community.activeLeagues.contains(leagueName) ||
+                (mappedName != nil && community.activeLeagues.contains(mappedName!))
+            // Ligen, deren Teamfilter dieses Spiel ausschließt, bekommen keinen übergreifenden Tipp.
+            return hasLeague && community.includes(match)
         }
     }
 
@@ -383,7 +385,7 @@ struct BettingPopupView: View {
                 NotificationCenter.default.post(
                     name: .tipSaved,
                     object: nil,
-                    userInfo: ["communityId": cid]
+                    userInfo: ["communityId": cid, "fixtureId": match.fixture.id]
                 )
             }
             // Übergreifend in die Globale Community spiegeln, wenn die Liga dort aktiv ist.

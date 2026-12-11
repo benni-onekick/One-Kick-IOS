@@ -97,6 +97,27 @@ class BadgeSystem: ObservableObject {
     @Published var earnedBadgeIds:   [String] = []
     @Published var selectedBadgeIds: [String] = []
     @Published var newlyUnlocked:    [Badge]  = []
+    /// Bereits angesehene Badges (lokal). Verdiente, aber ungesehene → rote Zahl am Profil.
+    @Published private(set) var seenBadgeIds: Set<String> = []
+    private var loadedUid: String?
+
+    var unseenCount: Int { earnedBadgeIds.filter { !seenBadgeIds.contains($0) }.count }
+
+    private func seenKey(_ uid: String) -> String { "seenBadges_v1_\(uid)" }
+
+    /// Einmal pro Nutzer laden (z. B. vom Header aus), damit die Zahl auch ohne Profilbesuch stimmt.
+    func loadIfNeeded() async {
+        guard let uid = Auth.auth().currentUser?.uid, loadedUid != uid else { return }
+        loadedUid = uid
+        await load()
+    }
+
+    /// Beim Öffnen der Badge-Auswahl: alle verdienten Badges gelten als gesehen.
+    func markAllSeen() {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        seenBadgeIds = Set(earnedBadgeIds)
+        UserDefaults.standard.set(Array(seenBadgeIds), forKey: seenKey(uid))
+    }
     /// Letzter Statistik-Stand für Fortschrittsbalken (aus checkAndUnlock + Cache).
     @Published var progressStats:    StatsData? = nil
 
@@ -147,6 +168,13 @@ class BadgeSystem: ObservableObject {
         let data = doc?.data() ?? [:]
         earnedBadgeIds   = data["earnedBadges"]   as? [String] ?? []
         selectedBadgeIds = data["selectedBadges"] as? [String] ?? []
+        if let seen = UserDefaults.standard.stringArray(forKey: seenKey(uid)) {
+            seenBadgeIds = Set(seen)
+        } else {
+            // Erster Start mit dieser Funktion: bisherige Badges nicht als „neu" markieren.
+            seenBadgeIds = Set(earnedBadgeIds)
+            UserDefaults.standard.set(earnedBadgeIds, forKey: seenKey(uid))
+        }
         loadCachedStats(uid: uid)
         // Bereits zu 100 % erreichte Badges nachträglich freischalten (idempotent),
         // damit der Picker sie unter „Freigeschaltet" zeigt – nicht nur als 100%-Balken.

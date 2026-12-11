@@ -99,7 +99,8 @@ struct PointsExplanationView: View {
                             bonusLine("Sieger tippen", "20 Punkte")
                             bonusLine("Finalisten / Halbfinalisten", "10 Punkte pro richtigem Team")
                             bonusLine("Einzel-Kategorien (Torschützenkönig, …)", "10 Punkte")
-                            bonusLine("Endtabelle", "5 Punkte pro richtiger Position")
+                            bonusLine("Endtabelle", "Pro Team 20 Punkte, 2 weniger je Platz daneben (ab 10 Plätzen 0)")
+                            bonusLine("Gleichstand an der Spitze", "Jeder der Führenden zählt voll")
                             bonusLine("Gruppenphase Tabelle", "2 Punkte pro richtig platzierter Nation")
                         }
                         .padding(16)

@@ -37,6 +37,8 @@ struct CommunitySettingsView: View {
     @State private var showBonusManage = false
     @State private var cropItem: CropItem? = nil
     @State private var showDeleteConfirm = false
+    @State private var teamFilterLeague: TeamFilterTarget? = nil
+    @State private var showLateJoin = false
 
     // Liest immer die aktuelle Community aus dem Manager – reagiert auf Firestore-Updates
     // (community ist eine statische let-Kopie; liveCommunity spiegelt den Live-Stand wider)
@@ -89,11 +91,14 @@ struct CommunitySettingsView: View {
                                                     .resizable().scaledToFill()
                                                     .frame(width: 80, height: 80)
                                                     .clipShape(Circle())
+                                                    .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
                                             } else {
+                                                // Sichtbarer Kreis (dunkler als die Karte + Rand), Kamera-Badge sitzt auf dem Rand.
                                                 ZStack {
                                                     Circle()
-                                                        .fill(Color.oneKickDarkGray)
+                                                        .fill(Color.oneKickBlack)
                                                         .frame(width: 80, height: 80)
+                                                        .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
                                                     Image(systemName: "person.3.fill")
                                                         .font(.title2).foregroundColor(.gray)
                                                 }
@@ -107,7 +112,8 @@ struct CommunitySettingsView: View {
                                             Image(systemName: "camera.circle.fill")
                                                 .font(.title2)
                                                 .foregroundColor(.oneKickNeon)
-                                                .offset(x: 4, y: 4)
+                                                .background(Circle().fill(Color.oneKickDarkGray))
+                                                .offset(x: 2, y: 2)
                                         }
                                     }
                                 }
@@ -252,6 +258,60 @@ struct CommunitySettingsView: View {
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.right").foregroundColor(.gray)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .padding(.vertical, 5)
+                            .listRowBackground(Color.oneKickDarkGray)
+                        }
+                    }
+
+                    // --- SPIELE PRO WETTBEWERB (Teamfilter, nur Admin) ---
+                    if liveCommunity.isAdmin {
+                        Section(
+                            header: sectionHeader(LanguageManager.shared.t("teamFilter.sectionTitle")),
+                            footer: Text(LanguageManager.shared.t("teamFilter.sectionDesc"))
+                                .font(.caption).foregroundColor(.gray)
+                        ) {
+                            ForEach(liveCommunity.activeLeagues.filter { LeagueMapper.getID(for: $0) != 9999 }
+                                        .sorted { LeagueMapper.sortOrder(for: $0) < LeagueMapper.sortOrder(for: $1) },
+                                    id: \.self) { leagueName in
+                                Button(action: {
+                                    HapticManager.instance.impact(style: .light)
+                                    teamFilterLeague = TeamFilterTarget(leagueName: leagueName)
+                                }) {
+                                    HStack {
+                                        Text(leagueName).font(.headline).foregroundColor(.white).lineLimit(1)
+                                        Spacer()
+                                        Text(teamFilterSummary(liveCommunity.teamFilter?[leagueName]))
+                                            .font(.caption).foregroundColor(.oneKickNeon)
+                                        Image(systemName: "chevron.right").foregroundColor(.gray)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .padding(.vertical, 5)
+                                .listRowBackground(Color.oneKickDarkGray)
+                            }
+                        }
+                    }
+
+                    // --- SPÄTSTARTER & WERTUNG (nur Admin) ---
+                    if liveCommunity.isAdmin {
+                        Section(header: sectionHeader(LanguageManager.shared.t("latejoin.sectionTitle"))) {
+                            Button(action: {
+                                HapticManager.instance.impact(style: .medium)
+                                showLateJoin = true
+                            }) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(LanguageManager.shared.t("latejoin.title"))
+                                            .font(.headline).foregroundColor(.white)
+                                        Text(LanguageManager.shared.t("latejoin.rowDesc"))
+                                            .font(.caption).foregroundColor(.oneKickNeon)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "person.badge.clock")
+                                        .foregroundColor(.oneKickNeon)
                                 }
                                 .contentShape(Rectangle())
                             }
@@ -409,8 +469,13 @@ struct CommunitySettingsView: View {
                             // Pro-Liga-Kategorien speichern
                             var categoriesPerLeague: [String: [String]] = [:]
                             for (league, cats) in bonusCatsPerLeague {
-                                let isAllActive = cats == Set(allBonusCategories)
-                                categoriesPerLeague[league] = isAllActive ? [] : Array(cats)
+                                // Nur Kategorien speichern, die es für diesen Wettbewerb gibt (keine
+                                // Finalisten/Sieger in der Bundesliga, keine Endtabelle im Pokal).
+                                let valid = Set(bonusCategoriesForLeague(league, activeCategorySet: Set(allBonusCategories)))
+                                let cleaned = cats.intersection(valid)
+                                // Immer explizit speichern: ein leeres Feld hieße „nicht konfiguriert" und
+                                // fiele auf die globale Liste zurück (dort können Pokal-Kategorien stehen).
+                                categoriesPerLeague[league] = cleaned.isEmpty ? [noBonusCategoriesMarker] : Array(cleaned)
                             }
                             communityManager.updateBonusCategoriesPerLeague(
                                 for: liveCommunity,
@@ -443,10 +508,25 @@ struct CommunitySettingsView: View {
                 )
             }
             .sheet(isPresented: $showBonusFill) {
-                AdminBonusFillView(community: community)
+                AdminBonusFillView(community: liveCommunity)
+            }
+            .sheet(item: $teamFilterLeague) { target in
+                TeamFilterSheet(
+                    leagueName: target.leagueName,
+                    selectedTeamIds: liveCommunity.teamFilter?[target.leagueName] ?? []
+                ) { ids in
+                    Task {
+                        try? await communityManager.updateTeamFilter(
+                            for: liveCommunity, leagueName: target.leagueName, teamIds: ids)
+                    }
+                }
+            }
+            .sheet(isPresented: $showLateJoin) {
+                AdminLateJoinView(community: liveCommunity)
+                    .environmentObject(communityManager)
             }
             .sheet(isPresented: $showBonusResults) {
-                AdminBonusResultsView(community: community)
+                AdminBonusResultsView(community: liveCommunity)
             }
             .onChange(of: showTransferAdmin) { _, isShowing in
                 if isShowing { Task { await loadTransferMembers() } }
@@ -789,31 +869,35 @@ struct LeagueBonusEditView: View {
         return currentSet.contains(category)
     }
 
-    /// Nach Start (isLocked) nur die bereits aktivierten Kategorien zeigen — keine hinzufügbar.
+    /// Alle Kategorien – auch nach Start hinzufügbar. Mitglieder können neu hinzugefügte Kategorien
+    /// dann nicht mehr selbst tippen; der Admin trägt die Tipps über „Nachtragen" ein.
     private var visibleCategories: [String] {
-        let all = allBonusCategoriesForLeague(leagueName)
-        return isLocked ? all.filter { isOn($0) } : all
+        allBonusCategoriesForLeague(leagueName)
     }
+
+    @State private var showAddedAfterStartHint = false
 
     private func toggle(_ category: String) {
         HapticManager.instance.impact(style: .light)
         var updated = bonusCatsPerLeague[leagueName] ?? Set(allBonusCategories)
-        // Nach Start (isLocked): Abwählen/Entfernen erlaubt, Hinzufügen wird ignoriert.
+        var added = false
         if category == groupStageCategory {
             let allPresent = wmGroupCategories.allSatisfy { updated.contains($0) }
             if allPresent {
-                wmGroupCategories.forEach { updated.remove($0) }      // entfernen (auch gesperrt)
-            } else if !isLocked {
-                wmGroupCategories.forEach { updated.insert($0) }      // hinzufügen nur ungesperrt
-            } else { return }
+                wmGroupCategories.forEach { updated.remove($0) }
+            } else {
+                wmGroupCategories.forEach { updated.insert($0) }
+                added = true
+            }
         } else if updated.contains(category) {
-            updated.remove(category)                                  // entfernen (auch gesperrt)
-        } else if !isLocked {
-            updated.insert(category)                                  // hinzufügen nur ungesperrt
+            updated.remove(category)
         } else {
-            return
+            updated.insert(category)
+            added = true
         }
         bonusCatsPerLeague[leagueName] = updated
+        // Nach Start hinzugefügt → Mitglieder können nicht mehr selbst tippen, Admin muss nachtragen.
+        if added && isLocked { showAddedAfterStartHint = true }
     }
 
     var body: some View {
@@ -851,8 +935,6 @@ struct LeagueBonusEditView: View {
                         .contentShape(Rectangle())
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .onTapGesture { toggle(category) }
-                        // Gesperrt: aktive (abwählbare) Kategorien normal, inaktive (nicht hinzufügbar) gedimmt.
-                        .opacity(isLocked && !isOn(category) ? 0.45 : 1.0)
 
                         Divider().background(Color.white.opacity(0.06)).padding(.leading, 16)
                     }
@@ -862,6 +944,11 @@ struct LeagueBonusEditView: View {
         }
         .navigationTitle(LanguageManager.shared.t("settings.bonusTips"))
         .navigationBarTitleDisplayMode(.inline)
+        .alert(LanguageManager.shared.t("settings.addedAfterStartTitle"), isPresented: $showAddedAfterStartHint) {
+            Button(LanguageManager.shared.t("general.ok"), role: .cancel) {}
+        } message: {
+            Text(LanguageManager.shared.t("settings.addedAfterStartMsg"))
+        }
     }
 }
 
@@ -989,4 +1076,10 @@ struct ManageLeaguesView: View {
             }
         }
     }
+}
+
+/// Wettbewerb, dessen Teamfilter gerade bearbeitet wird (für `.sheet(item:)`).
+struct TeamFilterTarget: Identifiable {
+    let leagueName: String
+    var id: String { leagueName }
 }

@@ -115,7 +115,8 @@ class BetManager {
                   let away      = fsInt(d["awayGoals"]) else { continue }
             // Anzeigename kommt aus users/{uid} (memberNames); hier nur uid als Fallback.
             byId[doc.documentID] = CommunityBet(id: doc.documentID, userId: userId, displayName: userId,
-                                                fixtureId: fixtureId, homeGoals: home, awayGoals: away)
+                                                fixtureId: fixtureId, homeGoals: home, awayGoals: away,
+                                                kickoff: (d["kickoff"] as? Timestamp)?.dateValue())
         }
         return Array(byId.values)
     }

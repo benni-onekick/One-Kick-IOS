@@ -4,9 +4,10 @@
 //
 //  Berechnet Bonus-Punkte pro Kategorie anhand von Admin-Musterlösungen.
 //  Punktwerte (festgelegt vom Community-Admin):
-//    • Einzelwert-Kategorien:   10 Pkt bei exakter Übereinstimmung
-//    • Endtabelle:              5 Pkt pro korrekt getippter Position,
-//                               +25 Pkt Bonus wenn ALLE Positionen korrekt
+//    • Einzelwert-Kategorien:   10 Pkt bei Übereinstimmung. Bei Gleichstand an der Spitze enthält die
+//                               Lösung mehrere Namen (kommagetrennt) → jeder davon zählt voll.
+//    • Endtabelle:              je Mannschaft 20 Pkt bei richtigem Platz, 2 Pkt weniger pro Platz
+//                               Abweichung (1 daneben = 18, 2 = 16 …), ab 10 Plätzen 0
 //    • Finalisten tippen:       10 Pkt pro korrekt getipptem Team (max 20)
 //    • Halbfinalisten tippen:   10 Pkt pro korrekt getipptem Team (max 40)
 //
@@ -33,7 +34,10 @@ struct BonusScoringEngine {
              "Meiste Tore (Team)",
              "Meiste Gegentore",
              "Meiste Zu-Null-Spiele":
-            return user.lowercased() == correct.lowercased() ? 10 : 0
+            // Gleichstand: Lösung „A,B" → Tipp A oder B bekommt die volle Punktzahl.
+            let winners = Set(correct.components(separatedBy: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
+            return winners.contains(user.lowercased()) ? 10 : 0
 
         case "Endtabelle":
             return scoreEndtabelle(user: user, correct: correct)
@@ -65,16 +69,24 @@ struct BonusScoringEngine {
         return pts
     }
 
+    /// Pro Mannschaft: 20 Punkte minus 2 je Platz Abstand zwischen getipptem und tatsächlichem Platz
+    /// (nach oben wie unten), nie unter 0. Nicht getippte Mannschaften geben 0.
+    static func endtabellePoints(tippedPosition: Int, actualPosition: Int) -> Int {
+        max(0, 20 - 2 * abs(tippedPosition - actualPosition))
+    }
+
     private static func scoreEndtabelle(user: String, correct: String) -> Int {
         let u = user.components(separatedBy: ",")
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         let c = correct.components(separatedBy: ",")
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        var tipped: [String: Int] = [:]
+        for (i, team) in u.enumerated() where tipped[team] == nil { tipped[team] = i }
         var pts = 0
-        for (i, team) in c.enumerated() {
-            if i < u.count && u[i] == team { pts += 5 }
+        for (actual, team) in c.enumerated() {
+            guard let t = tipped[team] else { continue }
+            pts += endtabellePoints(tippedPosition: t, actualPosition: actual)
         }
-        if u == c { pts += 25 }
         return pts
     }
 

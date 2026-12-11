@@ -490,7 +490,8 @@ struct CommunityPunkteView: View {
                                 leagueName:        leagueName,
                                 enabledCategories: enabledCats,
                                 entries:           viewModel.bonusEntries,
-                                correctAnswers:    viewModel.bonusCorrectAnswers[leagueName] ?? [:]
+                                correctAnswers:    viewModel.bonusCorrectAnswers[leagueName] ?? [:],
+                                provisionalAnswers: viewModel.bonusProvisionalAnswers[leagueName] ?? [:]
                             )
                         } else {
                             BonusLeagueCard(
@@ -500,7 +501,8 @@ struct CommunityPunkteView: View {
                         }
                     }
                 }
-                Spacer(minLength: 80)
+                // Platz für die schwebende Tab-Leiste – sonst verdeckt sie die letzten Zeilen.
+                Spacer(minLength: 130)
             }
             .padding(.horizontal, 16).padding(.top, 16)
         }

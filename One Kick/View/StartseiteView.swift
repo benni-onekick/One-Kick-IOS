@@ -34,10 +34,21 @@ class StartseiteViewModel: ObservableObject {
         return d < Date().addingTimeInterval(-3 * 3600)
     }
 
+    private var tipSavedObserver: AnyCancellable?
+
     init() {
         // Letzten Stand sofort anzeigen (stale-while-revalidate über App-Neustarts) →
         // Top-Spiele/offene Tipps erscheinen instant, statt auf das (ggf. kalte) Netz zu warten.
         loadSnapshot()
+        // Jeder gespeicherte Tipp (auch übergreifend in mehrere Ligen, auch aus der Community heraus)
+        // entfernt den passenden offenen Tipp sofort – nicht erst nach dem nächsten Ladelauf.
+        tipSavedObserver = NotificationCenter.default.publisher(for: .tipSaved)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in
+                guard let cid = note.userInfo?["communityId"] as? String,
+                      let fid = note.userInfo?["fixtureId"] as? Int else { return }
+                self?.removeOpenTip(fixtureId: fid, communityId: cid)
+            }
     }
 
     // MARK: - Disk-Snapshot (überlebt App-Neustarts)
@@ -240,7 +251,16 @@ class StartseiteViewModel: ObservableObject {
     }
 
     func removeTip(_ tip: OpenTipItem) {
-        openTips.removeAll { $0.id == tip.id }
+        removeOpenTip(fixtureId: tip.match.fixture.id, communityId: tip.community.id ?? "")
+    }
+
+    private func removeOpenTip(fixtureId: Int, communityId: String) {
+        let before = allOpenTips.count
+        allOpenTips.removeAll { $0.match.fixture.id == fixtureId && $0.community.id == communityId }
+        openTips.removeAll { $0.match.fixture.id == fixtureId && $0.community.id == communityId }
+        guard allOpenTips.count != before else { return }
+        openTips = Array(allOpenTips.prefix(2))
+        persistSnapshot()
     }
 
     private func loadOpenTips(communities: [CommunityModel], preloaded: [Int: [MatchData]]) async {
@@ -272,6 +292,7 @@ class StartseiteViewModel: ObservableObject {
                 guard let matches = preloaded[leagueID] else { continue }
                 for match in matches where !tipped.contains(match.fixture.id) {
                     if isStaleUpcoming(match) { continue }   // vergangene „NS"-Reste nicht als offenen Tipp zeigen
+                    guard community.includes(match, leagueName: leagueName) else { continue }   // Teamfilter
                     let key = "\(match.fixture.id)_\(cid)"
                     guard seen.insert(key).inserted else { continue }
                     var displayName = leagueName

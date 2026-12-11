@@ -65,10 +65,15 @@ struct AdminBonusFillView: View {
 
     @State private var members: [(userId: String, displayName: String)] = []
     @State private var isLoading = true
+    /// 0 = erst Mitglied wählen, 1 = erst Wettbewerb wählen.
+    @State private var mode = 0
 
     private let bonusManager = BonusBetManager()
 
-    private var activeLeagues: [String] { community.activeLeagues.sorted() }
+    private var activeLeagues: [String] {
+        community.activeLeagues.filter { LeagueMapper.getID(for: $0) != 9999 }
+            .sorted { LeagueMapper.sortOrder(for: $0) < LeagueMapper.sortOrder(for: $1) }
+    }
     private var activeCategorySet: Set<String> {
         // Admin-View: globaler Fallback (alle Kategorien sichtbar)
         community.globalBonusCats
@@ -94,25 +99,39 @@ struct AdminBonusFillView: View {
                     }
                 } else {
                     List {
-                        Section(header: Text(LanguageManager.shared.t("adminBonus.selectMember"))
-                            .foregroundColor(.gray).font(.caption).bold()) {
-                            ForEach(members, id: \.userId) { member in
-                                NavigationLink(destination: MemberBonusEditView(
-                                    community:         community,
-                                    memberId:          member.userId,
-                                    memberDisplayName: member.displayName,
-                                    activeLeagues:     activeLeagues,
-                                    activeCategorySet: activeCategorySet
-                                )) {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(member.displayName)
-                                            .font(.subheadline).foregroundColor(.white)
-                                        Text(LanguageManager.shared.t("adminBonus.fillTitle"))
-                                            .font(.caption).foregroundColor(.oneKickNeon)
-                                    }
-                                    .padding(.vertical, 4)
+                        Picker("", selection: $mode) {
+                            Text(LanguageManager.shared.t("adminBonus.byMember")).tag(0)
+                            Text(LanguageManager.shared.t("adminBonus.byCompetition")).tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+
+                        if mode == 0 {
+                            Section(header: Text(LanguageManager.shared.t("adminBonus.selectMember"))
+                                .foregroundColor(.gray).font(.caption).bold()) {
+                                ForEach(members, id: \.userId) { member in
+                                    memberLink(member, leagues: activeLeagues,
+                                               subtitle: LanguageManager.shared.t("adminBonus.fillTitle"))
                                 }
-                                .listRowBackground(Color.oneKickDarkGray)
+                            }
+                        } else {
+                            ForEach(activeLeagues, id: \.self) { league in
+                                Section(header: Text(league).foregroundColor(.gray).font(.caption).bold()) {
+                                    let cats = bonusCategoriesForLeague(league,
+                                                                        activeCategorySet: community.activeBonusCats(for: league))
+                                        .filter { !$0.hasPrefix("WM Gruppe") }
+                                    if cats.isEmpty {
+                                        Text(LanguageManager.shared.t("bonusCard.noCategories"))
+                                            .font(.caption).foregroundColor(.gray)
+                                            .listRowBackground(Color.oneKickDarkGray)
+                                    } else {
+                                        ForEach(members, id: \.userId) { member in
+                                            memberLink(member, leagues: [league],
+                                                       subtitle: cats.map { localizedBonusCategory($0) }.joined(separator: ", "))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -128,6 +147,26 @@ struct AdminBonusFillView: View {
             }
         }
         .task { await loadMembers() }
+    }
+
+    private func memberLink(_ member: (userId: String, displayName: String),
+                            leagues: [String], subtitle: String) -> some View {
+        NavigationLink(destination: MemberBonusEditView(
+            community:         community,
+            memberId:          member.userId,
+            memberDisplayName: member.displayName,
+            activeLeagues:     leagues,
+            activeCategorySet: activeCategorySet
+        )) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(member.displayName)
+                    .font(.subheadline).foregroundColor(.white)
+                Text(subtitle)
+                    .font(.caption).foregroundColor(.oneKickNeon).lineLimit(1)
+            }
+            .padding(.vertical, 4)
+        }
+        .listRowBackground(Color.oneKickDarkGray)
     }
 
     private func loadMembers() async {
@@ -206,6 +245,30 @@ struct MemberBonusEditView: View {
 
     private var shortName: String { memberDisplayName }
 
+    /// Bereits vollständig getippte Kategorie: Antwort anzeigen, nicht editierbar.
+    private func completedRow(league: String, category: String) -> some View {
+        let parts = existingParts("\(league)|\(category)").map { localizedTeamName($0) }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(localizedBonusCategory(category))
+                    .font(.subheadline).bold().foregroundColor(.white)
+                Spacer()
+                Image(systemName: "checkmark.seal.fill").foregroundColor(.oneKickNeon)
+                Text(LanguageManager.shared.t("adminBonus.alreadyTipped"))
+                    .font(.caption2).foregroundColor(.gray)
+            }
+            Text(isFullRanking(category)
+                 ? parts.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                 : parts.joined(separator: ", "))
+                .font(.caption).foregroundColor(.oneKickNeon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .background(Color.oneKickDarkGray.opacity(0.3))
+        .cornerRadius(14)
+        .padding(.horizontal)
+    }
+
     /// Kategorien einer Liga, die noch unvollständig (oder leer) sind.
     private func incompleteCategories(for league: String) -> [String] {
         categories(for: league).filter { existingParts("\(league)|\($0)").count < slotCount($0) }
@@ -250,26 +313,33 @@ struct MemberBonusEditView: View {
                         .cornerRadius(14)
                         .padding(.horizontal)
 
-                        // Ligen + Kategorien — nur unvollständige/leere; bereits getippte Slots gesperrt
-                        let leaguesWithGaps = activeLeagues.filter { !incompleteCategories(for: $0).isEmpty }
+                        // Alle aktiven Kategorien je Wettbewerb. Offene sind antippbar, bereits getippte
+                        // werden mit Antwort angezeigt, aber nicht überschrieben (Tipp des Mitglieds bleibt).
+                        let leaguesWithCategories = activeLeagues.filter { !categories(for: $0).isEmpty }
 
-                        if leaguesWithGaps.isEmpty {
+                        if leaguesWithCategories.isEmpty {
                             VStack(spacing: 10) {
-                                Image(systemName: "checkmark.seal.fill")
-                                    .font(.system(size: 40)).foregroundColor(.oneKickNeon)
-                                Text(LanguageManager.shared.t("adminBonus.nothingToFill"))
+                                Image(systemName: "star.slash")
+                                    .font(.system(size: 40)).foregroundColor(.gray)
+                                Text(LanguageManager.shared.t("bonusCard.noCategories"))
                                     .font(.headline).foregroundColor(.white)
-                                Text(LanguageManager.shared.t("adminBonus.allTipped"))
+                                Text(LanguageManager.shared.t("adminBonus.enableInSettings"))
                                     .font(.caption).foregroundColor(.gray)
                                     .multilineTextAlignment(.center).padding(.horizontal, 32)
                             }
                             .padding(.top, 30)
                         } else {
-                            ForEach(leaguesWithGaps, id: \.self) { league in
+                            ForEach(leaguesWithCategories, id: \.self) { league in
                                 VStack(alignment: .leading, spacing: 10) {
                                     Text(league)
                                         .font(.headline).bold().foregroundColor(.white)
                                         .padding(.horizontal)
+
+                                    ForEach(categories(for: league).filter {
+                                        !incompleteCategories(for: league).contains($0)
+                                    }, id: \.self) { category in
+                                        completedRow(league: league, category: category)
+                                    }
 
                                     ForEach(incompleteCategories(for: league), id: \.self) { category in
                                         let key   = "\(league)|\(category)"

@@ -8,6 +8,7 @@ import SwiftUI
 struct OneKickHeader: View {
     var onProfile: (() -> Void)?
     @ObservedObject private var userSettings = UserSettings.shared
+    @ObservedObject private var badgeSystem = BadgeSystem.shared
 
     var body: some View {
         HStack {
@@ -31,10 +32,32 @@ struct OneKickHeader: View {
                             .foregroundColor(.white)
                     }
                 }
+                .overlay(alignment: .topTrailing) {
+                    if badgeSystem.unseenCount > 0 {
+                        UnseenCountBadge(count: badgeSystem.unseenCount)
+                            .offset(x: 6, y: -6)
+                    }
+                }
+                .task { await badgeSystem.loadIfNeeded() }
             }
         }
         .padding(.horizontal)
         .padding(.top, 12)
         .padding(.bottom, 6)
+    }
+}
+
+/// Rote Zahl für neue, noch nicht angesehene Badges.
+struct UnseenCountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundColor(.white)
+            .padding(.horizontal, count > 9 ? 5 : 0)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(Capsule().fill(Color.red))
+            .overlay(Capsule().stroke(Color.oneKickBlack, lineWidth: 2))
     }
 }

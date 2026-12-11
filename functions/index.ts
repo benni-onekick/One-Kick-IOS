@@ -588,6 +588,8 @@ async function scoreOneCommunity(
   if (!cSnap.exists) return;
   const cData = cSnap.data() ?? {};
   const activeLeagues: string[] = Array.isArray(cData.activeLeagues) ? cData.activeLeagues : [];
+  // „Wertung ab" (Admin): Tipps auf Spiele mit Anpfiff davor zählen für niemanden.
+  const scoringStartMs = kickoffMs(cData.scoringStartAt);
 
   // Gültige aktive Ligen (virtuelle "Relegation" 9999 + Unbekannte auslassen).
   const validLeagues = activeLeagues.filter((name) => {
@@ -658,6 +660,7 @@ async function scoreOneCommunity(
     seedPerLeague(uid);
 
     if (!isCurrentSeasonBet(d.kickoff)) continue; // frische Saison: nur Tipps ab Saisonstart werten
+    if (scoringStartMs !== null && (kickoffMs(d.kickoff) ?? 0) < scoringStartMs) continue;
     const fid = toInt(d.fixtureId);
     const h = toInt(d.homeGoals);
     const a = toInt(d.awayGoals);
@@ -814,6 +817,31 @@ export const recomputeCommunityScore = functions
     }
   });
 
+// Admin ändert „Wertung ab" (scoringStartAt) → genau diese Community sofort neu scoren. allowLower,
+// weil ein späterer Wertungsstart Punkte bewusst senkt (der normale „nie senken"-Schutz würde das blocken).
+// Nur Admins dürfen das Community-Dokument ändern (Firestore-Regel), daher keine weitere Prüfung nötig.
+export const onCommunityScoringChanged = functions
+  .region(REGION)
+  .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 120, memory: "512MB" })
+  .firestore.document("communities/{communityId}")
+  .onUpdate(async (change) => {
+    const before = kickoffMs(change.before.data()?.scoringStartAt);
+    const after = kickoffMs(change.after.data()?.scoringStartAt);
+    if (before === after) return null;
+    const apiKey = process.env.API_FOOTBALL_KEY ?? "";
+    const resultsByLeague = new Map<number, Map<number, { h: number; a: number }>>();
+    const resultsFor: ResultsFor = async (leagueId) => {
+      let m = resultsByLeague.get(leagueId);
+      if (!m) {
+        m = await fetchFinishedResults(leagueId, seasonFor(leagueId), apiKey);
+        resultsByLeague.set(leagueId, m);
+      }
+      return m;
+    };
+    await scoreOneCommunity(change.after.ref, resultsFor, apiKey, true);
+    return null;
+  });
+
 // ─────────────────────────────────────────────────────────────────────────────
 // BONUS – Automatische Ableitung der korrekten Bonus-Antworten
 // Leitet die korrekten Saison-/Turnier-Ergebnisse aus API-Football ab und schreibt
@@ -945,12 +973,23 @@ async function fetchStandingsRows(leagueId: number, season: number, apiKey: stri
   return rows;
 }
 
-async function fetchTopName(
+// Alle Spieler mit dem Spitzenwert (bei Gleichstand mehrere), bereits auf die Tipp-Schreibweise gemappt.
+async function fetchTopNames(
   kind: "topscorers" | "topassists", leagueId: number, season: number, apiKey: string
 ): Promise<string | null> {
   const data = await apiGet(`/players/${kind}?league=${leagueId}&season=${season}`, apiKey);
-  const name = data?.response?.[0]?.player?.name;
-  return typeof name === "string" && name ? name : null;
+  const rows: any[] = Array.isArray(data?.response) ? data.response : [];
+  const value = (r: any): number => {
+    const g = r?.statistics?.[0]?.goals ?? {};
+    return Number((kind === "topscorers" ? g.total : g.assists) ?? 0);
+  };
+  if (rows.length === 0) return null;
+  const best = value(rows[0]);
+  const names = rows
+    .filter((r) => value(r) === best)
+    .map((r) => (typeof r?.player?.name === "string" ? mapPlayer(leagueId, r.player.name) : null))
+    .filter((n): n is string => !!n);
+  return names.length > 0 ? [...new Set(names)].join(",") : null;
 }
 
 async function fetchDetailedFixtures(leagueId: number, season: number, apiKey: string): Promise<DetFix[]> {
@@ -984,30 +1023,42 @@ function winnerOf(f: DetFix): string {
   return "";
 }
 
+// Gleichstand an der Spitze → ALLE Führenden kommagetrennt. Wer einen davon getippt hat, bekommt
+// die volle Punktzahl (BonusScoringEngine prüft „Tipp ∈ Liste").
 function maxByStanding(rows: StandRow[], sel: (r: StandRow) => number): string | null {
-  let best: string | null = null;
-  let bv = -1;
-  for (const r of rows) { const v = sel(r); if (v > bv) { bv = v; best = r.teamName; } }
-  return best;
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(r.teamName, sel(r));
+  return maxOf(m);
 }
 
 function maxOf(m: Map<string, number>): string | null {
-  let best: string | null = null;
   let bv = -1;
-  for (const [k, v] of m) if (v > bv) { bv = v; best = k; }
-  return best;
+  for (const v of m.values()) bv = Math.max(bv, v);
+  if (bv < 0) return null;
+  const top = [...m].filter(([, v]) => v === bv).map(([k]) => k);
+  return top.length > 0 ? top.join(",") : null;
 }
 
 // Leitet für EINE Liga die korrekten Antworten für die benötigten Kategorien ab.
+interface DerivedAnswers {
+  /// Endgültige Antworten (nur bei Wettbewerbsende bzw. gespielter Runde) → fließen in die Punkte.
+  final: Map<string, string>;
+  /// Zwischenstand „wenn jetzt Schluss wäre" → nur Vorschau im Bonus-Reiter, zählt nicht.
+  provisional: Map<string, string>;
+}
+
 async function deriveForLeague(
   leagueName: string, leagueId: number, season: number, need: Set<string>, apiKey: string
-): Promise<Map<string, string>> {
+): Promise<DerivedAnswers> {
   const out = new Map<string, string>();
+  const prov = new Map<string, string>();
+  const result: DerivedAnswers = { final: out, provisional: prov };
   const wants = (c: string) => need.has(c);
   const wantsGroup = [...need].some(c => c.startsWith("WM Gruppe "));
 
   const fixtures = await fetchDetailedFixtures(leagueId, season, apiKey);
-  if (fixtures.length === 0) return out;
+  if (fixtures.length === 0) return result;
+  const anyFinished = fixtures.some(f => f.finished);
 
   const maxMd = getMaxMatchday(leagueName);
   const isFinalRound = (r: string) => /final/i.test(r) && !/(semi|quarter|3rd|third|round of|1\/)/i.test(r);
@@ -1026,15 +1077,17 @@ async function deriveForLeague(
   const needStandings = wants("Endtabelle") || wants("Meiste Tore (Team)")
     || wants("Meiste Gegentore") || wantsGroup;
   let standings: StandRow[] = [];
-  if (needStandings) standings = await fetchStandingsRows(leagueId, season, apiKey);
+  if (needStandings && anyFinished) standings = await fetchStandingsRows(leagueId, season, apiKey);
 
-  // Endtabelle (Liga, Endstand).
-  if (wants("Endtabelle") && leagueFinished && standings.length > 0) {
-    out.set("Endtabelle", [...standings].sort((a, b) => a.rank - b.rank).map(r => r.teamName).join(","));
+  // Endtabelle (Liga). Zwischenstand = aktuelle Tabelle.
+  if (wants("Endtabelle") && standings.length > 0) {
+    const table = [...standings].sort((a, b) => a.rank - b.rank).map(r => r.teamName).join(",");
+    prov.set("Endtabelle", table);
+    if (leagueFinished) out.set("Endtabelle", table);
   }
 
-  // WM-Gruppen (nur WM, erst bei Turnierende).
-  if (wantsGroup && leagueId === WM_LEAGUE_ID && finalFinished && standings.length > 0) {
+  // WM-Gruppen. Zwischenstand = aktuelle Gruppentabellen.
+  if (wantsGroup && leagueId === WM_LEAGUE_ID && standings.length > 0) {
     const byGroup = new Map<string, StandRow[]>();
     for (const r of standings) {
       const letter = (r.group ?? "").trim().split(/\s+/).pop() ?? "";
@@ -1045,11 +1098,14 @@ async function deriveForLeague(
     }
     for (const [L, rs] of byGroup) {
       const cat = `WM Gruppe ${L}`;
-      if (wants(cat)) out.set(cat, rs.sort((a, b) => a.rank - b.rank).map(r => r.teamName).join(","));
+      if (!wants(cat)) continue;
+      const table = rs.sort((a, b) => a.rank - b.rank).map(r => r.teamName).join(",");
+      prov.set(cat, table);
+      if (finalFinished) out.set(cat, table);
     }
   }
 
-  // Sieger / Finalisten (Finale gespielt).
+  // Sieger / Finalisten (Finale gespielt) – endgültig, daher auch als Zwischenstand.
   if (finalFinished) {
     const f = finalsDone[finalsDone.length - 1];
     if (wants("Finalisten tippen") && f.homeName && f.awayName) {
@@ -1065,6 +1121,10 @@ async function deriveForLeague(
     const teams = new Set<string>();
     for (const f of semisDone) { if (f.homeName) teams.add(f.homeName); if (f.awayName) teams.add(f.awayName); }
     if (teams.size > 0) out.set("Halbfinalisten tippen", [...teams].join(","));
+  }
+  for (const cat of ["Sieger tippen", "Finalisten tippen", "Halbfinalisten tippen"]) {
+    const v = out.get(cat);
+    if (v) prov.set(cat, v);
   }
 
   // Team-Aggregate aus beendeten Fixtures (Fallback für Pokale ohne Tabelle + Zu-Null).
@@ -1085,35 +1145,68 @@ async function deriveForLeague(
     }
   }
 
-  if (competitionOver) {
+  // Saison-Aggregate: Zwischenstand sobald gespielt wird, endgültig erst bei Wettbewerbsende.
+  if (anyFinished) {
+    const setBoth = (cat: string, v: string | null) => {
+      if (!v) return;
+      prov.set(cat, v);
+      if (competitionOver) out.set(cat, v);
+    };
     if (wants("Meiste Tore (Team)")) {
-      const v = standings.length > 0 ? maxByStanding(standings, r => r.gf) : maxOf(gf);
-      if (v) out.set("Meiste Tore (Team)", v);
+      setBoth("Meiste Tore (Team)", standings.length > 0 ? maxByStanding(standings, r => r.gf) : maxOf(gf));
     }
     if (wants("Meiste Gegentore")) {
-      const v = standings.length > 0 ? maxByStanding(standings, r => r.ga) : maxOf(ga);
-      if (v) out.set("Meiste Gegentore", v);
+      setBoth("Meiste Gegentore", standings.length > 0 ? maxByStanding(standings, r => r.ga) : maxOf(ga));
     }
     if (wants("Meiste Zu-Null-Spiele")) {
-      const v = maxOf(cs);
-      if (v) out.set("Meiste Zu-Null-Spiele", v);
+      setBoth("Meiste Zu-Null-Spiele", maxOf(cs));
     }
     if (wants("Torschützenkönig")) {
-      const name = await fetchTopName("topscorers", leagueId, season, apiKey);
-      const mapped = name ? mapPlayer(leagueId, name) : null;
-      if (mapped) out.set("Torschützenkönig", mapped);
+      setBoth("Torschützenkönig", await fetchTopNames("topscorers", leagueId, season, apiKey));
     }
     if (wants("Meiste Vorlagen")) {
-      const name = await fetchTopName("topassists", leagueId, season, apiKey);
-      const mapped = name ? mapPlayer(leagueId, name) : null;
-      if (mapped) out.set("Meiste Vorlagen", mapped);
+      setBoth("Meiste Vorlagen", await fetchTopNames("topassists", leagueId, season, apiKey));
     }
   }
 
-  return out;
+  return result;
 }
 
-async function runBonusDerivation(): Promise<void> {
+/// Liga-IDs, in denen seit dem letzten Lauf ein Spiel zu Ende gegangen ist. 2 API-Calls (heute + gestern,
+/// alle Ligen in einer Antwort). null = alles neu rechnen (erster Lauf oder letzter Volllauf > 24 h her).
+async function leaguesWithNewlyFinishedMatches(apiKey: string): Promise<Set<number> | null> {
+  const stateRef = db.collection("system").doc("bonusDerivation");
+  const state = (await stateRef.get()).data() ?? {};
+  const seen = new Set<number>(Array.isArray(state.seenFinished) ? state.seenFinished : []);
+  const lastFull = typeof state.lastFullRunMs === "number" ? state.lastFullRunMs : 0;
+
+  const day = (offsetDays: number) =>
+    new Date(Date.now() + offsetDays * 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  const finishedNow = new Map<number, number>(); // fixtureId → leagueId
+  for (const d of [day(-1), day(0)]) {
+    const data = await apiGet(`/fixtures?date=${d}&timezone=Europe/Berlin`, apiKey);
+    for (const f of data?.response ?? []) {
+      if (["FT", "AET", "PEN"].includes(f?.fixture?.status?.short)) {
+        finishedNow.set(f.fixture.id, f.league.id);
+      }
+    }
+  }
+
+  const fullRunDue = Date.now() - lastFull > 24 * 3600 * 1000;
+  const changed = new Set<number>();
+  for (const [fid, lid] of finishedNow) if (!seen.has(fid)) changed.add(lid);
+
+  await stateRef.set({
+    seenFinished: [...finishedNow.keys()],
+    ...(fullRunDue ? { lastFullRunMs: Date.now() } : {}),
+    lastRunMs: Date.now(),
+  }, { merge: true });
+
+  return fullRunDue ? null : changed;
+}
+
+/// onlyLeagueIds: nur diese Ligen neu ableiten (null = alle).
+async function runBonusDerivation(onlyLeagueIds: Set<number> | null = null): Promise<void> {
   const apiKey = process.env.API_FOOTBALL_KEY ?? "";
 
   // Pass 1: Communities lesen, gewünschte (ableitbare) Kategorien je Liga sammeln.
@@ -1156,12 +1249,19 @@ async function runBonusDerivation(): Promise<void> {
   const derivedByLeague = new Map<string, Map<string, string>>();
   let first = true;
   for (const [leagueName, need] of neededByLeague) {
+    const lid = COMMUNITY_LEAGUE_ID[leagueName];
+    if (onlyLeagueIds && !onlyLeagueIds.has(lid)) continue;
     if (!first) await new Promise((r) => setTimeout(r, 300));
     first = false;
-    const lid = COMMUNITY_LEAGUE_ID[leagueName];
-    const derived = await deriveForLeague(leagueName, lid, seasonFor(lid), need, apiKey);
+    const { final: derived, provisional } = await deriveForLeague(leagueName, lid, seasonFor(lid), need, apiKey);
     if (derived.size > 0) derivedByLeague.set(leagueName, derived);
-    console.log(`recomputeBonusCorrectAnswers "${leagueName}": ${[...derived.keys()].join(" | ") || "(nichts – Wettbewerb nicht beendet)"}`);
+    // Zwischenstand global je Wettbewerb (gleich für alle Communities) – nur Vorschau im Bonus-Reiter.
+    // Vollständig überschreiben (kein merge), damit veraltete Kategorien verschwinden.
+    await db.collection("bonusProvisional").doc(leagueName).set({
+      answers: Object.fromEntries(provisional),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log(`recomputeBonusCorrectAnswers "${leagueName}": final=${[...derived.keys()].join(" | ") || "–"} provisional=${provisional.size}`);
   }
 
   // Pass 3: pro Community schreiben (nur gewünschte ∩ abgeleitete Kategorien).
@@ -1195,10 +1295,18 @@ async function runBonusDerivation(): Promise<void> {
 export const recomputeBonusCorrectAnswers = functions
   .region(REGION)
   .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
-  .pubsub.schedule("every 6 hours")
+  // Stündlich, aber nur Wettbewerbe mit seit dem letzten Lauf beendeten Spielen (+ 1× täglich alles).
+  // An spielfreien Tagen kostet ein Lauf nur 2 API-Calls.
+  .pubsub.schedule("every 60 minutes")
   .timeZone("Europe/Berlin")
   .onRun(async () => {
-    await runBonusDerivation();
+    const apiKey = process.env.API_FOOTBALL_KEY ?? "";
+    const only = await leaguesWithNewlyFinishedMatches(apiKey);
+    if (only && only.size === 0) {
+      console.log("recomputeBonusCorrectAnswers: keine neu beendeten Spiele – nichts zu tun");
+      return null;
+    }
+    await runBonusDerivation(only);
     return null;
   });
 

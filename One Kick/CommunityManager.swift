@@ -61,6 +61,18 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
     /// Community-Profilbild als base64-kodiertes JPEG. nil = kein Bild gesetzt.
     var photoBase64: String?
 
+    /// Nur Spiele dieser Mannschaften tippen: Wettbewerbsname → Team-IDs. Fehlt/leer = alle Spiele.
+    var teamFilter: [String: [Int]]?
+
+    /// Beitrittszeitpunkt pro Mitglied (uid → Datum). Erst seit 1.20 erfasst.
+    var memberJoinedAt: [String: Date]?
+
+    /// Vom Admin vergebene Ausgleichspunkte für Spätstarter (uid → Punkte).
+    var pointAdjustments: [String: Int]?
+
+    /// „Wertung ab": Tipps auf Spiele mit Anpfiff davor zählen für niemanden. nil = ganze Saison.
+    var scoringStartAt: Date?
+
     init(
         id: String? = nil,
         adminId: String? = nil,
@@ -73,7 +85,8 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
         inviteCode: String? = nil,
         createdAt: Date = Date(),
         selectedMatchIds: [String: [Int]]? = nil,
-        photoBase64: String? = nil
+        photoBase64: String? = nil,
+        teamFilter: [String: [Int]]? = nil
     ) {
         self.id = id
         self.adminId = adminId
@@ -87,6 +100,7 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
         self.createdAt = createdAt
         self.selectedMatchIds = selectedMatchIds
         self.photoBase64 = photoBase64
+        self.teamFilter = teamFilter
     }
 
     // MARK: Computed Properties (Drop-in-Ersatz für die alten Felder)
@@ -137,6 +151,36 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
 
     /// Rückwärtskompatibler Alias – bedeutet jetzt "Owner".
     var isCreatedByUser: Bool { isOwner }
+
+    // MARK: Teamfilter & Wertung
+
+    /// Ausgewählte Team-IDs eines Wettbewerbs; leer = alle Spiele.
+    func filteredTeamIds(for leagueName: String) -> Set<Int> {
+        Set(teamFilter?[leagueName] ?? [])
+    }
+
+    /// Soll dieses Spiel in der Community getippt/angezeigt werden? Ohne Filter immer; mit Filter,
+    /// sobald Heim- ODER Auswärtsteam ausgewählt ist.
+    func includes(_ match: MatchData, leagueName: String) -> Bool {
+        let ids = filteredTeamIds(for: leagueName)
+        guard !ids.isEmpty else { return true }
+        return ids.contains(match.teams.home.id) || ids.contains(match.teams.away.id)
+    }
+
+    /// Wie `includes(_:leagueName:)`, Wettbewerb über die Liga-ID des Spiels bestimmt.
+    func includes(_ match: MatchData) -> Bool {
+        guard let teamFilter, !teamFilter.isEmpty else { return true }
+        guard let name = activeLeagues.first(where: { LeagueMapper.getID(for: $0) == match.league.id }) else {
+            return true
+        }
+        return includes(match, leagueName: name)
+    }
+
+    /// Zählt ein Tipp auf ein Spiel mit diesem Anpfiff für die Wertung? (siehe `scoringStartAt`)
+    func countsForScoring(kickoff: Date?) -> Bool {
+        guard let start = scoringStartAt, let kickoff else { return true }
+        return kickoff >= start
+    }
 }
 
 // ============================================================
@@ -293,6 +337,8 @@ class CommunityManager: ObservableObject {
         name: String,
         activeLeagues: Set<String>,
         activeBonusCategories: [String]? = nil,
+        activeBonusCategoriesPerLeague: [String: [String]]? = nil,
+        teamFilter: [String: [Int]]? = nil,
         completion: ((Result<CommunityModel, Error>) -> Void)? = nil
     ) {
         guard let userId = Auth.auth().currentUser?.uid else {
@@ -312,8 +358,10 @@ class CommunityManager: ObservableObject {
             memberIds: [userId],
             activeLeagues: activeLeagues,
             activeBonusCategories: activeBonusCategories,
+            activeBonusCategoriesPerLeague: activeBonusCategoriesPerLeague,
             inviteCode: Self.generateInviteCode(),
-            createdAt: Date()
+            createdAt: Date(),
+            teamFilter: teamFilter
         )
 
         do {
@@ -344,7 +392,9 @@ class CommunityManager: ObservableObject {
         createCommunity(
             name: community.name,
             activeLeagues: community.activeLeagues,
-            activeBonusCategories: community.activeBonusCategories
+            activeBonusCategories: community.activeBonusCategories,
+            activeBonusCategoriesPerLeague: community.activeBonusCategoriesPerLeague,
+            teamFilter: community.teamFilter
         ) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -358,6 +408,37 @@ class CommunityManager: ObservableObject {
     }
 
     /// Aktive Wettbewerbe einer Liga ändern. Nur Admins dürfen das.
+    // MARK: - Teamfilter, Ausgleich & Wertungsstart (nur Admin)
+
+    private func adminDocument(_ community: CommunityModel) throws -> DocumentReference {
+        guard let userId = Auth.auth().currentUser?.uid else { throw CommunityError.notAuthenticated }
+        guard community.isAdmin(userId) else { throw CommunityError.notAdmin }
+        guard let id = community.id else { throw CommunityError.missingId }
+        return db.collection("communities").document(id)
+    }
+
+    /// Leere Auswahl entfernt den Filter → wieder alle Spiele.
+    func updateTeamFilter(for community: CommunityModel, leagueName: String, teamIds: [Int]) async throws {
+        // FieldPath statt "teamFilter.<Name>": Wettbewerbsnamen enthalten Punkte („1. Bundesliga").
+        try await adminDocument(community).updateData([
+            FieldPath(["teamFilter", leagueName]): teamIds.isEmpty ? FieldValue.delete() : teamIds
+        ])
+    }
+
+    /// 0 entfernt den Ausgleich.
+    func setPointAdjustment(for community: CommunityModel, userId: String, points: Int) async throws {
+        try await adminDocument(community).updateData([
+            FieldPath(["pointAdjustments", userId]): points == 0 ? FieldValue.delete() : points
+        ])
+    }
+
+    /// nil = Wertung wieder ab Saisonbeginn. Der Server wertet die Community danach automatisch neu.
+    func setScoringStart(for community: CommunityModel, date: Date?) async throws {
+        try await adminDocument(community).updateData([
+            "scoringStartAt": date.map { Timestamp(date: $0) } ?? FieldValue.delete()
+        ])
+    }
+
     func updateActiveLeagues(
         for community: CommunityModel,
         newLeagues: Set<String>,
@@ -547,7 +628,8 @@ class CommunityManager: ObservableObject {
                 userInfo: [NSLocalizedDescriptionKey: "Du bist bereits Mitglied dieser Tipprunde."])
         }
         try await db.collection("communities").document(doc.documentID).updateData([
-            "memberIds": FieldValue.arrayUnion([userId])
+            "memberIds": FieldValue.arrayUnion([userId]),
+            "memberJoinedAt.\(userId)": FieldValue.serverTimestamp()
         ])
         AppEvent.communityJoin()
     }

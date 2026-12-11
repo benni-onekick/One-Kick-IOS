@@ -44,9 +44,9 @@ struct ProfileView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         profileHeader
-                        badgesSection
-                        profilSection
                         tippingSection
+                        profilSection
+                        badgesSection
                         settingsSection
                         legalSection
                         logoutButton
@@ -193,14 +193,19 @@ struct ProfileView: View {
                     placeholder: lm.t("profile.badges.noneSelected")
                 )
                 Button(action: {
+                    HapticManager.instance.impact(style: .light)
                     selectedBadgeIds = badgeSystem.selectedBadgeIds
                     showBadgePicker = true
+                    badgeSystem.markAllSeen()
                 }) {
                     HStack {
                         Image(systemName: "medal.fill").foregroundColor(.oneKickNeon)
                         Text(badgeSystem.earnedBadgeIds.isEmpty ? lm.t("profile.badges.unlock") : lm.t("profile.badges.edit"))
                             .font(.subheadline).foregroundColor(.white)
                         Spacer()
+                        if badgeSystem.unseenCount > 0 {
+                            UnseenCountBadge(count: badgeSystem.unseenCount)
+                        }
                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundColor(.gray)
                     }
                     .padding(14)

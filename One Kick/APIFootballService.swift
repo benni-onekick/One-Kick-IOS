@@ -809,13 +809,15 @@ class APIFootballService {
     func fetchMatchesByDateRange(for leagueID: Int, from: String, to: String) async -> [MatchData] {
         let cacheKey = "\(leagueID)|\(from)|\(to)"
 
-        // 1. In-Memory (schnellste Schicht)
-        if let c = Self.dateRangeCache[cacheKey], Date().timeIntervalSince(c.date) < Self.dateRangeCacheTTL {
+        // 1. In-Memory (schnellste Schicht). Enthält der Eintrag ein laufendes oder ein schon
+        // angepfiffenes, aber noch als „NS" gespeichertes Spiel, ist er für Live-Punkte veraltet → neu laden.
+        if let c = Self.dateRangeCache[cacheKey], Date().timeIntervalSince(c.date) < Self.dateRangeCacheTTL,
+           !Self.hasInProgressMatch(c.matches) {
             return c.matches
         }
 
         // 2. Disk-Cache (überlebt App-Neustarts)
-        if let cached = readDiskCache(key: cacheKey) {
+        if let cached = readDiskCache(key: cacheKey), !Self.hasInProgressMatch(cached) {
             Self.dateRangeCache[cacheKey] = (cached, Date())
             return cached
         }
@@ -851,6 +853,21 @@ class APIFootballService {
         }
         // Unvollständig & kein Stale-Fallback: Teildaten zurückgeben, aber NICHT cachen → Retry beim nächsten Aufruf.
         return all
+    }
+
+    /// true, wenn ein Spiel läuft oder laut Anstoßzeit schon laufen müsste (Status noch NS/TBD).
+    /// Solche Cache-Einträge sind für Live-Punkte/Live-Stände nicht verwendbar.
+    static func hasInProgressMatch(_ matches: [MatchData]) -> Bool {
+        let live: Set<String> = ["1H", "2H", "HT", "ET", "BT", "P", "LIVE", "SUSP", "INT"]
+        let iso = ISO8601DateFormatter()
+        let now = Date()
+        return matches.contains { m in
+            let s = m.fixture.status.short
+            if live.contains(s) { return true }
+            guard s == "NS" || s == "TBD", let kickoff = iso.date(from: m.fixture.date) else { return false }
+            // Nach 3 h greift ohnehin die Stale-Erkennung in readDiskCache.
+            return kickoff <= now && now.timeIntervalSince(kickoff) < 3 * 3600
+        }
     }
 
     // MARK: - Disk-Cache Hilfsfunktionen

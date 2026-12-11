@@ -13,7 +13,10 @@ struct CreateCommunityView: View {
     @State private var groupName: String = ""
     @State private var groupStake: String = ""
     @State private var selectedLeagues: Set<String> = []
-    @State private var selectedBonusCategories: Set<String> = []
+    /// Bonus-Kategorien pro Wettbewerb (nur die zum Wettbewerb passenden, siehe `bonusCategoriesForLeague`).
+    @State private var bonusPerLeague: [String: Set<String>] = [:]
+    @State private var teamFilter: [String: [Int]] = [:]
+    @State private var teamFilterLeague: TeamFilterTarget? = nil
 
     @State private var showLeagueSelection = false
     @State private var showBonusSelection = false
@@ -37,11 +40,13 @@ struct CreateCommunityView: View {
                     groupName: $groupName,
                     groupStake: $groupStake,
                     selectedLeagues: $selectedLeagues,
-                    selectedBonusCategories: $selectedBonusCategories,
+                    selectedBonusCategories: .constant(Set(selectedLeagues.flatMap { bonusCategories(for: $0) })),
+                    teamFilter: $teamFilter,
                     communityLogo: $communityLogo,
                     onLogoTap: { showImageSourceDialog = true },
                     onLeaguesTap: { showLeagueSelection = true },
-                    onBonusCategoriesTap: { showBonusSelection = true }
+                    onBonusCategoriesTap: { showBonusSelection = true },
+                    onTeamFilterTap: { teamFilterLeague = TeamFilterTarget(leagueName: $0) }
                 )
 
                 // Fester Button am unteren Rand – bleibt hinter der Tastatur statt mit hochzurutschen
@@ -114,7 +119,13 @@ struct CreateCommunityView: View {
                 LeagueSelectionSheet(selectedLeagues: $selectedLeagues)
             }
             .sheet(isPresented: $showBonusSelection) {
-                BonusCategorySelectionSheet(selected: $selectedBonusCategories)
+                CreateBonusPerLeagueSheet(leagues: selectedLeagues, bonusPerLeague: $bonusPerLeague)
+            }
+            .sheet(item: $teamFilterLeague) { target in
+                TeamFilterSheet(leagueName: target.leagueName,
+                                selectedTeamIds: teamFilter[target.leagueName] ?? []) { ids in
+                    teamFilter[target.leagueName] = ids.isEmpty ? nil : ids
+                }
             }
         }
     }
@@ -125,16 +136,29 @@ struct CreateCommunityView: View {
 
     func createCommunity() {
         HapticManager.instance.notification(type: .success)
-        // Default: alle Bonus-Kategorien AUSSER WM-Gruppenphase (die muss der Admin bewusst aktivieren).
-        let bonusCategories: [String] = selectedBonusCategories.isEmpty
-            ? Array(Set(allBonusCategories).subtracting(wmGroupCategories))
-            : Array(selectedBonusCategories)
+        // Globaler Fallback (für später hinzugefügte Wettbewerbe): alle außer WM-Gruppenphase.
+        let globalFallback = Array(Set(allBonusCategories).subtracting(wmGroupCategories))
+        // Pro Wettbewerb immer explizit speichern (leer = bewusst keine Kategorie).
+        var perLeague: [String: [String]] = [:]
+        for league in selectedLeagues {
+            let cats = bonusCategories(for: league)
+            perLeague[league] = cats.isEmpty ? [noBonusCategoriesMarker] : Array(cats)
+        }
+        // Nur Filter für tatsächlich gewählte Wettbewerbe übernehmen (abgewählte nachträglich verwerfen).
+        let filter = teamFilter.filter { selectedLeagues.contains($0.key) && !$0.value.isEmpty }
         let newCommunity = CommunityModel(
             name: groupName,
             activeLeagues: selectedLeagues,
-            activeBonusCategories: bonusCategories
+            activeBonusCategories: globalFallback,
+            activeBonusCategoriesPerLeague: perLeague,
+            teamFilter: filter.isEmpty ? nil : filter
         )
         onCreate(newCommunity)
+    }
+
+    /// Gewählte Kategorien eines Wettbewerbs; ohne eigene Auswahl der Standard (alle passenden außer WM-Gruppen).
+    private func bonusCategories(for league: String) -> Set<String> {
+        bonusPerLeague[league] ?? CreateBonusPerLeagueSheet.defaultCategories(for: league)
     }
 
     func handleFileImport(result: Result<[URL], Error>) {

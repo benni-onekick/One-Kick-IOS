@@ -197,18 +197,24 @@ struct CommunityRowCard: View {
     private var unread: Int { unreadMgr.unread[community.id ?? ""] ?? 0 }
     private var rank: Int? { rankStore.ranks[community.id ?? ""]?.rank }
     var body: some View {
+        // Gleicher Kachel-Stil wie „Meine Tipps" (CommunitySelectionView): oneKickDarkGray + feiner Rand.
         HStack {
-            AvatarView(displayName: community.name, photoBase64: community.photoBase64, size: 45)
-            VStack(alignment: .leading) {
-                Text(community.name).bold().foregroundColor(.white)
-                Text("\(community.members) \(LanguageManager.shared.t("community.tipper"))").font(.caption).foregroundColor(.gray)
+            AvatarView(displayName: community.name, photoBase64: community.photoBase64, size: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(community.name)
+                    .font(.headline).foregroundColor(.white)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                Text("\(community.members) \(LanguageManager.shared.t("community.tipper"))")
+                    .font(.caption).foregroundColor(.gray)
             }
             Spacer()
             Text(rank.map { "\($0)." } ?? "–").font(.title3).fontWeight(.black).foregroundColor(.white)
+            Image(systemName: "chevron.right").foregroundColor(.gray)
         }
-        .padding(16)
-        .background(Color(UIColor.systemGray6).opacity(0.12))
-        .cornerRadius(18)
+        .padding()
+        .background(Color.oneKickDarkGray)
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.05), lineWidth: 1))
         .overlay(alignment: .topLeading) {
             if unread > 0 {
                 ChatUnreadBadge(count: unread).offset(x: -7, y: -7)

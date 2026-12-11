@@ -22,6 +22,21 @@ class GlobalPollViewModel: ObservableObject {
     }
 
     @Published var polls: [String: CommunityPoll] = [:]  // pollId → poll
+    /// Lokal gemerkte, bereits angesehene Umfragen (für die rote Zahl am Reiter „Abstimmung").
+    @Published private(set) var seenPollIds: Set<String> = []
+
+    private var seenKey: String { "seenGlobalPolls_v1_\(Auth.auth().currentUser?.uid ?? "anon")" }
+
+    /// Aktive Umfragen, die man weder angesehen noch beantwortet hat.
+    var unseenCount: Int {
+        let uid = Auth.auth().currentUser?.uid ?? ""
+        return activePolls.filter { !seenPollIds.contains($0.id) && $0.votes[uid] == nil }.count
+    }
+
+    func markAllSeen() {
+        seenPollIds.formUnion(activePolls.map(\.id))
+        UserDefaults.standard.set(Array(seenPollIds), forKey: seenKey)
+    }
 
     private var listener: ListenerRegistration?
     private let db = Firestore.firestore()
@@ -34,6 +49,7 @@ class GlobalPollViewModel: ObservableObject {
     }
 
     func startListening() {
+        seenPollIds = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
         listener?.remove()
         listener = db.collection("globalPolls")
             .order(by: "createdAt", descending: true)

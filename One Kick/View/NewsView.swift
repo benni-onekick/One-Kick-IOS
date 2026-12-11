@@ -12,7 +12,7 @@ struct NewsView: View {
     @EnvironmentObject var communityManager: CommunityManager
     @EnvironmentObject var lm: LanguageManager
     @State private var showProfileSheet = false
-    @State private var selectedTab: NewsTab = .polls
+    @State private var selectedTab: NewsTab = .news
     @State private var favoritesOnly = false
     @StateObject private var pollVM = GlobalPollViewModel()
     @State private var showCreatePoll = false
@@ -25,9 +25,10 @@ struct NewsView: View {
     private let injuryService = APIFootballService()
 
     enum NewsTab: String, CaseIterable {
-        case polls = "Abstimmung"
+        // Reihenfolge = Reiter-Reihenfolge: News zuerst (Standard), Abstimmung ganz hinten.
         case news = "News"
         case transfers = "Transfers"
+        case polls = "Abstimmung"
         case injuries = "Injuries"
 
         var localizedLabel: String {
@@ -144,7 +145,12 @@ struct NewsView: View {
             .onAppear { pollVM.startListening() }
             .task { await loadNews() }
             .onChange(of: favoritesOnly) { Task { await reloadCurrent() } }
+            .onChange(of: pollVM.activePolls.count) {
+                // Neue Umfrage, während man den Reiter offen hat → gilt als gesehen.
+                if selectedTab == .polls { pollVM.markAllSeen() }
+            }
             .onChange(of: selectedTab) {
+                if selectedTab == .polls { pollVM.markAllSeen() }
                 Task {
                     if selectedTab == .transfers && !hasLoadedTransfers {
                         await reloadTransfers()
@@ -173,6 +179,12 @@ struct NewsView: View {
                         .padding(.vertical, 9)
                         .background(selectedTab == tab ? Color.oneKickNeon : Color.oneKickDarkGray.opacity(0.6))
                         .cornerRadius(22)
+                        .overlay(alignment: .topTrailing) {
+                            if tab == .polls && selectedTab != .polls && pollVM.unseenCount > 0 {
+                                UnseenCountBadge(count: pollVM.unseenCount)
+                                    .offset(x: 4, y: -6)
+                            }
+                        }
                 }
             }
         }

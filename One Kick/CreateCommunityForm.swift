@@ -15,12 +15,14 @@ struct CreateCommunityForm: View {
     @Binding var groupStake: String
     @Binding var selectedLeagues: Set<String>
     @Binding var selectedBonusCategories: Set<String>
+    @Binding var teamFilter: [String: [Int]]
     @Binding var communityLogo: UIImage?
 
     // Aktionen: Was passiert beim Tippen?
     var onLogoTap: () -> Void
     var onLeaguesTap: () -> Void
     var onBonusCategoriesTap: () -> Void
+    var onTeamFilterTap: (String) -> Void
 
     @ObservedObject private var lm = LanguageManager.shared
 
@@ -112,6 +114,47 @@ struct CreateCommunityForm: View {
                     }
                 }
                 
+                // 3b. SPIELE PRO WETTBEWERB (optional: nur bestimmte Mannschaften)
+                let filterableLeagues = selectedLeagues
+                    .filter { LeagueMapper.getID(for: $0) != 9999 }
+                    .sorted { LeagueMapper.sortOrder(for: $0) < LeagueMapper.sortOrder(for: $1) }
+                if !filterableLeagues.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(lm.t("teamFilter.createTitle"))
+                            .font(.caption).foregroundColor(.gray)
+                            .padding(.leading, 4)
+
+                        VStack(spacing: 0) {
+                            ForEach(filterableLeagues, id: \.self) { leagueName in
+                                Button(action: {
+                                    HapticManager.instance.impact(style: .light)
+                                    onTeamFilterTap(leagueName)
+                                }) {
+                                    HStack {
+                                        Text(leagueName).font(.subheadline).foregroundColor(.white).lineLimit(1)
+                                        Spacer()
+                                        Text(teamFilterSummary(teamFilter[leagueName]))
+                                            .font(.caption).foregroundColor(.oneKickNeon)
+                                        Image(systemName: "chevron.right").foregroundColor(.gray)
+                                    }
+                                    .padding()
+                                    .contentShape(Rectangle())
+                                }
+                                if leagueName != filterableLeagues.last {
+                                    Divider().background(Color.white.opacity(0.06)).padding(.leading, 16)
+                                }
+                            }
+                        }
+                        .background(Color.oneKickDarkGray)
+                        .cornerRadius(12)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.1), lineWidth: 1))
+
+                        Text(lm.t("teamFilter.sectionDesc"))
+                            .font(.caption2).foregroundColor(.gray)
+                            .padding(.leading, 4)
+                    }
+                }
+
                 // 4. BONUS-TIPPS WÄHLEN
                 VStack(alignment: .leading, spacing: 8) {
                     Text(lm.t("createForm.bonusTips"))
