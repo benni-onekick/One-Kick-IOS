@@ -3,8 +3,9 @@
 //  One Kick
 //
 //  Geführtes Onboarding nach der Erst-Registrierung:
-//  Schritt 1 – Lieblingsligen & -teams (FavoriteSettingsView), Schritt 2 – Tipp-Erinnerungszeiten.
-//  Danach completeOnboarding() → ContentView („Loslegen").
+//  Schritt 1 – Lieblingsligen & -teams (FavoriteSettingsView), Schritt 2 – Tipp-Erinnerungszeiten,
+//  Schritt 3 – So funktioniert ONE Kick (Communities, Globale Community, Bonustipps, übergreifendes
+//  Tippen inkl. Schalter, Fairness, Live, Punkte, Feedback). Danach completeOnboarding() → „Loslegen".
 //
 
 import SwiftUI
@@ -18,6 +19,9 @@ struct OnboardingFlowView: View {
     @State private var step = 0
     @State private var selectedMinutes: Set<Int> = ReminderInterval.load()
     @State private var isFinishing = false
+    @ObservedObject private var userSettings = UserSettings.shared
+    /// Für neue Nutzer standardmäßig an – wer in mehreren Runden ist, muss so nicht mehrfach tippen.
+    @State private var didPresetCrossTipping = false
 
     var body: some View {
         ZStack {
@@ -169,10 +173,23 @@ struct OnboardingFlowView: View {
                     featureCard(icon: "person.3.fill",
                                 title: lm.t("welcome.howto.communities.title"),
                                 text: lm.t("welcome.howto.communities.text"))
+                    featureCard(icon: "globe.europe.africa.fill",
+                                title: lm.t("welcome.howto.global.title"),
+                                text: lm.t("welcome.howto.global.text"))
+                    featureCard(icon: "star.fill",
+                                title: lm.t("welcome.howto.bonus.title"),
+                                text: lm.t("welcome.howto.bonus.text"))
+                    crossTippingCard
+                    featureCard(icon: "lock.fill",
+                                title: lm.t("welcome.howto.fair.title"),
+                                text: lm.t("welcome.howto.fair.text"))
                     featureCard(icon: "dot.radiowaves.left.and.right",
                                 title: lm.t("welcome.howto.live.title"),
                                 text: lm.t("welcome.howto.live.text"))
                     pointsCard
+                    featureCard(icon: "bubble.left.and.bubble.right.fill",
+                                title: lm.t("welcome.howto.feedback.title"),
+                                text: lm.t("welcome.howto.feedback.text"))
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -204,6 +221,41 @@ struct OnboardingFlowView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
+        }
+    }
+
+    /// Übergreifendes Tippen direkt im Einstieg einstellbar (für neue Nutzer vorausgewählt).
+    private var crossTippingCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
+                ZStack {
+                    Circle().fill(Color.oneKickNeon.opacity(0.15)).frame(width: 44, height: 44)
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 18)).foregroundColor(.oneKickNeon)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(lm.t("welcome.howto.cross.title"))
+                        .font(.headline).foregroundColor(.white)
+                    Text(lm.t("welcome.howto.cross.text"))
+                        .font(.subheadline).foregroundColor(.gray)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            Toggle(isOn: $userSettings.crossCommunityTipping) {
+                Text(lm.t("welcome.howto.cross.toggle"))
+                    .font(.subheadline.bold()).foregroundColor(.white)
+            }
+            .tint(.oneKickNeon)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.oneKickDarkGray).cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.oneKickNeon.opacity(0.25), lineWidth: 1))
+        .onAppear {
+            guard !didPresetCrossTipping else { return }
+            didPresetCrossTipping = true
+            userSettings.crossCommunityTipping = true
         }
     }
 

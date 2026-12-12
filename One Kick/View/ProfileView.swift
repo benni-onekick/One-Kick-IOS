@@ -328,6 +328,11 @@ struct ProfileView: View {
                     rowContent(title: "Punkte-Erklärung", icon: "info.circle.fill")
                 }
                 .buttonStyle(.plain)
+                rowDivider
+                NavigationLink(destination: FeedbackView()) {
+                    rowContent(title: lm.t("feedback.title"), icon: "bubble.left.and.bubble.right.fill")
+                }
+                .buttonStyle(.plain)
             }
             .background(Color.oneKickDarkGray)
             .cornerRadius(16)

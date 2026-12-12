@@ -19,6 +19,7 @@ struct CreateBonusPerLeagueSheet: View {
     static func defaultCategories(for league: String) -> Set<String> {
         Set(bonusCategoriesForLeague(league, activeCategorySet: Set(allBonusCategories)))
             .subtracting(wmGroupCategories)
+            .subtracting([leaguePhaseTableCategory])
     }
 
     private var sortedLeagues: [String] {

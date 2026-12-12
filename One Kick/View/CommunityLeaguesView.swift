@@ -56,8 +56,10 @@ struct LeagueMapper {
         // FRAUENFUSSBALL
         case "1. Frauen-Bundesliga":        return 82
         case "Frauen Champions League":     return 525
-        case "Frauen WM":                   return 6
-        case "Frauen EM":                   return 1191
+        // API-Football: 8 = „World Cup - Women", 743 = „UEFA Championship - Women".
+        // (Früher fälschlich 6 = Afrika-Cup der Männer und 1191 = UEFA Europa Cup der Frauen-Vereine.)
+        case "Frauen WM":                   return 8
+        case "Frauen EM":                   return 743
 
         // SONSTIGES
         case "Relegation":                  return 9999
@@ -127,8 +129,8 @@ struct LeagueMapper {
         case 960:  return "EM Qualifikation"
         case 82:   return "Frauen-Bundesliga"
         case 525:  return "Frauen Champions League"
-        case 6:    return "Frauen WM"
-        case 1191: return "Frauen EM"
+        case 8:    return "Frauen WM"
+        case 743:  return "Frauen EM"
         case 9999: return "Relegation"
         default:   return nil
         }
@@ -139,6 +141,9 @@ struct LeagueMapper {
         switch leagueID {
         case 253: return 2026  // MLS (Kalenderjahr; ab Jan 2027 → 2027)
         case 1:   return 2026  // Weltmeisterschaft 2026
+        case 4:   return 2028  // Männer-EM 2028 (API-Football führt sie noch nicht → bis dahin leer)
+        case 8:   return 2027  // Frauen-WM 2027 (Brasilien)
+        case 743: return 2025  // Frauen-EM 2025 (nächste 2029 – sobald API-Football sie führt, umstellen)
         default:  return APIConfig.currentSeason
         }
     }

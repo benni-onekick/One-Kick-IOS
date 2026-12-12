@@ -629,6 +629,7 @@ struct FinalistPickerSheet: View {
         switch count {
         case 1:  return "Sieger"
         case 2:  return "Finalisten"
+        case 8:  return localizedBonusCategory(leaguePhaseTop8Category)
         default: return "Halbfinalisten"
         }
     }
@@ -666,6 +667,7 @@ struct FinalistPickerSheet: View {
                 ForEach(0..<count, id: \.self) { i in
                     let label = count == 1 ? "Sieger"
                               : count == 2 ? "Finalist \(i + 1)"
+                              : count == 8 ? String(format: LanguageManager.shared.t("bonus.placeX"), i + 1)
                               : "Halbfinalist \(i + 1)"
                     HStack {
                         Text(label).foregroundColor(.white)

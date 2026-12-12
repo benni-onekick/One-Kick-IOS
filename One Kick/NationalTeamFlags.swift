@@ -16,7 +16,7 @@ func flagEmoji(_ isoCode: String) -> String {
 }
 
 /// Liga-IDs bei denen Nationalflaggen angezeigt werden sollen
-let nationalTeamLeagueIDs: Set<Int> = [1, 4, 5, 6, 32, 960, 1191]
+let nationalTeamLeagueIDs: Set<Int> = [1, 4, 5, 8, 32, 743, 960]
 
 /// API-Football Teamname → ISO-2-Buchstaben-Code
 let nationalTeamCodes: [String: String] = [
@@ -385,6 +385,12 @@ func localizedTeamName(_ apiName: String) -> String {
 /// API-Rundenname → lokalisierter Anzeigename (WM/EM/KO-Runden), je nach eingestellter Sprache.
 func localizedRoundName(_ round: String) -> String {
     let lang = LanguageManager.shared.currentLanguage
+
+    // Liga-Spieltag „Regular Season - 15" → nur die Nummer (der Navigator zeigt „SPIELTAG" darüber).
+    if round.lowercased().hasPrefix("regular season"),
+       let num = round.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap({ Int($0) }).last {
+        return "\(num)"
+    }
 
     // Gruppenphase (ggf. mit Rundennummer)
     if round.lowercased().hasPrefix("group stage") {

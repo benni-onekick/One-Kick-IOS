@@ -491,7 +491,10 @@ struct CommunityPunkteView: View {
                                 enabledCategories: enabledCats,
                                 entries:           viewModel.bonusEntries,
                                 correctAnswers:    viewModel.bonusCorrectAnswers[leagueName] ?? [:],
-                                provisionalAnswers: viewModel.bonusProvisionalAnswers[leagueName] ?? [:]
+                                provisionalAnswers: viewModel.bonusProvisionalAnswers[leagueName] ?? [:],
+                                correctPodium:     viewModel.bonusCorrectPodium[leagueName] ?? [:],
+                                provisionalPodium: viewModel.bonusProvisionalPodium[leagueName] ?? [:],
+                                legacyScoring:     viewModel.bonusLegacyLeagues.contains(leagueName)
                             )
                         } else {
                             BonusLeagueCard(

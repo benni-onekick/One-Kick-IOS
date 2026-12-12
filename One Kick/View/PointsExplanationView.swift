@@ -96,12 +96,14 @@ struct PointsExplanationView: View {
                         Text(LanguageManager.shared.t("pointsExpl.bonus"))
                             .font(.system(size: 11, weight: .bold)).foregroundColor(.gray).tracking(0.5)
                         VStack(alignment: .leading, spacing: 8) {
-                            bonusLine("Sieger tippen", "20 Punkte")
-                            bonusLine("Finalisten / Halbfinalisten", "10 Punkte pro richtigem Team")
-                            bonusLine("Einzel-Kategorien (Torschützenkönig, …)", "10 Punkte")
+                            bonusLine("Sieger tippen", "50 Punkte")
+                            bonusLine("Finalisten / Halbfinalisten", "20 Punkte pro richtigem Team")
+                            bonusLine("Einzel-Kategorien (Torschützenkönig, …)", "Platz 1: 30 · Platz 2: 20 · Platz 3: 10")
                             bonusLine("Endtabelle", "Pro Team 20 Punkte, 2 weniger je Platz daneben (ab 10 Plätzen 0)")
+                            bonusLine("Ligaphase Top 8 (CL/EL/ECL)", "Wie Endtabelle, nur für Teams, die wirklich Top 8 werden")
+                            bonusLine("Ligaphase Tabelle (CL/EL/ECL)", "Wie Endtabelle, alle 36 Plätze")
                             bonusLine("Gleichstand an der Spitze", "Jeder der Führenden zählt voll")
-                            bonusLine("Gruppenphase Tabelle", "2 Punkte pro richtig platzierter Nation")
+                            bonusLine("Gruppen (WM/EM)", "10 Punkte richtiger Platz, 5 Punkte ein Platz daneben")
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -28,6 +28,12 @@ class StartseiteViewModel: ObservableObject {
     /// Veraltetes NS/TBD-Spiel? API-Football liefert gelegentlich alte Fixtures, die nie beendet
     /// wurden, weiter mit Status „NS" — die erscheinen sonst als „offene Tipps" für Spiele, die längst
     /// hätten stattfinden müssen. Anpfiff > 3 h in der Vergangenheit ⇒ nicht mehr anzeigen.
+    /// Beendetes Spiel, dessen Anpfiff mehr als 6 h zurückliegt → nicht mehr als „Top Spiel" anzeigen.
+    private func isOldFinished(_ match: MatchData) -> Bool {
+        guard let d = Self.iso.date(from: match.fixture.date) else { return false }
+        return d < Date().addingTimeInterval(-6 * 3600)
+    }
+
     private func isStaleUpcoming(_ match: MatchData) -> Bool {
         guard ["NS", "TBD"].contains(match.fixture.status.short) else { return false }
         guard let d = Self.iso.date(from: match.fixture.date) else { return false }
@@ -76,7 +82,8 @@ class StartseiteViewModel: ObservableObject {
     private func loadSnapshot() {
         guard let data = try? Data(contentsOf: Self.snapshotURL),
               let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
-        topMatches  = snap.topMatches
+        // Gespeicherte Top-Spiele ohne längst vergangene Partien (Snapshot kann von gestern sein).
+        topMatches  = snap.topMatches.filter { !isStaleUpcoming($0) && !isOldFinished($0) }
         // Snapshot ist evtl. Stunden alt: veraltete „NS"-Spiele rausfiltern und chronologisch sortieren,
         // damit der sofort sichtbare Cache nie vergangene/falsch sortierte Tipps zeigt.
         let tips = snap.allOpenTips
@@ -97,6 +104,8 @@ class StartseiteViewModel: ObservableObject {
         if let data = try? JSONEncoder().encode(snap) {
             try? data.write(to: Self.snapshotURL)
         }
+        // Gleicher Stand für die Widgets (offene Tipps).
+        WidgetSnapshotWriter.shared.updateOpenTips(allOpenTips)
     }
 
     /// `extraLeagueNames`: Ligen der globalen Community — damit Nutzer ohne eigene Liga Top-Spiele sehen.
@@ -210,6 +219,9 @@ class StartseiteViewModel: ObservableObject {
         // UI sofort nach Phase 3 aktualisieren (ohne auf Phase 4 zu warten)
         tipsPreloaded[9999] = relegationPool.filter { ["NS", "TBD"].contains($0.fixture.status.short) }
         loadLiveMatches(preloaded: fullPreloaded)
+        // Widget „Laufende Spiele": deine Tipps für die Spiele des Tages bereitlegen.
+        let widgetMatches = fullPreloaded.values.flatMap { $0 }
+        Task { await WidgetSnapshotWriter.shared.updateLiveTips(communities: communities, matches: widgetMatches) }
         // Offene Tipps und Top-Spiele nebenläufig laden (unabhängige Datenquellen) → beide erscheinen
         // früher. Beide Fetches sind durch das globale RequestGate gedeckelt, kein Rate-Limit-Risiko.
         async let openTipsTask: Void = loadOpenTips(communities: communities, preloaded: tipsPreloaded)

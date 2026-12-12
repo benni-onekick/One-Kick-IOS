@@ -37,6 +37,11 @@ class CommunityPunkteViewModel: ObservableObject {
     @Published var bonusCorrectAnswers: [String: [String: String]] = [:]
     /// Zwischenstand „wenn jetzt Schluss wäre" je Wettbewerb → nur Vorschau im Bonus-Reiter.
     @Published var bonusProvisionalAnswers: [String: [String: String]] = [:]
+    /// Plätze 1–3 je Wettbewerb und Kategorie („1:A;2:B;3:C") – endgültig bzw. Zwischenstand.
+    @Published var bonusCorrectPodium: [String: [String: String]] = [:]
+    @Published var bonusProvisionalPodium: [String: [String: String]] = [:]
+    /// Wettbewerbe, die vor der Regeländerung ausgewertet wurden → alte Punktwerte (nicht rückwirkend).
+    @Published var bonusLegacyLeagues: Set<String> = []
 
     private let db  = Firestore.firestore()
     private let api = APIFootballService()
@@ -133,16 +138,21 @@ class CommunityPunkteViewModel: ObservableObject {
 
         // Zwischenstand je Wettbewerb (global) – nur Vorschau, fließt nicht in die Punkte.
         var provisional: [String: [String: String]] = [:]
-        await withTaskGroup(of: (String, [String: String]?).self) { group in
+        var provisionalPodium: [String: [String: String]] = [:]
+        await withTaskGroup(of: (String, [String: String]?, [String: String]?).self) { group in
             for name in leagueNames where LeagueMapper.getID(for: name) != 9999 {
                 group.addTask {
-                    let doc = try? await self.db.collection("bonusProvisional").document(name).getDocument()
-                    return (name, doc?.data()?["answers"] as? [String: String])
+                    let data = (try? await self.db.collection("bonusProvisional").document(name).getDocument())?.data()
+                    return (name, data?["answers"] as? [String: String], data?["podium"] as? [String: String])
                 }
             }
-            for await (name, answers) in group { if let answers { provisional[name] = answers } }
+            for await (name, answers, podium) in group {
+                if let answers { provisional[name] = answers }
+                if let podium { provisionalPodium[name] = podium }
+            }
         }
         bonusProvisionalAnswers = provisional
+        bonusProvisionalPodium = provisionalPodium
 
         async let betsSnap    = db.collection("communities").document(communityId)
             .collection("bonusBets").getDocuments()
@@ -170,11 +180,19 @@ class CommunityPunkteViewModel: ObservableObject {
 
         if let snap = results {
             var correct: [String: [String: String]] = [:]
+            var podium: [String: [String: String]] = [:]
+            var legacy = Set<String>()
             for doc in snap.documents {
-                guard let answers = doc.data()["answers"] as? [String: String] else { continue }
+                let data = doc.data()
+                guard let answers = data["answers"] as? [String: String] else { continue }
                 correct[doc.documentID] = answers
+                if let p = data["podium"] as? [String: String] { podium[doc.documentID] = p }
+                // Ohne `season` = Auswertung vor der Regeländerung → alte Punktwerte.
+                if data["season"] == nil { legacy.insert(doc.documentID) }
             }
             bonusCorrectAnswers = correct
+            bonusCorrectPodium = podium
+            bonusLegacyLeagues = legacy
             // Server-autoritativ: Ligen mit abgeleiteten Antworten sind beendet → Auswertungs-Ansicht
             // (BonusAnswerCard) statt editierbarer Karte, unabhängig vom client-lokalen Lock/Cold-Start.
             bonusLockedLeagues.formUnion(correct.filter { !$0.value.isEmpty }.keys)
@@ -772,7 +790,9 @@ class CommunityPunkteViewModel: ObservableObject {
                 let ua = userAnswers["\(leagueName)|\(cat)"] ?? ""
                 let ca = correct[cat] ?? ""
                 guard !ua.isEmpty, !ca.isEmpty else { continue }
-                sum += BonusScoringEngine.score(userAnswer: ua, correctAnswer: ca, category: cat)
+                sum += BonusScoringEngine.score(userAnswer: ua, correctAnswer: ca, category: cat,
+                                                podium: bonusCorrectPodium[leagueName]?[cat],
+                                                legacy: bonusLegacyLeagues.contains(leagueName))
             }
             if sum != 0 { out[leagueName] = sum }
         }

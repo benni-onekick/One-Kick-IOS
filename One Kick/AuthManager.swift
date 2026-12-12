@@ -152,6 +152,7 @@ class AuthManager: ObservableObject {
     // MARK: - Abmelden
     func signOut() {
         try? Auth.auth().signOut()
+        Task { @MainActor in WidgetSnapshotWriter.shared.clear() }
     }
 
     // MARK: - Account löschen

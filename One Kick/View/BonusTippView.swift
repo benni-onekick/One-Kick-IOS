@@ -452,7 +452,18 @@ struct BonusTippView: View {
                         )
                     }
                 }
-            case "Endtabelle":
+            case leaguePhaseTop8Category:
+                LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                    FinalistPickerSheet(
+                        leagueName:    sheet.leagueName,
+                        category:      sheet.category,
+                        count:         8,
+                        teams:         t,
+                        currentAnswer: vm.answers[key] ?? "",
+                        onSave:        { vm.setAndSave(key, $0.joined(separator: ",")) }
+                    )
+                }
+            case "Endtabelle", leaguePhaseTableCategory:
                 LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
                     TableRankingSheet(
                         leagueName:    sheet.leagueName,

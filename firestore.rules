@@ -55,6 +55,36 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ANONYMES FEEDBACK – jeder eingeloggte Nutzer darf schreiben (beliebig oft), aber OHNE Personenbezug:
+    // nur die erlaubten Felder, keine userId. Lesen/Löschen nur der Entwickler.
+    match /feedback/{id} {
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['category', 'text', 'appVersion', 'language', 'createdAt'])
+                    && request.resource.data.category in ['wish', 'improvement', 'bug', 'other']
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 2000
+                    && request.resource.data.createdAt == request.time;
+      allow read, delete: if request.auth != null
+                    && request.auth.token.email == "benni.diedrich@gmail.com";
+      allow update: if false;
+    }
+
+    // LIVE ACTIVITIES – Push-Token je laufender Live Activity; nur der eigene Nutzer schreibt/liest.
+    // Die Cloud Function `updateLiveActivities` liest alle per Admin-SDK.
+    match /liveActivities/{id} {
+      allow create, update: if request.auth != null
+                            && request.resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null
+                          && resource.data.userId == request.auth.uid;
+    }
+
+    // LIVE-STÄNDE (Widget „Laufende Spiele") – öffentliche Spielstände, nur der Server schreibt.
+    match /liveScores/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // APP-KONFIG (Update-Gate) – jeder liest (auch vor Login), nur der Entwickler schreibt.
     match /config/{doc} {
       allow read: if true;

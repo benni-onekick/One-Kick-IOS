@@ -27,6 +27,8 @@ let allBonusCategories: [String] = [
     "Meiste Gegentore",
     "Endtabelle",
     "Meiste Zu-Null-Spiele",
+    "Ligaphase Top 8",
+    "Ligaphase Tabelle",
     "WM Gruppe A", "WM Gruppe B", "WM Gruppe C", "WM Gruppe D",
     "WM Gruppe E", "WM Gruppe F", "WM Gruppe G", "WM Gruppe H",
     "WM Gruppe I", "WM Gruppe J", "WM Gruppe K", "WM Gruppe L"
@@ -36,6 +38,17 @@ let allBonusCategories: [String] = [
 /// ist (ein leeres Array bedeutet „nicht konfiguriert" → globaler Fallback).
 let noBonusCategoriesMarker = "__none__"
 
+/// Wettbewerbe mit 36er-Ligaphase vor der K.-o.-Runde → zusätzliche Kategorien „Ligaphase Top 8/Tabelle".
+let leaguePhaseLeagueNames: Set<String> = ["Champions League", "Europa League", "Conference League"]
+let leaguePhaseTop8Category = "Ligaphase Top 8"
+let leaguePhaseTableCategory = "Ligaphase Tabelle"
+
+/// Kategorien, deren Antwort eine geordnete Tabelle ist (nummeriert anzeigen, Abstandswertung).
+func isRankingCategory(_ category: String) -> Bool {
+    category == "Endtabelle" || category == leaguePhaseTop8Category
+        || category == leaguePhaseTableCategory || category.hasPrefix("WM Gruppe")
+}
+
 let koLeagueNames: Set<String> = [
     "Champions League", "Europa League", "Conference League",
     "DFB-Pokal", "FA Cup", "Copa del Rey", "Coppa Italia", "Coupe de France",
@@ -44,12 +57,12 @@ let koLeagueNames: Set<String> = [
     "Frauen Champions League", "Frauen WM", "Frauen EM"
 ]
 
-/// Echte Nationalmannschafts-Wettbewerbe. Nur deren Spieler-Bonus (Torschützenkönig/„Meiste Vorlagen")
-/// nutzt die feste WM/EM-Namensliste (`wmAllPlayerNames`). Alle anderen (Klub-)Wettbewerbe — inkl.
-/// Champions/Europa/Conference League, Pokale, Frauen CL — nutzen den Zwei-Schritt-Picker (Team → Kader).
+/// Männer-Nationalmannschafts-Wettbewerbe, deren Spieler-Bonus (Torschützenkönig/„Meiste Vorlagen") die
+/// feste Kaderliste der Männer-WM (`wmAllPlayerNames`) nutzt. Alle anderen — inkl. Frauen-WM/-EM (deren
+/// Kader stehen nicht in dieser Liste) und Klub-Wettbewerbe — nutzen den Zwei-Schritt-Picker (Team → Kader).
 let nationalTeamLeagueNames: Set<String> = [
     "Weltmeisterschaft", "Europameisterschaft", "Nations League",
-    "WM Qualifikation", "EM Qualifikation", "Frauen WM", "Frauen EM"
+    "WM Qualifikation", "EM Qualifikation"
 ]
 
 /// Konsolidierte Anzeige-Kategorie für die 12 WM-Gruppen im Admin-Editor.
@@ -74,6 +87,8 @@ func localizedBonusCategory(_ id: String) -> String {
     case "Meiste Gegentore":         return lm.t("bonus.cat.mostConceded")
     case "Endtabelle":               return lm.t("bonus.cat.finalTable")
     case "Meiste Zu-Null-Spiele":    return lm.t("bonus.cat.mostCleanSheets")
+    case "Ligaphase Top 8":          return lm.t("bonus.cat.leaguePhaseTop8")
+    case "Ligaphase Tabelle":        return lm.t("bonus.cat.leaguePhaseTable")
     default:                         return id
     }
 }
@@ -91,6 +106,7 @@ func allBonusCategoriesForLeague(_ leagueName: String) -> [String] {
         : ["Torschützenkönig", "Meiste Vorlagen", "Meiste Tore (Team)",
            "Meiste Gegentore", "Endtabelle"]
     cats += ["Meiste Zu-Null-Spiele"]
+    if leaguePhaseLeagueNames.contains(leagueName) { cats += [leaguePhaseTop8Category, leaguePhaseTableCategory] }
     if leagueName == "Weltmeisterschaft" { cats += [groupStageCategory] }
     return cats
 }
@@ -103,6 +119,7 @@ func bonusCategoriesForLeague(_ leagueName: String, activeCategorySet: Set<Strin
            "Meiste Tore (Team)", "Meiste Gegentore"]
         : ["Torschützenkönig", "Meiste Vorlagen", "Meiste Tore (Team)", "Meiste Gegentore", "Endtabelle"]
     cats += ["Meiste Zu-Null-Spiele"]
+    if leaguePhaseLeagueNames.contains(leagueName) { cats += [leaguePhaseTop8Category, leaguePhaseTableCategory] }
     if leagueName == "Weltmeisterschaft" {
         cats += wmGroupNames.map { "WM \($0)" }
     }
@@ -136,6 +153,10 @@ struct BonusLeagueCard: View {
             result.append(("tablecells",            "Endtabelle",     .blue.opacity(0.8)))
         }
         result.append(("shield.lefthalf.filled",    "Meiste Zu-Null-Spiele",    .teal))
+        if leaguePhaseLeagueNames.contains(leagueName) {
+            result.append(("list.number",           leaguePhaseTop8Category,  .oneKickNeon))
+            result.append(("tablecells",            leaguePhaseTableCategory, .blue.opacity(0.8)))
+        }
         if leagueName == "Weltmeisterschaft" {
             for groupName in wmGroupNames {
                 result.append(("square.grid.2x2.fill", "WM \(groupName)", .orange))
@@ -219,6 +240,11 @@ struct BonusAnswerCard: View {
     var correctAnswers: [String: String] = [:]
     /// Zwischenstand „wenn jetzt Schluss wäre" (category → answer). Nur Vorschau, zählt nicht.
     var provisionalAnswers: [String: String] = [:]
+    /// Plätze 1–3 (category → „1:A;2:B;3:C") – endgültig bzw. Zwischenstand.
+    var correctPodium: [String: String] = [:]
+    var provisionalPodium: [String: String] = [:]
+    /// true = vor der Regeländerung ausgewertet → alte Punktwerte.
+    var legacyScoring: Bool = false
 
     @State private var isExpanded = false
 
@@ -253,7 +279,9 @@ struct BonusAnswerCard: View {
         return entries.map { e in
             let a = e.answers[key] ?? ""
             let pts = (a.isEmpty || reference.isEmpty) ? 0
-                : BonusScoringEngine.score(userAnswer: a, correctAnswer: reference, category: category)
+                : BonusScoringEngine.score(userAnswer: a, correctAnswer: reference, category: category,
+                                           podium: final.isEmpty ? provisionalPodium[category] : correctPodium[category],
+                                           legacy: !final.isEmpty && legacyScoring)
             let parts = a.split(separator: ",")
                 .map { localizedTeamName($0.trimmingCharacters(in: .whitespaces)) }
                 .filter { !$0.isEmpty }
@@ -383,7 +411,7 @@ struct BonusAnswerCard: View {
                                         .lineLimit(1)
                                 } else if let p = provisionalAnswers[category], !p.isEmpty {
                                     // Bei Tabellen nur die Spitze zeigen, die ganze Liste wäre zu lang.
-                                    let shown = category == "Endtabelle" || category.hasPrefix("WM Gruppe")
+                                    let shown = isRankingCategory(category)
                                         ? String(format: LanguageManager.shared.t("bonusCard.leaderX"),
                                                  localizedAnswer(p.components(separatedBy: ",").first ?? ""))
                                         : localizedAnswer(p)
@@ -396,7 +424,7 @@ struct BonusAnswerCard: View {
 
                             ForEach(items, id: \.userId) { item in
                                 answerRow(item, rowKey: "\(category)|\(item.userId)",
-                                          numbered: category == "Endtabelle" || category.hasPrefix("WM Gruppe"))
+                                          numbered: isRankingCategory(category))
                             }
                             Divider().background(Color.white.opacity(0.06)).padding(.horizontal, 16)
                         }

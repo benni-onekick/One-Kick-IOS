@@ -31,19 +31,20 @@ struct BettingPopupView: View {
 
     private var affectedCommunities: [CommunityModel] {
         guard UserSettings.shared.crossCommunityTipping else { return [] }
-        let leagueName = match.league.name
-        let mappedName = LeagueMapper.getName(for: match.league.id)
+        // Über die Liga-ID abgleichen, nicht über den Namen: LeagueMapper.getName(78) liefert „Bundesliga",
+        // Communities speichern aber „1. Bundesliga" → übergreifendes Tippen griff bei der BL nie.
         return communityManager.communities.filter { community in
-            let hasLeague = community.activeLeagues.contains(leagueName) ||
-                (mappedName != nil && community.activeLeagues.contains(mappedName!))
+            let hasLeague = community.activeLeagues.contains { LeagueMapper.getID(for: $0) == match.league.id }
             // Ligen, deren Teamfilter dieses Spiel ausschließt, bekommen keinen übergreifenden Tipp.
             return hasLeague && community.includes(match)
         }
     }
 
     private var affectedCommunityIds: [String] {
-        let ids = affectedCommunities.compactMap { $0.id }
-        return ids.isEmpty ? [communityId] : ids
+        // Die Community, aus der getippt wird, ist immer dabei.
+        var ids = affectedCommunities.compactMap { $0.id }
+        if !communityId.isEmpty && !ids.contains(communityId) { ids.append(communityId) }
+        return ids
     }
 
     private var showsCrossCommunityBanner: Bool {
@@ -389,9 +390,10 @@ struct BettingPopupView: View {
                 )
             }
             // Übergreifend in die Globale Community spiegeln, wenn die Liga dort aktiv ist.
-            let leagueName = LeagueMapper.getName(for: match.league.id) ?? match.league.name
+            // Auch hier per Liga-ID: die globale Liste speichert ggf. „1. Bundesliga", nicht „Bundesliga".
             let globalManager = GlobalBetManager()
-            if await globalManager.myGlobalLeagues().contains(leagueName) {
+            if let leagueName = await globalManager.myGlobalLeagues()
+                .first(where: { LeagueMapper.getID(for: $0) == match.league.id }) {
                 do { try await globalManager.saveGlobalBet(
                     league: leagueName,
                     fixtureId: match.fixture.id,

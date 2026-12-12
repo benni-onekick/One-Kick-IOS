@@ -60,6 +60,21 @@ class BetManager {
         }
     }
 
+    /// Eigene Tipps einer Community: fixtureId → (Heim, Auswärts).
+    func loadMyTips(communityId: String) async -> [Int: (h: Int, a: Int)] {
+        guard let userId = Auth.auth().currentUser?.uid,
+              let snap = try? await db.collection("communities").document(communityId)
+                .collection("bets").whereField("userId", isEqualTo: userId).getDocuments() else { return [:] }
+        var out: [Int: (h: Int, a: Int)] = [:]
+        for doc in snap.documents {
+            let d = doc.data()
+            if let f = fsInt(d["fixtureId"]), let h = fsInt(d["homeGoals"]), let a = fsInt(d["awayGoals"]) {
+                out[f] = (h, a)
+            }
+        }
+        return out
+    }
+
     func loadBets(communityId: String) async -> Set<Int> {
         guard let userId = Auth.auth().currentUser?.uid else { return [] }
 

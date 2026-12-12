@@ -23,6 +23,7 @@ struct LiveMatchView: View {
     @State private var isLoadingMyTips = true
     @State private var liveMatch: MatchData?
     @ObservedObject private var lm = LanguageManager.shared
+    @ObservedObject private var liveActivities = LiveActivityManager.shared
 
     private let betManager = BetManager()
 
@@ -434,8 +435,48 @@ struct LiveMatchView: View {
                 .background(Color.oneKickDarkGray.opacity(0.6))
                 .cornerRadius(14)
                 .padding(.horizontal, 16).padding(.top, 4)
+
+                liveActivityButton
                 Spacer(minLength: 40)
             }
+        }
+    }
+
+    /// Live Activity (Sperrbildschirm/Dynamic Island) für dieses Spiel starten/beenden – nur bis Abpfiff.
+    @ViewBuilder
+    private var liveActivityButton: some View {
+        let current = liveMatch ?? match
+        let finished = ["FT", "AET", "PEN", "AWD", "WO", "PST", "CANC", "ABD"].contains(current.fixture.status.short)
+        if liveActivities.isAvailable, !finished, let first = myTips.first {
+            let running = liveActivities.isRunning(match.fixture.id)
+            Button(action: {
+                HapticManager.instance.impact(style: .medium)
+                if running {
+                    liveActivities.stop(fixtureId: match.fixture.id)
+                } else {
+                    liveActivities.start(match: current,
+                                         leagueName: LeagueMapper.getName(for: match.league.id) ?? match.league.name,
+                                         tipHome: first.home, tipAway: first.away,
+                                         communityCount: myTips.count)
+                }
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: running ? "stop.circle.fill" : "iphone.badge.play")
+                    Text(lm.t(running ? "liveActivity.stop" : "liveActivity.start"))
+                        .font(.subheadline.bold())
+                }
+                .foregroundColor(running ? .white : .black)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(running ? Color.oneKickDarkGray : Color.oneKickNeon)
+                .cornerRadius(14)
+            }
+            .padding(.horizontal, 16).padding(.top, 12)
+
+            Text(lm.t("liveActivity.hint"))
+                .font(.caption2).foregroundColor(.gray)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24).padding(.top, 4)
         }
     }
 

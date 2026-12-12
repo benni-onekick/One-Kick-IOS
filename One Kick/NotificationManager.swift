@@ -9,6 +9,8 @@ import Foundation
 struct UntippedMatchEntry {
     let match: MatchData
     let communityIds: [String]
+    /// Anzeigenamen parallel zu `communityIds` (für die Gruppen-Auswahl in der Benachrichtigung).
+    var communityNames: [String] = []
 }
 
 // MARK: - Erinnerungszeiten
@@ -118,13 +120,25 @@ class NotificationManager {
             let match  = entry.match
             let home   = localizedTeamName(match.teams.home.name)
             let away   = localizedTeamName(match.teams.away.name)
+            let kickoffFmt = DateFormatter()
+            kickoffFmt.locale = Locale(identifier: LanguageManager.shared.currentLanguage)
+            kickoffFmt.setLocalizedDateFormatFromTemplate("EEE d.M. HH:mm")
+            let lm = LanguageManager.shared
             let info: [String: Any] = [
-                "fixtureId":    match.fixture.id,
-                "homeTeam":     home,
-                "awayTeam":     away,
-                "leagueName":   match.league.name,
-                "communityIds": entry.communityIds,
-                "kickoff":      kickoff.timeIntervalSince1970
+                "fixtureId":      match.fixture.id,
+                "homeTeam":       home,
+                "awayTeam":       away,
+                "leagueName":     LeagueMapper.getName(for: match.league.id) ?? match.league.name,
+                "communityIds":   entry.communityIds,
+                "communityNames": entry.communityNames,
+                "kickoff":        kickoff.timeIntervalSince1970,
+                "kickoffText":    kickoffFmt.string(from: kickoff),
+                // Übergreifend-Einstellung → Vorauswahl der Gruppen in der Benachrichtigung.
+                "crossTipping":   UserSettings.shared.crossCommunityTipping,
+                // Texte lokalisiert mitgeben (die Extension hat keine eigenen Sprachdateien).
+                "txtPrompt":      lm.t("notif.tip.prompt"),
+                "txtAll":         lm.t("notif.tip.all"),
+                "txtFor":         lm.t("notif.tip.for"),
             ]
 
             for interval in intervals {

@@ -33,13 +33,13 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     private func registerNotificationCategories() {
         let tippen = UNNotificationAction(
             identifier: "ACTION_TIPPEN",
-            title: "Jetzt tippen",
+            title: LanguageManager.shared.t("notif.tip.save"),
             options: [.foreground]
         )
         let later = UNNotificationAction(
             identifier: "ACTION_LATER",
-            title: "Später",
-            options: [.destructive]
+            title: LanguageManager.shared.t("notif.tip.later"),
+            options: []
         )
         let category = UNNotificationCategory(
             identifier: "TIP_MATCH",
@@ -69,14 +69,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
                   let communityIds = tip["communityIds"] as? [String] else { continue }
             let kickoff = Date(timeIntervalSince1970: tip["kickoff"] as? Double ?? Date().timeIntervalSince1970)
             Task {
-                await betManager.saveBetToMultipleCommunities(
+                let failed = await betManager.saveBetToMultipleCommunities(
                     fixtureId: fixtureId, communityIds: communityIds,
                     homeGoals: homeGoals, awayGoals: awayGoals, kickoff: kickoff)
+                // Je gespeicherter Runde melden → offene Tipps/Zähler aktualisieren sich sofort.
+                await MainActor.run {
+                    for cid in communityIds where !failed.contains(cid) {
+                        NotificationCenter.default.post(name: .tipSaved, object: nil,
+                                                        userInfo: ["communityId": cid, "fixtureId": fixtureId])
+                    }
+                }
             }
-        }
-
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .tipSaved, object: nil, userInfo: nil)
         }
     }
 }

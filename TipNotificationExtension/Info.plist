@@ -8,10 +8,10 @@
 		<dict>
 			<key>UNNotificationExtensionCategory</key>
 			<string>TIP_MATCH</string>
-			<key>UNNotificationExtensionInitialContentSizeRatio</key>
-			<real>0.55</real>
 			<key>UNNotificationExtensionDefaultContentHidden</key>
 			<true/>
+			<key>UNNotificationExtensionInitialContentSizeRatio</key>
+			<real>0.78000000000000003</real>
 			<key>UNNotificationExtensionUserInteractionEnabled</key>
 			<true/>
 		</dict>

@@ -175,8 +175,15 @@ struct One_KickApp: App {
                 }
             }
             .onOpenURL { url in
-                guard url.scheme == "onekick",
-                      url.host == "join",
+                guard url.scheme == "onekick" else { return }
+                // Links aus den Widgets: onekick://tippen → Meine Tipps, onekick://community → Community.
+                switch url.host {
+                case "tippen":    communityManager.selectedTab = 1; return
+                case "community": communityManager.selectedTab = 4; return
+                case "savetip":   WidgetTipSaver.save(url: url); communityManager.selectedTab = 1; return
+                default: break
+                }
+                guard url.host == "join",
                       let code = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                           .queryItems?.first(where: { $0.name == "code" })?.value
                 else { return }

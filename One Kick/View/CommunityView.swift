@@ -447,6 +447,7 @@ final class CommunityRankStore: ObservableObject {
         guard !computed.isEmpty else { return }
         for (cid, r) in computed { ranks[cid] = r }
         persist()
+        WidgetSnapshotWriter.shared.updateRankings(ranks, communities: communities)
     }
 
     private func persist() {

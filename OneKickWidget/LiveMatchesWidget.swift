@@ -1,0 +1,230 @@
+//
+//  LiveMatchesWidget.swift
+//  OneKickWidget
+//
+//  Widget „Laufende Spiele": deine getippten Spiele des Tages mit Tipp, aktuellem Stand und Punkten.
+//  Stände kommen aus `liveScores/current` (Server legt sie alle 5 Min. ab, öffentlich lesbar) per
+//  Firestore-REST; deine Tipps aus dem Snapshot der App. iOS lädt Widgets etwa alle 15 Min. neu.
+//
+
+import SwiftUI
+import WidgetKit
+
+struct LiveScore {
+    let homeGoals: Int
+    let awayGoals: Int
+    let status: String
+    let elapsed: Int?
+
+    var isLive: Bool { ["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"].contains(status) }
+    var isFinished: Bool { ["FT", "AET", "PEN", "AWD", "WO"].contains(status) }
+
+    var statusText: String {
+        switch status {
+        case "HT": return "HZ"
+        case "FT", "AET", "PEN", "AWD", "WO": return "Ende"
+        case "NS", "TBD": return ""
+        default: return elapsed.map { "\($0)'" } ?? "Live"
+        }
+    }
+
+    func points(tipHome: Int, tipAway: Int) -> Int {
+        guard isLive || isFinished else { return 0 }
+        var p = 0
+        if tipHome == homeGoals { p += 1 }
+        if tipAway == awayGoals { p += 1 }
+        let td = tipHome - tipAway, ad = homeGoals - awayGoals
+        if td == ad { p += 2 }
+        if td.signum() == ad.signum() { p += 3 }
+        return p
+    }
+}
+
+struct LiveMatchesEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+    let scores: [Int: LiveScore]
+}
+
+struct LiveMatchesProvider: TimelineProvider {
+    func placeholder(in context: Context) -> LiveMatchesEntry {
+        LiveMatchesEntry(date: Date(), snapshot: Self.preview, scores: Self.previewScores)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (LiveMatchesEntry) -> Void) {
+        if context.isPreview {
+            completion(placeholder(in: context))
+            return
+        }
+        Task {
+            let snap = WidgetSnapshot.load()
+            completion(LiveMatchesEntry(date: Date(), snapshot: snap, scores: await Self.fetchScores(apiKey: snap.firestoreApiKey)))
+        }
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LiveMatchesEntry>) -> Void) {
+        Task {
+            let snap = WidgetSnapshot.load()
+            let scores = await Self.fetchScores(apiKey: snap.firestoreApiKey)
+            let now = Date()
+            let anyLive = snap.liveTips.contains { tip in
+                scores[tip.fixtureId]?.isLive ?? (tip.kickoff <= now && tip.kickoff > now.addingTimeInterval(-2.5 * 3600))
+            }
+            // Während Spielen so oft wie iOS erlaubt (Wunsch: 5 Min.), sonst zum nächsten Anpfiff.
+            let nextKickoff = snap.liveTips.map(\.kickoff).filter { $0 > now }.min()
+            let next = anyLive ? now.addingTimeInterval(5 * 60)
+                               : (nextKickoff ?? now.addingTimeInterval(2 * 3600))
+            completion(Timeline(entries: [LiveMatchesEntry(date: now, snapshot: snap, scores: scores)],
+                                policy: .after(next)))
+        }
+    }
+
+    /// Liest `liveScores/current` per Firestore-REST (öffentlich lesbar).
+    static func fetchScores(apiKey: String) async -> [Int: LiveScore] {
+        var comps = URLComponents(string:
+            "https://firestore.googleapis.com/v1/projects/one-kick-ff24b/databases/(default)/documents/liveScores/current")
+        if !apiKey.isEmpty { comps?.queryItems = [URLQueryItem(name: "key", value: apiKey)] }
+        guard let url = comps?.url,
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let fields = json["fields"] as? [String: Any],
+              let scores = ((fields["scores"] as? [String: Any])?["mapValue"] as? [String: Any])?["fields"] as? [String: Any]
+        else { return [:] }
+
+        func int(_ v: Any?) -> Int? {
+            guard let d = v as? [String: Any] else { return nil }
+            if let s = d["integerValue"] as? String { return Int(s) }
+            if let n = d["doubleValue"] as? Double { return Int(n) }
+            return nil
+        }
+        var out: [Int: LiveScore] = [:]
+        for (key, value) in scores {
+            guard let id = Int(key),
+                  let f = ((value as? [String: Any])?["mapValue"] as? [String: Any])?["fields"] as? [String: Any]
+            else { continue }
+            out[id] = LiveScore(homeGoals: int(f["h"]) ?? 0, awayGoals: int(f["a"]) ?? 0,
+                                status: (f["s"] as? [String: Any])?["stringValue"] as? String ?? "LIVE",
+                                elapsed: int(f["e"]))
+        }
+        return out
+    }
+
+    static let preview: WidgetSnapshot = {
+        var s = WidgetSnapshot.preview
+        s.liveTips = [
+            .init(fixtureId: 1, league: "1. Bundesliga", home: "1. FC Köln", away: "RB Leipzig",
+                  kickoff: Date().addingTimeInterval(-50 * 60), tipHome: 2, tipAway: 1,
+                  homeGoals: 2, awayGoals: 1, status: "2H", elapsed: 67),
+            .init(fixtureId: 2, league: "1. Bundesliga", home: "Borussia Dortmund", away: "FC Augsburg",
+                  kickoff: Date().addingTimeInterval(-50 * 60), tipHome: 2, tipAway: 0,
+                  homeGoals: 4, awayGoals: 0, status: "2H", elapsed: 67),
+            .init(fixtureId: 3, league: "Premier League", home: "Fulham", away: "Brentford",
+                  kickoff: Date().addingTimeInterval(-20 * 60), tipHome: 1, tipAway: 1,
+                  homeGoals: 0, awayGoals: 2, status: "1H", elapsed: 24),
+        ]
+        return s
+    }()
+
+    static let previewScores: [Int: LiveScore] = [:]
+}
+
+struct LiveMatchesWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "LiveMatchesWidget", provider: LiveMatchesProvider()) { entry in
+            LiveMatchesView(entry: entry)
+                .containerBackground(Color.okBlack, for: .widget)
+                .widgetURL(URL(string: "onekick://tippen"))
+        }
+        .configurationDisplayName("Laufende Spiele")
+        .description("Deine getippten Spiele mit Stand und aktuellen Punkten.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+struct LiveMatchesView: View {
+    let entry: LiveMatchesEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var labels: WidgetSnapshot.Labels { entry.snapshot.labels }
+
+    /// Laufende zuerst, dann anstehende, dann beendete.
+    private var rows: [(tip: WidgetSnapshot.LiveTip, score: LiveScore)] {
+        let all = entry.snapshot.liveTips.map { tip -> (WidgetSnapshot.LiveTip, LiveScore) in
+            let score = entry.scores[tip.fixtureId]
+                ?? LiveScore(homeGoals: tip.homeGoals, awayGoals: tip.awayGoals, status: tip.status, elapsed: tip.elapsed)
+            return (tip, score)
+        }
+        func order(_ s: LiveScore) -> Int { s.isLive ? 0 : (s.isFinished ? 2 : 1) }
+        return all.sorted { a, b in
+            order(a.1) != order(b.1) ? order(a.1) < order(b.1) : a.0.kickoff < b.0.kickoff
+        }
+        .map { (tip: $0.0, score: $0.1) }
+    }
+
+    var body: some View {
+        let shown = Array(rows.prefix(family == .systemLarge ? 6 : 3))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("ONE KICK").font(.system(size: 11, weight: .black)).foregroundColor(.okNeon)
+                Text(labels.liveMatches).font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
+                Spacer()
+                let total = shown.reduce(0) { $0 + $1.score.points(tipHome: $1.tip.tipHome, tipAway: $1.tip.tipAway) }
+                if shown.contains(where: { $0.score.isLive || $0.score.isFinished }) {
+                    Text("+\(total) \(labels.points)")
+                        .font(.system(size: 10, weight: .bold)).foregroundColor(.black)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(Color.okNeon))
+                }
+            }
+            if shown.isEmpty {
+                Spacer()
+                Text(labels.noLiveMatches).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
+                Spacer()
+            } else {
+                ForEach(shown, id: \.tip.fixtureId) { row in
+                    matchRow(row.tip, row.score)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func matchRow(_ tip: WidgetSnapshot.LiveTip, _ score: LiveScore) -> some View {
+        let started = score.isLive || score.isFinished
+        let pts = score.points(tipHome: tip.tipHome, tipAway: tip.tipAway)
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(tip.home) – \(tip.away)")
+                    .font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                HStack(spacing: 4) {
+                    if score.isLive { Circle().fill(Color.red).frame(width: 5, height: 5) }
+                    if started {
+                        Text(score.statusText).foregroundColor(score.isLive ? .white : .gray)
+                    } else {
+                        Text(tip.kickoff, style: .time)
+                    }
+                    Text("· \(labels.yourTip) \(tip.tipHome):\(tip.tipAway)")
+                }
+                .font(.system(size: 10)).foregroundColor(.gray)
+            }
+            Spacer(minLength: 4)
+            Text(started ? "\(score.homeGoals):\(score.awayGoals)" : "–:–")
+                .font(.system(size: 18, weight: .black)).foregroundColor(.white)
+            Text("+\(pts)")
+                .font(.system(size: 12, weight: .black))
+                .foregroundColor(pts > 0 ? .black : .gray)
+                .frame(minWidth: 30)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(pts > 0 ? Color.okNeon : Color.okGray))
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.okGray))
+    }
+}
+
+#Preview(as: .systemMedium) {
+    LiveMatchesWidget()
+} timeline: {
+    LiveMatchesEntry(date: .now, snapshot: LiveMatchesProvider.preview, scores: [:])
+}

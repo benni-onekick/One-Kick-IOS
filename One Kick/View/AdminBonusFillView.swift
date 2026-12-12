@@ -212,6 +212,7 @@ struct MemberBonusEditView: View {
         switch category {
         case "Finalisten tippen":     return 2
         case "Halbfinalisten tippen": return 4
+        case leaguePhaseTop8Category: return 8
         default:                       return 1
         }
     }
@@ -225,7 +226,9 @@ struct MemberBonusEditView: View {
         }
     }
 
-    private func isFullRanking(_ category: String) -> Bool { category == "Endtabelle" }
+    private func isFullRanking(_ category: String) -> Bool {
+        category == "Endtabelle" || category == leaguePhaseTableCategory
+    }
 
     private func existingParts(_ key: String) -> [String] {
         (originalAnswers[key] ?? "")
@@ -239,6 +242,7 @@ struct MemberBonusEditView: View {
         switch category {
         case "Finalisten tippen":     return "Finalist \(index + 1)"
         case "Halbfinalisten tippen": return "Halbfinalist \(index + 1)"
+        case leaguePhaseTop8Category: return String(format: LanguageManager.shared.t("bonus.placeX"), index + 1)
         default:                       return category
         }
     }
@@ -455,6 +459,12 @@ struct MemberBonusEditView: View {
             FinalistPickerSheet(leagueName: sheet.leagueName, category: sheet.category, count: 4,
                                 teams: teams, currentAnswer: current,
                                 onSave: { applyPick(key: key, category: sheet.category, values: $0) })
+        case leaguePhaseTop8Category:
+            LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
+                FinalistPickerSheet(leagueName: sheet.leagueName, category: sheet.category, count: 8,
+                                    teams: t, currentAnswer: current,
+                                    onSave: { applyPick(key: key, category: sheet.category, values: $0) })
+            }
         case "Torschützenkönig", "Meiste Vorlagen":
             if nationalTeamLeagueNames.contains(sheet.leagueName) {
                 PlayerSearchSheet(leagueName: sheet.leagueName, category: sheet.category, currentAnswer: current,
@@ -468,7 +478,7 @@ struct MemberBonusEditView: View {
                                             onSelect: { applyPick(key: key, category: sheet.category, values: [$0]) })
                 }
             }
-        case "Endtabelle":
+        case "Endtabelle", leaguePhaseTableCategory:
             LeagueTeamsLoader(leagueName: sheet.leagueName, initialTeams: teams) { t in
                 TableRankingSheet(leagueName: sheet.leagueName, teams: t, currentAnswer: current,
                                   onSave: { applyPick(key: key, category: sheet.category, values: $0) })

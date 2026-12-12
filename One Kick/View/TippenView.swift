@@ -198,8 +198,10 @@ class TippenViewModel: ObservableObject {
                     }
                 }
             }
+            let nameById = Dictionary(communities.compactMap { c in c.id.map { ($0, c.name) } }, uniquingKeysWith: { a, _ in a })
             let entries = untippedMap.values.map {
-                UntippedMatchEntry(match: $0.match, communityIds: $0.communityIds)
+                UntippedMatchEntry(match: $0.match, communityIds: $0.communityIds,
+                                   communityNames: $0.communityIds.map { nameById[$0] ?? "" })
             }
             NotificationManager.shared.scheduleReminders(
                 untippedMatches: entries, selectedMinutes: selectedMinutes
