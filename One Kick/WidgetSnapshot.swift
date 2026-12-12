@@ -179,7 +179,7 @@ final class WidgetSnapshotWriter {
         save()
     }
 
-    /// Getippte Spiele des Tages (−3 h bis +12 h um jetzt) mit deinem Tipp, für „Laufende Spiele".
+    /// Getippte Spiele für „Laufende Spiele": laufende/heute anstehende (−3 h bis +12 h) und die zuletzt beendeten.
     func updateLiveTips(communities: [CommunityModel], matches: [MatchData]) async {
         let iso = ISO8601DateFormatter()
         let now = Date()
@@ -197,13 +197,14 @@ final class WidgetSnapshotWriter {
                 allTips[fid] = tip
             }
         }
-        // Heute schon beendete getippte Spiele fehlen in `matches` (dort nur anstehend/live) → per ID nachladen,
-        // damit sie mit Endstand im Widget bleiben. Nur Spiele, die in den letzten 3 h angepfiffen wurden.
-        let recentCutoff = now.addingTimeInterval(-3 * 3600)
-        let missing = await BetManager().myRecentTipFixtureIds(communities: communities, since: recentCutoff)
-            .filter { byId[$0] == nil && allTips[$0] != nil }
+        // Beendete getippte Spiele fehlen in `matches` (dort nur anstehend/live) → die zuletzt beendeten per ID
+        // nachladen. Sie bleiben mit Endstand und Punkten im Widget, bis wieder Spiele laufen (max. 7 Tage, 8 Spiele).
+        let recent = await BetManager().myRecentTipFixtureIds(communities: communities,
+                                                               since: now.addingTimeInterval(-7 * 86400))
+        let missing = recent.filter { byId[$0.key] == nil && allTips[$0.key] != nil }
+            .sorted { $0.value > $1.value }.prefix(8).map(\.key)
         if !missing.isEmpty {
-            for m in await APIFootballService().fetchFixturesByIds(Array(missing.prefix(20))) {
+            for m in await APIFootballService().fetchFixturesByIds(Array(missing)) {
                 byId[m.fixture.id] = m
             }
         }
@@ -227,7 +228,7 @@ final class WidgetSnapshotWriter {
                 status: m.fixture.status.short, elapsed: m.fixture.status.elapsed))
         }
         list.sort { a, b in a.kickoff < b.kickoff }
-        snapshot.liveTips = Array(list.prefix(8))
+        snapshot.liveTips = Array(list.suffix(16))
         save()
     }
 

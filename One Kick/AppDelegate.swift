@@ -25,6 +25,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         Messaging.messaging().apnsToken = deviceToken
     }
 
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        AppLog.error("APNs-Registrierung fehlgeschlagen", error)
+    }
+
     func applicationDidBecomeActive(_ application: UIApplication) {
         processPendingTips()
     }

@@ -149,16 +149,17 @@ struct LiveMatchesView: View {
 
     private var labels: WidgetSnapshot.Labels { entry.snapshot.labels }
 
-    /// Laufende zuerst, dann anstehende, dann beendete.
+    /// Laufende zuerst, dann die zuletzt beendeten (neueste oben, bleiben bis neue Spiele laufen), dann anstehende.
     private var rows: [(tip: WidgetSnapshot.LiveTip, score: LiveScore)] {
         let all = entry.snapshot.liveTips.map { tip -> (WidgetSnapshot.LiveTip, LiveScore) in
             let score = entry.scores[tip.fixtureId]
                 ?? LiveScore(homeGoals: tip.homeGoals, awayGoals: tip.awayGoals, status: tip.status, elapsed: tip.elapsed)
             return (tip, score)
         }
-        func order(_ s: LiveScore) -> Int { s.isLive ? 0 : (s.isFinished ? 2 : 1) }
+        func order(_ s: LiveScore) -> Int { s.isLive ? 0 : (s.isFinished ? 1 : 2) }
         return all.sorted { a, b in
-            order(a.1) != order(b.1) ? order(a.1) < order(b.1) : a.0.kickoff < b.0.kickoff
+            if order(a.1) != order(b.1) { return order(a.1) < order(b.1) }
+            return order(a.1) == 1 ? a.0.kickoff > b.0.kickoff : a.0.kickoff < b.0.kickoff
         }
         .map { (tip: $0.0, score: $0.1) }
     }

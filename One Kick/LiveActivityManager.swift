@@ -58,7 +58,11 @@ final class LiveActivityManager: ObservableObject {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         var data: [String: Any] = ["language": LanguageManager.shared.currentLanguage]
         if let startToken { data["liveActivityStartToken"] = startToken }
-        if let fcm = try? await Messaging.messaging().token() { data["fcmToken"] = fcm }
+        do {
+            data["fcmToken"] = try await Messaging.messaging().token()
+        } catch {
+            AppLog.error("FCM-Token fehlt", error)
+        }
         try? await db.collection("users").document(uid).setData(data, merge: true)
         // Activities, die vor der Anmeldung entdeckt wurden, jetzt nachmelden.
         for activity in Activity<LiveMatchAttributes>.activities where activity.activityState == .active {

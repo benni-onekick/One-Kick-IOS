@@ -75,10 +75,10 @@ class BetManager {
         return out
     }
 
-    /// Eigene Tipps auf Spiele, die seit `since` angepfiffen wurden (über alle Runden).
-    func myRecentTipFixtureIds(communities: [CommunityModel], since: Date) async -> Set<Int> {
-        guard let userId = Auth.auth().currentUser?.uid else { return [] }
-        var out = Set<Int>()
+    /// Eigene Tipps auf Spiele, die seit `since` angepfiffen wurden (über alle Runden): Fixture → Anpfiff.
+    func myRecentTipFixtureIds(communities: [CommunityModel], since: Date) async -> [Int: Date] {
+        guard let userId = Auth.auth().currentUser?.uid else { return [:] }
+        var out: [Int: Date] = [:]
         for c in communities {
             guard let cid = c.id,
                   let snap = try? await db.collection("communities").document(cid).collection("bets")
@@ -86,7 +86,7 @@ class BetManager {
                     .getDocuments() else { continue }
             for doc in snap.documents {
                 if let k = (doc.data()["kickoff"] as? Timestamp)?.dateValue(), k >= since, k <= Date(),
-                   let f = fsInt(doc.data()["fixtureId"]) { out.insert(f) }
+                   let f = fsInt(doc.data()["fixtureId"]) { out[f] = k }
             }
         }
         return out
