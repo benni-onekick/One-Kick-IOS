@@ -2,14 +2,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Admin (Ersteller ODER Co-Admin) einer Community
-    function isAdminOf(cid) {
-      let c = get(/databases/$(database)/documents/communities/$(cid)).data;
-      return request.auth != null
-          && (request.auth.uid == c.adminId
-              || (c.coAdminIds is list && request.auth.uid in c.coAdminIds));
-    }
-
     // GLOBALE COMMUNITY – Tipps (jeder liest die Liga, schreibt nur eigene Tipps)
     // Spicken-Schutz wie bei Community-Tipps: nur vor Anpfiff setzen/ändern.
     // Lesen: eigene Tipps immer, fremde erst ab Anpfiff (die App fragt genau so in zwei Queries ab).
@@ -112,6 +104,15 @@ service cloud.firestore {
 
     // COMMUNITIES
     match /communities/{communityId} {
+      // Admin (Ersteller ODER Co-Admin) einer Community – bewusst hier im Block statt auf
+      // Datenbank-Ebene (sonst „Ruleset is too complex to compile").
+      function isAdminOf(cid) {
+        let c = get(/databases/$(database)/documents/communities/$(cid)).data;
+        return request.auth != null
+            && (request.auth.uid == c.adminId
+                || (c.coAdminIds is list && request.auth.uid in c.coAdminIds));
+      }
+
       // Mitglieder lesen ihre Community; authentifizierte User können Communities
       // mit inviteCode lesen (nötig für die Beitritts-Query via whereField)
       allow read: if request.auth != null
