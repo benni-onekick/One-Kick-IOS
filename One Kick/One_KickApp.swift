@@ -22,7 +22,6 @@ struct One_KickApp: App {
         FirebaseApp.configure()
         AppCheckSetup.logDebugToken()
         KeyboardDoneAccessory.install()
-        UIApplication.shared.registerForRemoteNotifications()
         Auth.auth().languageCode = "de"
         let cacheVersion = "v10"
         if UserDefaults.standard.string(forKey: "mpc_cache_version") != cacheVersion {

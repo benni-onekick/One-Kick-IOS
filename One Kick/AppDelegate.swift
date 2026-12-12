@@ -17,12 +17,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         Messaging.messaging().delegate = self
         registerNotificationCategories()
         LiveActivityManager.shared.startObserving()
+        // Hier statt im App-init: dort ist der AppDelegate noch nicht angebunden, Apples Antwort (Geräte-Token)
+        // kam nie an → Firebase bekam keinen APNs-Token und vergab keinen Push-Token.
+        application.registerForRemoteNotifications()
         return true
     }
 
     func application(_ application: UIApplication,
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Messaging.messaging().apnsToken = deviceToken
+        AppLog.info("APNs-Token erhalten")
+        Task { await LiveActivityManager.shared.syncUserFields() }
     }
 
     func application(_ application: UIApplication,
