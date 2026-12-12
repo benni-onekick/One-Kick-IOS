@@ -752,3 +752,7 @@
 "widget.liveMatches" = "Laufende Spiele";
 "widget.noLiveMatches" = "Heute keine getippten Spiele";
 "widget.yourTip" = "Tipp";
+"badges.leader" = "Tabellenführer";
+"badges.weekWinner" = "Wochensieger";
+"badges.matchdayWinner" = "Spieltagssieger";
+"badges.doubleWinner" = "2× in Folge";

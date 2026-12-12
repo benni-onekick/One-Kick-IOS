@@ -752,3 +752,7 @@
 "widget.liveMatches" = "Partidos en juego";
 "widget.noLiveMatches" = "Hoy no hay partidos pronosticados";
 "widget.yourTip" = "Pronóstico";
+"badges.leader" = "Líder";
+"badges.weekWinner" = "Ganador de la semana";
+"badges.matchdayWinner" = "Ganador de la jornada";
+"badges.doubleWinner" = "2 veces seguidas";

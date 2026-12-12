@@ -373,6 +373,11 @@ function calcPoints(tipH: number, tipA: number, resH: number, resA: number): num
 }
 
 // Beendete Spiele einer Liga/Saison laden (paginiert) → fixtureId → (home, away).
+// Spieltag-Infos je Liga (vom letzten fetchFinishedResults): Runde → Anzahl Spiele / beendet / letzter Anpfiff,
+// und Fixture → Runde/Anpfiff. Grundlage für Spieltags- und Wochensieger.
+const roundInfoByLeague = new Map<number, Map<string, { total: number; finished: number; lastKickoff: number }>>();
+const fixtureMetaByLeague = new Map<number, Map<number, { round: string; kickoff: number }>>();
+
 async function fetchFinishedResults(
   leagueId: number,
   season: number,
@@ -391,11 +396,23 @@ async function fetchFinishedResults(
     console.error(`fetchFinishedResults league=${leagueId}: ${e}`);
     return results;
   }
+  const rounds = new Map<string, { total: number; finished: number; lastKickoff: number }>();
+  const meta = new Map<number, { round: string; kickoff: number }>();
   for (const item of (data?.response ?? [])) {
     const short = item?.fixture?.status?.short;
     const id = item?.fixture?.id;
     const h = item?.goals?.home;
     const a = item?.goals?.away;
+    const round = typeof item?.league?.round === "string" ? item.league.round : "";
+    const kickoff = (item?.fixture?.timestamp ?? 0) * 1000;
+    if (round && typeof id === "number" && !["PST", "CANC", "ABD"].includes(short)) {
+      const r = rounds.get(round) ?? { total: 0, finished: 0, lastKickoff: 0 };
+      r.total++;
+      if (FINISHED_STATUSES.has(short)) r.finished++;
+      r.lastKickoff = Math.max(r.lastKickoff, kickoff);
+      rounds.set(round, r);
+      meta.set(id, { round, kickoff });
+    }
     if (FINISHED_STATUSES.has(short) &&
         typeof id === "number" && typeof h === "number" && typeof a === "number") {
       results.set(id, { h, a });
@@ -403,6 +420,10 @@ async function fetchFinishedResults(
   }
   if ((data?.paging?.total ?? 1) > 1) {
     console.warn(`fetchFinishedResults league=${leagueId}: paging.total=${data.paging.total} (>1) – ungepaginiert`);
+  }
+  if (rounds.size > 0) {
+    roundInfoByLeague.set(leagueId, rounds);
+    fixtureMetaByLeague.set(leagueId, meta);
   }
   return results;
 }
@@ -640,6 +661,8 @@ async function scoreOneCommunity(
 
   const matchByUser = new Map<string, number>();
   const perLeagueByUser = new Map<string, Map<string, number>>();
+  // Gewertete Tipps einzeln (für Spieltags- und Wochensieger).
+  const scored: { uid: string; league: string; fid: number; p: number; kickoff: number }[] = [];
   // Gewertete, zuletzt (~5 Tage) angepfiffene Fixtures → der Client überbrückt damit exakt die noch NICHT
   // gewerteten frisch-beendeten Spiele (kein Punkte-Dip, keine Doppelzählung im Gesamt-Score).
   const countedRecent = new Set<number>();
@@ -677,6 +700,7 @@ async function scoreOneCommunity(
     const p = calcPoints(h, a, res.h, res.a);
     matchByUser.set(uid, (matchByUser.get(uid) ?? 0) + p);
     const lName = leagueByFixture.get(fid);
+    if (lName) scored.push({ uid, league: lName, fid, p, kickoff: koMs ?? 0 });
     if (lName) {
       const pl = perLeagueByUser.get(uid)!;
       pl.set(lName, (pl.get(lName) ?? 0) + p);
@@ -723,6 +747,8 @@ async function scoreOneCommunity(
   }
   if (pending > 0) await batch.commit();
 
+  await writeBadges(cRef, scored, validLeagues);
+
   // Meta-Doc: welche kürzlich angepfiffenen Spiele bereits gewertet wurden. Der Client zählt ein beendetes
   // Spiel nur dann per Live-Overlay dazu, wenn es NICHT hier drin steht → exakt, kein Dip/keine Doppelung.
   await scoresCol.doc("_meta").set({
@@ -731,6 +757,72 @@ async function scoreOneCommunity(
   });
 
   console.log(`scoreOneCommunity "${cRef.id}": tippers=${matchByUser.size} leagues=${validLeagues.length} supplemented=${missing.length} scoresWritten=${written} skippedLower=${skipped} countedRecent=${countedRecent.size}`);
+}
+
+// Spieltags- und Wochensieger einer Community → communities/{cid}/badges/current.
+// Spieltagssieger je Liga = meiste Punkte am zuletzt KOMPLETT beendeten Spieltag (bleibt also stehen, bis der
+// nächste Spieltag abgeschlossen ist). „Doppelsieger" = auch am Spieltag davor gewonnen. Wochensieger = meiste
+// Punkte Mo–So der letzten abgeschlossenen Woche (Europe/Berlin) über alle Ligen. Gleichstand → alle; 0 Punkte → keiner.
+async function writeBadges(
+  cRef: admin.firestore.DocumentReference,
+  scored: { uid: string; league: string; fid: number; p: number; kickoff: number }[],
+  leagues: string[]
+): Promise<void> {
+  const winnersOf = (pts: Map<string, number>): string[] => {
+    const max = Math.max(0, ...pts.values());
+    return max > 0 ? [...pts].filter(([, v]) => v === max).map(([u]) => u) : [];
+  };
+
+  const matchday: Record<string, { round: string; winners: string[]; double: string[]; points: number }> = {};
+  for (const league of leagues) {
+    const lid = COMMUNITY_LEAGUE_ID[league];
+    const rounds = roundInfoByLeague.get(lid);
+    const meta = fixtureMetaByLeague.get(lid);
+    if (!rounds || !meta) continue;
+    const completed = [...rounds]
+      .filter(([, r]) => r.total > 0 && r.finished === r.total)
+      .sort((a, b) => a[1].lastKickoff - b[1].lastKickoff)
+      .map(([name]) => name);
+    if (completed.length === 0) continue;
+    const pointsInRound = (round: string) => {
+      const m = new Map<string, number>();
+      for (const sc of scored) {
+        if (sc.league === league && meta.get(sc.fid)?.round === round) m.set(sc.uid, (m.get(sc.uid) ?? 0) + sc.p);
+      }
+      return m;
+    };
+    const last = completed[completed.length - 1];
+    const lastPts = pointsInRound(last);
+    const winners = winnersOf(lastPts);
+    if (winners.length === 0) continue;
+    const prev = completed.length > 1 ? winnersOf(pointsInRound(completed[completed.length - 2])) : [];
+    matchday[league] = {
+      round: last, winners,
+      double: winners.filter((u) => prev.includes(u)),
+      points: lastPts.get(winners[0]) ?? 0,
+    };
+  }
+
+  // Letzte abgeschlossene Woche Mo 00:00 – So 24:00 (Europe/Berlin, vereinfacht über die Berliner Kalendertage).
+  const berlinDay = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  const today = new Date(berlinDay(Date.now()) + "T00:00:00Z");
+  const dow = (today.getUTCDay() + 6) % 7; // 0 = Montag
+  const thisMonday = new Date(today.getTime() - dow * 86400000);
+  const lastMonday = new Date(thisMonday.getTime() - 7 * 86400000);
+  const from = lastMonday.toISOString().slice(0, 10);
+  const to = new Date(thisMonday.getTime() - 86400000).toISOString().slice(0, 10);
+  const weekPts = new Map<string, number>();
+  for (const sc of scored) {
+    const d = berlinDay(sc.kickoff);
+    if (d >= from && d <= to) weekPts.set(sc.uid, (weekPts.get(sc.uid) ?? 0) + sc.p);
+  }
+  const weekWinners = winnersOf(weekPts);
+
+  await cRef.collection("badges").doc("current").set({
+    matchday,
+    week: { from, to, winners: weekWinners, points: weekWinners.length ? weekPts.get(weekWinners[0]) ?? 0 : 0 },
+    computedAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
 }
 
 async function runCommunityScoring(allowLower = false): Promise<void> {

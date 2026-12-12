@@ -176,6 +176,13 @@ service cloud.firestore {
 
       // SCORES – server-autoritative Match-Punkte (ohne Bonus), geschrieben von der Cloud
       // Function (Admin-SDK umgeht Rules). Mitglieder lesen nur; Clients dürfen nie schreiben.
+      // Spieltags-/Wochensieger (vom Server berechnet) – Mitglieder lesen, nur der Server schreibt.
+      match /badges/{doc} {
+        allow read: if request.auth != null
+                    && request.auth.uid in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds;
+        allow write: if false;
+      }
+
       match /scores/{uid} {
         allow read: if request.auth != null
                     && request.auth.uid in get(/databases/$(database)/documents/communities/$(communityId)).data.memberIds;

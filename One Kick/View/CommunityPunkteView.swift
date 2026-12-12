@@ -274,6 +274,7 @@ struct CommunityPunkteView: View {
                                            isCurrentUser: entry.id == currentUserId,
                                            community: community)
                     }
+                    BadgeLegend(items: [("👑", "badges.leader"), ("⭐", "badges.weekWinner")])
                 }
                 Spacer(minLength: 80)
             }
@@ -525,6 +526,15 @@ struct LeaderboardRowView: View {
     let entry: UserPointsEntry
     let isCurrentUser: Bool
     let community: CommunityModel
+    @ObservedObject private var badgeStore = CommunityBadgeStore.shared
+
+    /// 👑 Tabellenführer (Platz 1, auch geteilt) · ⭐ Wochensieger.
+    private var badgeIcons: [String] {
+        var icons: [String] = []
+        if rank == 1 && entry.totalPoints > 0 { icons.append("👑") }
+        if badgeStore.data[community.id ?? ""]?.weekWinners.contains(entry.id) == true { icons.append("⭐") }
+        return icons
+    }
 
     var body: some View {
         NavigationLink(destination: PlayerDetailView(entry: entry, isCurrentUser: isCurrentUser, community: community)) {
@@ -542,6 +552,7 @@ struct LeaderboardRowView: View {
                     .font(.system(size: 15, weight: isCurrentUser ? .bold : .regular))
                     .foregroundColor(isCurrentUser ? .oneKickNeon : .white)
                     .lineLimit(1)
+                BadgeIcons(icons: badgeIcons)
 
                 Spacer()
 

@@ -17,6 +17,16 @@ struct LeagueLeaderboardView: View {
     let currentUserId: String?
     let community: CommunityModel
     var hasLive: Bool = false
+    @ObservedObject private var badgeStore = CommunityBadgeStore.shared
+
+    /// 🏅 Spieltagssieger dieser Liga · 🔥 Doppelsieger (zweimal in Folge).
+    private func badgeIcons(for uid: String) -> [String] {
+        guard let b = badgeStore.data[community.id ?? ""] else { return [] }
+        var icons: [String] = []
+        if b.matchdayWinners[leagueName]?.contains(uid) == true { icons.append("🏅") }
+        if b.doubleWinners[leagueName]?.contains(uid) == true { icons.append("🔥") }
+        return icons
+    }
 
     var body: some View {
         ZStack {
@@ -69,6 +79,7 @@ struct LeagueLeaderboardView: View {
                                 .padding(.horizontal, 16)
                             }
                         }
+                        BadgeLegend(items: [("🏅", "badges.matchdayWinner"), ("🔥", "badges.doubleWinner")])
                     }
                     Spacer(minLength: 80)
                 }
@@ -95,6 +106,7 @@ struct LeagueLeaderboardView: View {
                 .font(.system(size: 15, weight: isCurrentUser ? .bold : .regular))
                 .foregroundColor(isCurrentUser ? .oneKickNeon : .white)
                 .lineLimit(1)
+            BadgeIcons(icons: badgeIcons(for: entry.id))
 
             Spacer()
 

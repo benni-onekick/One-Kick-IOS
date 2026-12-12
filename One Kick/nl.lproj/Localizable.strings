@@ -744,3 +744,7 @@
 "widget.liveMatches" = "Lopende wedstrijden";
 "widget.noLiveMatches" = "Vandaag geen getipte wedstrijden";
 "widget.yourTip" = "Tip";
+"badges.leader" = "Koploper";
+"badges.weekWinner" = "Winnaar van de week";
+"badges.matchdayWinner" = "Winnaar van de speelronde";
+"badges.doubleWinner" = "2× op rij";

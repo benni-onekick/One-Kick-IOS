@@ -744,3 +744,7 @@
 "widget.liveMatches" = "Matchs en cours";
 "widget.noLiveMatches" = "Aucun match pronostiqué aujourd'hui";
 "widget.yourTip" = "Prono";
+"badges.leader" = "Leader";
+"badges.weekWinner" = "Vainqueur de la semaine";
+"badges.matchdayWinner" = "Vainqueur de la journée";
+"badges.doubleWinner" = "2× de suite";

@@ -752,3 +752,7 @@
 "widget.liveMatches" = "Partite in corso";
 "widget.noLiveMatches" = "Nessuna partita pronosticata oggi";
 "widget.yourTip" = "Pronostico";
+"badges.leader" = "Capolista";
+"badges.weekWinner" = "Vincitore della settimana";
+"badges.matchdayWinner" = "Vincitore di giornata";
+"badges.doubleWinner" = "2 volte di fila";

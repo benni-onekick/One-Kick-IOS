@@ -229,6 +229,9 @@ class CommunityPunkteViewModel: ObservableObject {
 
         guard let communityId = community.id else { return }
 
+        // Abzeichen (Spieltags-/Wochensieger) nebenher laden.
+        Task { await CommunityBadgeStore.shared.load(communityId: communityId) }
+
         // Member-Namen + Fotos + Bets parallel laden
         async let memberDataTask = loadMemberDisplayNames()
         async let allBetsTask    = loadAllBets(communityId: communityId)

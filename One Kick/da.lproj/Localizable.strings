@@ -752,3 +752,7 @@
 "widget.liveMatches" = "Kampe i gang";
 "widget.noLiveMatches" = "Ingen tippede kampe i dag";
 "widget.yourTip" = "Tip";
+"badges.leader" = "Fører";
+"badges.weekWinner" = "Ugens vinder";
+"badges.matchdayWinner" = "Rundens vinder";
+"badges.doubleWinner" = "2× i træk";

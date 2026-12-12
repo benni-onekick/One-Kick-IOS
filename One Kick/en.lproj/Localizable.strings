@@ -752,3 +752,7 @@
 "widget.liveMatches" = "Live matches";
 "widget.noLiveMatches" = "No predicted matches today";
 "widget.yourTip" = "Tip";
+"badges.leader" = "Leader";
+"badges.weekWinner" = "Week winner";
+"badges.matchdayWinner" = "Matchday winner";
+"badges.doubleWinner" = "2× in a row";
