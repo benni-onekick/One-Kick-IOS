@@ -80,6 +80,7 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 manager.appBecameActive = .now
+                Task { await LiveActivityManager.shared.syncUserFields() }
                 Task(priority: .utility) { await LeaderboardWarmer.shared.warmAll(manager.communities) }
             }
         }

@@ -32,10 +32,8 @@ final class LiveActivityManager: ObservableObject {
         if #available(iOS 17.2, *) {
             Task {
                 for await tokenData in Activity<LiveMatchAttributes>.pushToStartTokenUpdates {
-                    let token = tokenData.map { String(format: "%02x", $0) }.joined()
-                    guard let uid = Auth.auth().currentUser?.uid else { continue }
-                    try? await db.collection("users").document(uid)
-                        .setData(["liveActivityStartToken": token], merge: true)
+                    startToken = tokenData.map { String(format: "%02x", $0) }.joined()
+                    await syncUserFields()
                 }
             }
         }
@@ -50,6 +48,20 @@ final class LiveActivityManager: ObservableObject {
     }
 
     private var tracked: Set<String> = []
+    private var startToken: String?
+
+    /// Start-Token und App-Sprache ins Nutzerprofil schreiben. Wird auch bei jedem App-Öffnen aufgerufen, weil
+    /// der Token beim Kaltstart kommen kann, bevor die Anmeldung wiederhergestellt ist.
+    func syncUserFields() async {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        var data: [String: Any] = ["language": LanguageManager.shared.currentLanguage]
+        if let startToken { data["liveActivityStartToken"] = startToken }
+        try? await db.collection("users").document(uid).setData(data, merge: true)
+        // Activities, die vor der Anmeldung entdeckt wurden, jetzt nachmelden.
+        for activity in Activity<LiveMatchAttributes>.activities where activity.activityState == .active {
+            track(activity)
+        }
+    }
 
     /// Update-Token einer Activity an Firestore melden und ihr Ende mitbekommen.
     private func track(_ activity: Activity<LiveMatchAttributes>) {
