@@ -759,3 +759,7 @@
 "share.result" = "Del stillingen";
 "share.joinWithCode" = "Deltag med koden %@";
 "share.myStanding" = "Min placering i \"%@\": nr. %d med %d point. Kom med i min tipsrunde!";
+"widget.halfTime" = "PAU";
+"widget.fullTime" = "Slut";
+"profile.liveAutoStart" = "Live Activity automatisk";
+"profile.liveAutoStart.desc" = "Viser livestillingen på låseskærmen, når dine tippede kampe starter.";

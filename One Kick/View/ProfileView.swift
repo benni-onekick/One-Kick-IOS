@@ -319,6 +319,28 @@ struct ProfileView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
                 rowDivider
+                HStack(spacing: 12) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.system(size: 13))
+                        .foregroundColor(.oneKickNeon)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(lm.t("profile.liveAutoStart"))
+                            .font(.subheadline)
+                            .foregroundColor(.white)
+                        Text(lm.t("profile.liveAutoStart.desc"))
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $userSettings.liveActivityAutoStart)
+                        .labelsHidden()
+                        .tint(.oneKickNeon)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                rowDivider
                 NavigationLink(destination: NotificationSettingsView()) {
                     rowContent(title: lm.t("profile.notifications"), icon: "bell.fill")
                 }

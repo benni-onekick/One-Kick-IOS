@@ -10,6 +10,16 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
+/// Texte in der App-Sprache (die App legt sie im Snapshot ab).
+private var laLabels: WidgetSnapshot.Labels { WidgetSnapshot.load().labels }
+
+private extension LiveMatchAttributes.ContentState {
+    var localizedStatus: String {
+        let l = laLabels
+        return statusText(halfTime: l.halfTime ?? "HZ", fullTime: l.fullTime ?? "Ende")
+    }
+}
+
 struct LiveMatchLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveMatchAttributes.self) { context in
@@ -32,15 +42,15 @@ struct LiveMatchLiveActivity: Widget {
                     VStack(spacing: 0) {
                         Text("\(s.homeGoals) : \(s.awayGoals)")
                             .font(.system(size: 26, weight: .black)).foregroundColor(.white)
-                        Text(s.statusText).font(.system(size: 11, weight: .bold)).foregroundColor(.okNeon)
+                        Text(s.localizedStatus).font(.system(size: 11, weight: .bold)).foregroundColor(.okNeon)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text("Dein Tipp \(a.tipHome):\(a.tipAway)")
+                        Text("\(laLabels.yourTip) \(a.tipHome):\(a.tipAway)")
                             .font(.system(size: 12, weight: .semibold)).foregroundColor(.gray)
                         Spacer()
-                        Text("+\(pts) Pkt").font(.system(size: 14, weight: .black))
+                        Text("+\(pts) \(laLabels.points)").font(.system(size: 14, weight: .black))
                             .foregroundColor(pts > 0 ? .okNeon : .gray)
                     }
                     .padding(.horizontal, 6)
@@ -75,6 +85,7 @@ struct LiveMatchLockScreenView: View {
 
     var body: some View {
         let pts = state.points(tipHome: attributes.tipHome, tipAway: attributes.tipAway)
+        let labels = laLabels
         VStack(spacing: 8) {
             HStack {
                 Text("ONE KICK").font(.system(size: 11, weight: .black)).foregroundColor(.okNeon)
@@ -84,10 +95,10 @@ struct LiveMatchLockScreenView: View {
                 if state.isLive {
                     HStack(spacing: 4) {
                         Circle().fill(Color.red).frame(width: 6, height: 6)
-                        Text(state.statusText).font(.system(size: 12, weight: .black)).foregroundColor(.white)
+                        Text(state.localizedStatus).font(.system(size: 12, weight: .black)).foregroundColor(.white)
                     }
                 } else if state.isFinished {
-                    Text(state.statusText).font(.system(size: 12, weight: .black)).foregroundColor(.gray)
+                    Text(state.localizedStatus).font(.system(size: 12, weight: .black)).foregroundColor(.gray)
                 } else {
                     Text(attributes.kickoff, style: .relative)
                         .font(.system(size: 12, weight: .bold)).foregroundColor(.okNeon)
@@ -110,14 +121,14 @@ struct LiveMatchLockScreenView: View {
             }
 
             HStack {
-                Text("Dein Tipp \(attributes.tipHome):\(attributes.tipAway)")
+                Text("\(labels.yourTip) \(attributes.tipHome):\(attributes.tipAway)")
                     .font(.system(size: 12, weight: .semibold)).foregroundColor(.gray)
                 if attributes.communityCount > 1 {
-                    Text("· \(attributes.communityCount) Runden")
+                    Text("· " + String(format: labels.groupsX, attributes.communityCount))
                         .font(.system(size: 12)).foregroundColor(.gray)
                 }
                 Spacer()
-                Text("+\(pts) Pkt")
+                Text("+\(pts) \(labels.points)")
                     .font(.system(size: 15, weight: .black))
                     .foregroundColor(pts > 0 ? .black : .gray)
                     .padding(.horizontal, 10).padding(.vertical, 4)

@@ -759,3 +759,7 @@
 "share.result" = "Share standings";
 "share.joinWithCode" = "Join with code %@";
 "share.myStanding" = "My standing in \"%@\": rank %d with %d points. Join my prediction league!";
+"widget.halfTime" = "HT";
+"widget.fullTime" = "FT";
+"profile.liveAutoStart" = "Live Activity automatically";
+"profile.liveAutoStart.desc" = "Shows the live score on your lock screen when your tipped matches kick off.";

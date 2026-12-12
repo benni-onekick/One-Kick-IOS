@@ -759,3 +759,7 @@
 "share.result" = "Compartir clasificación";
 "share.joinWithCode" = "Únete con el código %@";
 "share.myStanding" = "Mi posición en \"%@\": puesto %d con %d puntos. ¡Únete a mi porra!";
+"widget.halfTime" = "DES";
+"widget.fullTime" = "Final";
+"profile.liveAutoStart" = "Live Activity automática";
+"profile.liveAutoStart.desc" = "Muestra el marcador en directo en la pantalla de bloqueo cuando empiezan tus partidos pronosticados.";

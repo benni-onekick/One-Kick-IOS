@@ -49,10 +49,12 @@ extension LiveMatchAttributes.ContentState {
     }
 
     /// Kurzer Status: „67'", „HZ", „Ende", „Anpfiff".
-    var statusText: String {
+    var statusText: String { statusText(halfTime: "HZ", fullTime: "Ende") }
+
+    func statusText(halfTime: String, fullTime: String) -> String {
         switch status {
-        case "HT": return "HZ"
-        case "FT", "AET", "PEN", "AWD", "WO": return "Ende"
+        case "HT": return halfTime
+        case "FT", "AET", "PEN", "AWD", "WO": return fullTime
         case "NS", "TBD": return "–"
         default: return elapsed.map { "\($0)'" } ?? "Live"
         }

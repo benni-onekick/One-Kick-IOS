@@ -20,7 +20,66 @@ final class LiveActivityManager: ObservableObject {
 
     private let db = Firestore.firestore()
 
+    private var observing = false
+
     private init() { refreshRunning() }
+
+    /// Beim App-Start: Start-Token melden (Server startet beim Anpfiff) und vom Server gestartete
+    /// Activities übernehmen (deren Update-Token an Firestore melden). Läuft auch beim Hintergrund-Start.
+    func startObserving() {
+        guard !observing else { return }
+        observing = true
+        if #available(iOS 17.2, *) {
+            Task {
+                for await tokenData in Activity<LiveMatchAttributes>.pushToStartTokenUpdates {
+                    let token = tokenData.map { String(format: "%02x", $0) }.joined()
+                    guard let uid = Auth.auth().currentUser?.uid else { continue }
+                    try? await db.collection("users").document(uid)
+                        .setData(["liveActivityStartToken": token], merge: true)
+                }
+            }
+        }
+        Task {
+            for await activity in Activity<LiveMatchAttributes>.activityUpdates {
+                track(activity)
+            }
+        }
+        for activity in Activity<LiveMatchAttributes>.activities where activity.activityState == .active {
+            track(activity)
+        }
+    }
+
+    private var tracked: Set<String> = []
+
+    /// Update-Token einer Activity an Firestore melden und ihr Ende mitbekommen.
+    private func track(_ activity: Activity<LiveMatchAttributes>) {
+        guard !tracked.contains(activity.id), let uid = Auth.auth().currentUser?.uid else { return }
+        tracked.insert(activity.id)
+        runningFixtureIds.insert(activity.attributes.fixtureId)
+        let fixtureId = activity.attributes.fixtureId
+        let kickoff = activity.attributes.kickoff
+        Task {
+            for await tokenData in activity.pushTokenUpdates {
+                let token = tokenData.map { String(format: "%02x", $0) }.joined()
+                try? await db.collection("liveActivities").document(activity.id).setData([
+                    "userId": uid,
+                    "fixtureId": fixtureId,
+                    "pushToken": token,
+                    "kickoff": Timestamp(date: kickoff),
+                    "active": true,
+                    "createdAt": FieldValue.serverTimestamp(),
+                ], merge: true)
+            }
+        }
+        Task {
+            for await stateUpdate in activity.activityStateUpdates where stateUpdate != .active {
+                // Vom Nutzer beendet oder abgelaufen → Server soll nichts mehr senden.
+                try? await db.collection("liveActivities").document(activity.id)
+                    .setData(["active": false], merge: true)
+                refreshRunning()
+            }
+        }
+    }
 
     var isAvailable: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
@@ -35,7 +94,7 @@ final class LiveActivityManager: ObservableObject {
     /// Startet die Live Activity (nur aus der geöffneten App möglich).
     func start(match: MatchData, leagueName: String, tipHome: Int, tipAway: Int, communityCount: Int) {
         guard isAvailable, !isRunning(match.fixture.id),
-              let uid = Auth.auth().currentUser?.uid else { return }
+              Auth.auth().currentUser != nil else { return }
         let kickoff = ISO8601DateFormatter().date(from: match.fixture.date) ?? Date()
         let attributes = LiveMatchAttributes(
             fixtureId: match.fixture.id,
@@ -59,30 +118,8 @@ final class LiveActivityManager: ObservableObject {
                 attributes: attributes,
                 content: ActivityContent(state: state, staleDate: stale),
                 pushType: .token)
-            runningFixtureIds.insert(match.fixture.id)
             AppLog.info("Live Activity gestartet: \(activity.id) für Fixture \(match.fixture.id)")
-
-            Task {
-                for await tokenData in activity.pushTokenUpdates {
-                    let token = tokenData.map { String(format: "%02x", $0) }.joined()
-                    try? await db.collection("liveActivities").document(activity.id).setData([
-                        "userId": uid,
-                        "fixtureId": match.fixture.id,
-                        "pushToken": token,
-                        "kickoff": Timestamp(date: kickoff),
-                        "active": true,
-                        "createdAt": FieldValue.serverTimestamp(),
-                    ], merge: true)
-                }
-            }
-            Task {
-                for await stateUpdate in activity.activityStateUpdates where stateUpdate != .active {
-                    // Vom Nutzer beendet oder abgelaufen → Server soll nichts mehr senden.
-                    try? await db.collection("liveActivities").document(activity.id)
-                        .setData(["active": false], merge: true)
-                    refreshRunning()
-                }
-            }
+            track(activity)
         } catch {
             AppLog.error("Live Activity konnte nicht gestartet werden", error)
         }

@@ -16,6 +16,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = self
         Messaging.messaging().delegate = self
         registerNotificationCategories()
+        LiveActivityManager.shared.startObserving()
         return true
     }
 

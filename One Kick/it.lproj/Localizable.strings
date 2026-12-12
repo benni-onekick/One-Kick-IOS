@@ -759,3 +759,7 @@
 "share.result" = "Condividi classifica";
 "share.joinWithCode" = "Unisciti con il codice %@";
 "share.myStanding" = "La mia posizione in \"%@\": %d° posto con %d punti. Entra nel mio gruppo di pronostici!";
+"widget.halfTime" = "INT";
+"widget.fullTime" = "Fine";
+"profile.liveAutoStart" = "Live Activity automatica";
+"profile.liveAutoStart.desc" = "Mostra il punteggio live sulla schermata di blocco al calcio d'inizio delle partite pronosticate.";

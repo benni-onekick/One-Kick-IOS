@@ -751,3 +751,7 @@
 "share.result" = "Stand delen";
 "share.joinWithCode" = "Doe mee met code %@";
 "share.myStanding" = "Mijn stand in \"%@\": plek %d met %d punten. Doe mee met mijn voorspelpoule!";
+"widget.halfTime" = "RUST";
+"widget.fullTime" = "Einde";
+"profile.liveAutoStart" = "Live Activity automatisch";
+"profile.liveAutoStart.desc" = "Toont de live stand op je vergrendelscherm zodra je voorspelde wedstrijden beginnen.";

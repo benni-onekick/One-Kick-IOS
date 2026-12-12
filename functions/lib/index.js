@@ -1716,13 +1716,144 @@ async function sendLiveActivityPush(accessToken, fcmToken, liveActivityToken, ev
     }
     return res.ok;
 }
+// ── Automatischer Start beim Anpfiff (Push-to-Start, iOS 17.2+) ──
+// Getippte Spiele mit Anpfiff im Fenster [−3 Min., +1 Min.] → Live Activity per Push starten, sofern der Nutzer
+// einen Start-Token gemeldet und die Einstellung nicht ausgeschaltet hat. Je Spiel und Nutzer genau einmal
+// (liveActivityStarts/{fid}_{uid}). Die App meldet danach selbst den Update-Token → normale Updates oben.
+const LA_START_TEXT = {
+    de: (h, a, th, ta) => `Anpfiff: ${h} – ${a} · Dein Tipp ${th}:${ta}`,
+    en: (h, a, th, ta) => `Kick-off: ${h} – ${a} · Your tip ${th}:${ta}`,
+    fr: (h, a, th, ta) => `Coup d'envoi : ${h} – ${a} · Ton prono ${th}:${ta}`,
+    it: (h, a, th, ta) => `Calcio d'inizio: ${h} – ${a} · Il tuo pronostico ${th}:${ta}`,
+    es: (h, a, th, ta) => `Saque inicial: ${h} – ${a} · Tu pronóstico ${th}:${ta}`,
+    da: (h, a, th, ta) => `Kampstart: ${h} – ${a} · Dit tip ${th}:${ta}`,
+    nl: (h, a, th, ta) => `Aftrap: ${h} – ${a} · Jouw voorspelling ${th}:${ta}`,
+};
+const APPLE_REFERENCE_EPOCH_SEC = 978307200; // Swift-Date (JSONDecoder-Standard) zählt ab 01.01.2001
+async function autoStartLiveActivities(apiKey, accessToken) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2;
+    const now = Date.now();
+    const betsSnap = await db.collectionGroup("bets")
+        .where("kickoff", ">=", admin.firestore.Timestamp.fromMillis(now - 3 * 60 * 1000))
+        .where("kickoff", "<=", admin.firestore.Timestamp.fromMillis(now + 60 * 1000))
+        .get();
+    if (betsSnap.empty)
+        return;
+    const byUser = new Map();
+    for (const doc of betsSnap.docs) {
+        if (((_a = doc.ref.parent.parent) === null || _a === void 0 ? void 0 : _a.parent.id) !== "communities")
+            continue;
+        const d = doc.data();
+        const fid = toInt(d.fixtureId), th = toInt(d.homeGoals), ta = toInt(d.awayGoals), k = kickoffMs(d.kickoff);
+        const uid = typeof d.userId === "string" ? d.userId : "";
+        if (!uid || fid === null || th === null || ta === null || k === null)
+            continue;
+        const m = (_b = byUser.get(uid)) !== null && _b !== void 0 ? _b : new Map();
+        const t = (_c = m.get(fid)) !== null && _c !== void 0 ? _c : { fid, th, ta, kickoff: k, communities: new Set() };
+        t.communities.add(doc.ref.parent.parent.id);
+        m.set(fid, t);
+        byUser.set(uid, m);
+    }
+    if (byUser.size === 0)
+        return;
+    const users = await db.getAll(...[...byUser.keys()].map((u) => db.collection("users").doc(u)));
+    const todo = [];
+    for (const u of users) {
+        const data = (_d = u.data()) !== null && _d !== void 0 ? _d : {};
+        if (data.liveActivityAutoStart === false)
+            continue;
+        if (typeof data.liveActivityStartToken !== "string" || typeof data.fcmToken !== "string")
+            continue;
+        const lang = PUSH_LANGS.includes(data.language) ? data.language : "de";
+        // Höchstens 4 gleichzeitig starten (iOS begrenzt Live Activities je App).
+        const tips = [...((_f = (_e = byUser.get(u.id)) === null || _e === void 0 ? void 0 : _e.values()) !== null && _f !== void 0 ? _f : [])].sort((a, b) => a.kickoff - b.kickoff).slice(0, 4);
+        for (const tip of tips) {
+            try {
+                await db.collection("liveActivityStarts").doc(`${tip.fid}_${u.id}`)
+                    .create({ userId: u.id, fixtureId: tip.fid, at: admin.firestore.FieldValue.serverTimestamp() });
+            }
+            catch (_3) {
+                continue; // schon gestartet
+            }
+            todo.push({ uid: u.id, fcm: data.fcmToken, startToken: data.liveActivityStartToken, lang, tip });
+        }
+    }
+    if (todo.length === 0)
+        return;
+    // Manuell gestartete Live Activities nicht doppeln.
+    const running = await db.collection("liveActivities").where("active", "==", true).get();
+    const runningKeys = new Set(running.docs.map((d) => `${d.data().fixtureId}_${d.data().userId}`));
+    const fids = [...new Set(todo.map((t) => t.tip.fid))];
+    const info = new Map();
+    const leagueNameById = new Map(Object.entries(COMMUNITY_LEAGUE_ID).map(([n, id]) => [id, n]));
+    for (let i = 0; i < fids.length; i += 20) {
+        const data = await apiGet(`/fixtures?ids=${fids.slice(i, i + 20).join("-")}`, apiKey);
+        for (const f of (_g = data === null || data === void 0 ? void 0 : data.response) !== null && _g !== void 0 ? _g : []) {
+            info.set(f.fixture.id, {
+                home: (_k = (_j = (_h = f.teams) === null || _h === void 0 ? void 0 : _h.home) === null || _j === void 0 ? void 0 : _j.name) !== null && _k !== void 0 ? _k : "", away: (_o = (_m = (_l = f.teams) === null || _l === void 0 ? void 0 : _l.away) === null || _m === void 0 ? void 0 : _m.name) !== null && _o !== void 0 ? _o : "",
+                league: (_s = (_q = leagueNameById.get((_p = f.league) === null || _p === void 0 ? void 0 : _p.id)) !== null && _q !== void 0 ? _q : (_r = f.league) === null || _r === void 0 ? void 0 : _r.name) !== null && _s !== void 0 ? _s : "",
+                h: (_u = (_t = f.goals) === null || _t === void 0 ? void 0 : _t.home) !== null && _u !== void 0 ? _u : 0, a: (_w = (_v = f.goals) === null || _v === void 0 ? void 0 : _v.away) !== null && _w !== void 0 ? _w : 0,
+                s: (_z = (_y = (_x = f.fixture) === null || _x === void 0 ? void 0 : _x.status) === null || _y === void 0 ? void 0 : _y.short) !== null && _z !== void 0 ? _z : "NS", e: (_2 = (_1 = (_0 = f.fixture) === null || _0 === void 0 ? void 0 : _0.status) === null || _1 === void 0 ? void 0 : _1.elapsed) !== null && _2 !== void 0 ? _2 : null,
+            });
+        }
+    }
+    const token = await accessToken();
+    let started = 0;
+    for (const t of todo) {
+        if (runningKeys.has(`${t.tip.fid}_${t.uid}`))
+            continue;
+        const f = info.get(t.tip.fid);
+        if (!f || LIVE_ACTIVITY_END_STATUSES.has(f.s))
+            continue;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const res = await fetch("https://fcm.googleapis.com/v1/projects/one-kick-ff24b/messages:send", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+                message: {
+                    token: t.fcm,
+                    apns: {
+                        live_activity_token: t.startToken,
+                        headers: { "apns-priority": "10" },
+                        payload: {
+                            aps: {
+                                timestamp: nowSec,
+                                event: "start",
+                                "content-state": { homeGoals: f.h, awayGoals: f.a, status: f.s, elapsed: f.e },
+                                "attributes-type": "LiveMatchAttributes",
+                                attributes: {
+                                    fixtureId: t.tip.fid, league: f.league, homeTeam: f.home, awayTeam: f.away,
+                                    kickoff: Math.floor(t.tip.kickoff / 1000) - APPLE_REFERENCE_EPOCH_SEC,
+                                    tipHome: t.tip.th, tipAway: t.tip.ta, communityCount: t.tip.communities.size,
+                                },
+                                "stale-date": Math.floor(t.tip.kickoff / 1000) + 3 * 3600,
+                                alert: { title: "ONE Kick", body: LA_START_TEXT[t.lang](f.home, f.away, t.tip.th, t.tip.ta) },
+                            },
+                        },
+                    },
+                },
+            }),
+        });
+        if (res.ok)
+            started++;
+        else
+            functions.logger.warn("live_activity_start_failed", { status: res.status, body: (await res.text()).slice(0, 300) });
+    }
+    console.log(`autoStartLiveActivities: candidates=${todo.length} started=${started}`);
+}
 exports.updateLiveActivities = functions
     .region(REGION)
     .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 60, memory: "256MB" })
     .pubsub.schedule("every 1 minutes")
     .timeZone("Europe/Berlin")
     .onRun(async () => {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
+    try {
+        await autoStartLiveActivities((_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "", async () => (await admin.credential.applicationDefault().getAccessToken()).access_token);
+    }
+    catch (e) {
+        console.error("autoStartLiveActivities failed", e);
+    }
     const snap = await db.collection("liveActivities").where("active", "==", true).get();
     if (snap.empty)
         return null;
@@ -1740,18 +1871,18 @@ exports.updateLiveActivities = functions
     if (relevant.length === 0)
         return null;
     // Aktuelle Stände: 1 API-Call je 20 Spiele.
-    const apiKey = (_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "";
+    const apiKey = (_b = process.env.API_FOOTBALL_KEY) !== null && _b !== void 0 ? _b : "";
     const fixtureIds = [...new Set(relevant.map((d) => toInt(d.data().fixtureId)).filter((x) => x !== null))];
     const stateByFixture = new Map();
     for (let i = 0; i < fixtureIds.length; i += 20) {
         const chunk = fixtureIds.slice(i, i + 20);
         const data = await apiGet(`/fixtures?ids=${chunk.join("-")}`, apiKey);
-        for (const f of (_b = data === null || data === void 0 ? void 0 : data.response) !== null && _b !== void 0 ? _b : []) {
+        for (const f of (_c = data === null || data === void 0 ? void 0 : data.response) !== null && _c !== void 0 ? _c : []) {
             stateByFixture.set(f.fixture.id, {
-                homeGoals: (_d = (_c = f.goals) === null || _c === void 0 ? void 0 : _c.home) !== null && _d !== void 0 ? _d : 0,
-                awayGoals: (_f = (_e = f.goals) === null || _e === void 0 ? void 0 : _e.away) !== null && _f !== void 0 ? _f : 0,
-                status: (_j = (_h = (_g = f.fixture) === null || _g === void 0 ? void 0 : _g.status) === null || _h === void 0 ? void 0 : _h.short) !== null && _j !== void 0 ? _j : "NS",
-                elapsed: (_m = (_l = (_k = f.fixture) === null || _k === void 0 ? void 0 : _k.status) === null || _l === void 0 ? void 0 : _l.elapsed) !== null && _m !== void 0 ? _m : null,
+                homeGoals: (_e = (_d = f.goals) === null || _d === void 0 ? void 0 : _d.home) !== null && _e !== void 0 ? _e : 0,
+                awayGoals: (_g = (_f = f.goals) === null || _f === void 0 ? void 0 : _f.away) !== null && _g !== void 0 ? _g : 0,
+                status: (_k = (_j = (_h = f.fixture) === null || _h === void 0 ? void 0 : _h.status) === null || _j === void 0 ? void 0 : _j.short) !== null && _k !== void 0 ? _k : "NS",
+                elapsed: (_o = (_m = (_l = f.fixture) === null || _l === void 0 ? void 0 : _l.status) === null || _m === void 0 ? void 0 : _m.elapsed) !== null && _o !== void 0 ? _o : null,
             });
         }
     }
@@ -1771,13 +1902,13 @@ exports.updateLiveActivities = functions
             continue;
         if (!fcmByUser.has(d.userId)) {
             const u = await db.collection("users").doc(d.userId).get();
-            fcmByUser.set(d.userId, (_o = u.data()) === null || _o === void 0 ? void 0 : _o.fcmToken);
+            fcmByUser.set(d.userId, (_p = u.data()) === null || _p === void 0 ? void 0 : _p.fcmToken);
         }
         const fcmToken = fcmByUser.get(d.userId);
         if (!fcmToken)
             continue;
         const ok = await sendLiveActivityPush(accessToken, fcmToken, d.pushToken, finished ? "end" : "update", state);
-        await doc.ref.update(Object.assign(Object.assign({ lastSent: signature }, (finished || (!ok && ((_p = d.failures) !== null && _p !== void 0 ? _p : 0) >= 4) ? { active: false } : {})), { failures: ok ? 0 : ((_q = d.failures) !== null && _q !== void 0 ? _q : 0) + 1 }));
+        await doc.ref.update(Object.assign(Object.assign({ lastSent: signature }, (finished || (!ok && ((_q = d.failures) !== null && _q !== void 0 ? _q : 0) >= 4) ? { active: false } : {})), { failures: ok ? 0 : ((_r = d.failures) !== null && _r !== void 0 ? _r : 0) + 1 }));
     }
     return null;
 });

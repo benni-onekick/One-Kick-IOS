@@ -53,6 +53,13 @@ class UserSettings: ObservableObject {
         }
     }
 
+    @Published var liveActivityAutoStart: Bool = true {
+        didSet {
+            UserDefaults.standard.set(liveActivityAutoStart, forKey: "liveActivityAutoStart")
+            saveToFirebase()
+        }
+    }
+
     @Published var photoBase64: String? = nil {
         didSet {
             if let b64 = photoBase64 {
@@ -75,6 +82,7 @@ class UserSettings: ObservableObject {
         favoriteLeagueIds = UserDefaults.standard.array(forKey: "favoriteLeagueIds") as? [Int] ?? []
         crossCommunityTipping = UserDefaults.standard.bool(forKey: "crossCommunityTipping")
         showOdds = UserDefaults.standard.object(forKey: "showOdds") as? Bool ?? true
+        liveActivityAutoStart = UserDefaults.standard.object(forKey: "liveActivityAutoStart") as? Bool ?? true
         photoBase64 = UserDefaults.standard.string(forKey: "profilePhotoBase64")
     }
 
@@ -115,6 +123,10 @@ class UserSettings: ObservableObject {
                     self.showOdds = so
                 }
 
+                if let la = data["liveActivityAutoStart"] as? Bool {
+                    self.liveActivityAutoStart = la
+                }
+
                 // Profilfoto: immer überschreiben (verhindert Fremdfoto bei Account-Wechsel)
                 self.photoBase64 = data["photoBase64"] as? String
             }
@@ -136,7 +148,8 @@ class UserSettings: ObservableObject {
             "favoriteTeams":         teamsData,
             "favoriteLeagueIds":     favoriteLeagueIds,
             "crossCommunityTipping": crossCommunityTipping,
-            "showOdds":              showOdds
+            "showOdds":              showOdds,
+            "liveActivityAutoStart": liveActivityAutoStart
         ]
         if let b64 = photoBase64 { payload["photoBase64"] = b64 }
         db.collection("users").document(uid).setData(payload, merge: true)

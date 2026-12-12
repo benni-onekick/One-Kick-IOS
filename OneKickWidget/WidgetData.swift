@@ -63,6 +63,8 @@ struct WidgetSnapshot: Codable {
         var liveMatches = "Laufende Spiele"
         var noLiveMatches = "Heute keine getippten Spiele"
         var yourTip = "Tipp"
+        var halfTime: String? = nil
+        var fullTime: String? = nil
     }
 
     var openTips: [OpenTip] = []

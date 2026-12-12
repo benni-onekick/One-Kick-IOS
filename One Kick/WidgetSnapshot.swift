@@ -63,6 +63,8 @@ struct WidgetSnapshot: Codable {
         var liveMatches = "Laufende Spiele"
         var noLiveMatches = "Heute keine getippten Spiele"
         var yourTip = "Tipp"
+        var halfTime: String? = nil
+        var fullTime: String? = nil
     }
 
     var openTips: [OpenTip] = []
@@ -250,7 +252,9 @@ final class WidgetSnapshotWriter {
             forX: lm.t("widget.forX"),
             liveMatches: lm.t("widget.liveMatches"),
             noLiveMatches: lm.t("widget.noLiveMatches"),
-            yourTip: lm.t("widget.yourTip"))
+            yourTip: lm.t("widget.yourTip"),
+            halfTime: lm.t("widget.halfTime"),
+            fullTime: lm.t("widget.fullTime"))
         if snapshot.firestoreApiKey.isEmpty,
            let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
            let dict = NSDictionary(contentsOfFile: path),

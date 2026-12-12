@@ -751,3 +751,7 @@
 "share.result" = "Partager le classement";
 "share.joinWithCode" = "Rejoins avec le code %@";
 "share.myStanding" = "Mon classement dans « %@ » : %de place avec %d points. Rejoins mon groupe de pronostics !";
+"widget.halfTime" = "MT";
+"widget.fullTime" = "Fin";
+"profile.liveAutoStart" = "Live Activity automatique";
+"profile.liveAutoStart.desc" = "Affiche le score en direct sur l'écran verrouillé dès le coup d'envoi de tes matchs pronostiqués.";

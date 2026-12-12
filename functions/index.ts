@@ -1751,12 +1751,139 @@ async function sendLiveActivityPush(
   return res.ok;
 }
 
+// ── Automatischer Start beim Anpfiff (Push-to-Start, iOS 17.2+) ──
+// Getippte Spiele mit Anpfiff im Fenster [−3 Min., +1 Min.] → Live Activity per Push starten, sofern der Nutzer
+// einen Start-Token gemeldet und die Einstellung nicht ausgeschaltet hat. Je Spiel und Nutzer genau einmal
+// (liveActivityStarts/{fid}_{uid}). Die App meldet danach selbst den Update-Token → normale Updates oben.
+const LA_START_TEXT: Record<PushLang, (home: string, away: string, th: number, ta: number) => string> = {
+  de: (h, a, th, ta) => `Anpfiff: ${h} – ${a} · Dein Tipp ${th}:${ta}`,
+  en: (h, a, th, ta) => `Kick-off: ${h} – ${a} · Your tip ${th}:${ta}`,
+  fr: (h, a, th, ta) => `Coup d'envoi : ${h} – ${a} · Ton prono ${th}:${ta}`,
+  it: (h, a, th, ta) => `Calcio d'inizio: ${h} – ${a} · Il tuo pronostico ${th}:${ta}`,
+  es: (h, a, th, ta) => `Saque inicial: ${h} – ${a} · Tu pronóstico ${th}:${ta}`,
+  da: (h, a, th, ta) => `Kampstart: ${h} – ${a} · Dit tip ${th}:${ta}`,
+  nl: (h, a, th, ta) => `Aftrap: ${h} – ${a} · Jouw voorspelling ${th}:${ta}`,
+};
+const APPLE_REFERENCE_EPOCH_SEC = 978307200; // Swift-Date (JSONDecoder-Standard) zählt ab 01.01.2001
+
+async function autoStartLiveActivities(apiKey: string, accessToken: () => Promise<string>): Promise<void> {
+  const now = Date.now();
+  const betsSnap = await db.collectionGroup("bets")
+    .where("kickoff", ">=", admin.firestore.Timestamp.fromMillis(now - 3 * 60 * 1000))
+    .where("kickoff", "<=", admin.firestore.Timestamp.fromMillis(now + 60 * 1000))
+    .get();
+  if (betsSnap.empty) return;
+
+  type Tip = { fid: number; th: number; ta: number; kickoff: number; communities: Set<string> };
+  const byUser = new Map<string, Map<number, Tip>>();
+  for (const doc of betsSnap.docs) {
+    if (doc.ref.parent.parent?.parent.id !== "communities") continue;
+    const d = doc.data();
+    const fid = toInt(d.fixtureId), th = toInt(d.homeGoals), ta = toInt(d.awayGoals), k = kickoffMs(d.kickoff);
+    const uid = typeof d.userId === "string" ? d.userId : "";
+    if (!uid || fid === null || th === null || ta === null || k === null) continue;
+    const m = byUser.get(uid) ?? new Map<number, Tip>();
+    const t = m.get(fid) ?? { fid, th, ta, kickoff: k, communities: new Set<string>() };
+    t.communities.add(doc.ref.parent.parent!.id);
+    m.set(fid, t);
+    byUser.set(uid, m);
+  }
+  if (byUser.size === 0) return;
+
+  const users = await db.getAll(...[...byUser.keys()].map((u) => db.collection("users").doc(u)));
+  const todo: { uid: string; fcm: string; startToken: string; lang: PushLang; tip: Tip }[] = [];
+  for (const u of users) {
+    const data = u.data() ?? {};
+    if (data.liveActivityAutoStart === false) continue;
+    if (typeof data.liveActivityStartToken !== "string" || typeof data.fcmToken !== "string") continue;
+    const lang = PUSH_LANGS.includes(data.language) ? data.language as PushLang : "de";
+    // Höchstens 4 gleichzeitig starten (iOS begrenzt Live Activities je App).
+    const tips = [...(byUser.get(u.id)?.values() ?? [])].sort((a, b) => a.kickoff - b.kickoff).slice(0, 4);
+    for (const tip of tips) {
+      try {
+        await db.collection("liveActivityStarts").doc(`${tip.fid}_${u.id}`)
+          .create({ userId: u.id, fixtureId: tip.fid, at: admin.firestore.FieldValue.serverTimestamp() });
+      } catch {
+        continue; // schon gestartet
+      }
+      todo.push({ uid: u.id, fcm: data.fcmToken, startToken: data.liveActivityStartToken, lang, tip });
+    }
+  }
+  if (todo.length === 0) return;
+
+  // Manuell gestartete Live Activities nicht doppeln.
+  const running = await db.collection("liveActivities").where("active", "==", true).get();
+  const runningKeys = new Set(running.docs.map((d) => `${d.data().fixtureId}_${d.data().userId}`));
+
+  const fids = [...new Set(todo.map((t) => t.tip.fid))];
+  const info = new Map<number, { home: string; away: string; league: string; h: number; a: number; s: string; e: number | null }>();
+  const leagueNameById = new Map<number, string>(Object.entries(COMMUNITY_LEAGUE_ID).map(([n, id]) => [id, n]));
+  for (let i = 0; i < fids.length; i += 20) {
+    const data = await apiGet(`/fixtures?ids=${fids.slice(i, i + 20).join("-")}`, apiKey);
+    for (const f of data?.response ?? []) {
+      info.set(f.fixture.id, {
+        home: f.teams?.home?.name ?? "", away: f.teams?.away?.name ?? "",
+        league: leagueNameById.get(f.league?.id) ?? f.league?.name ?? "",
+        h: f.goals?.home ?? 0, a: f.goals?.away ?? 0,
+        s: f.fixture?.status?.short ?? "NS", e: f.fixture?.status?.elapsed ?? null,
+      });
+    }
+  }
+
+  const token = await accessToken();
+  let started = 0;
+  for (const t of todo) {
+    if (runningKeys.has(`${t.tip.fid}_${t.uid}`)) continue;
+    const f = info.get(t.tip.fid);
+    if (!f || LIVE_ACTIVITY_END_STATUSES.has(f.s)) continue;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const res = await fetch("https://fcm.googleapis.com/v1/projects/one-kick-ff24b/messages:send", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: {
+          token: t.fcm,
+          apns: {
+            live_activity_token: t.startToken,
+            headers: { "apns-priority": "10" },
+            payload: {
+              aps: {
+                timestamp: nowSec,
+                event: "start",
+                "content-state": { homeGoals: f.h, awayGoals: f.a, status: f.s, elapsed: f.e },
+                "attributes-type": "LiveMatchAttributes",
+                attributes: {
+                  fixtureId: t.tip.fid, league: f.league, homeTeam: f.home, awayTeam: f.away,
+                  kickoff: Math.floor(t.tip.kickoff / 1000) - APPLE_REFERENCE_EPOCH_SEC,
+                  tipHome: t.tip.th, tipAway: t.tip.ta, communityCount: t.tip.communities.size,
+                },
+                "stale-date": Math.floor(t.tip.kickoff / 1000) + 3 * 3600,
+                alert: { title: "ONE Kick", body: LA_START_TEXT[t.lang](f.home, f.away, t.tip.th, t.tip.ta) },
+              },
+            },
+          },
+        },
+      }),
+    });
+    if (res.ok) started++;
+    else functions.logger.warn("live_activity_start_failed", { status: res.status, body: (await res.text()).slice(0, 300) });
+  }
+  console.log(`autoStartLiveActivities: candidates=${todo.length} started=${started}`);
+}
+
 export const updateLiveActivities = functions
   .region(REGION)
   .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 60, memory: "256MB" })
   .pubsub.schedule("every 1 minutes")
   .timeZone("Europe/Berlin")
   .onRun(async () => {
+    try {
+      await autoStartLiveActivities(process.env.API_FOOTBALL_KEY ?? "",
+        async () => (await admin.credential.applicationDefault().getAccessToken()).access_token);
+    } catch (e) {
+      console.error("autoStartLiveActivities failed", e);
+    }
+
     const snap = await db.collection("liveActivities").where("active", "==", true).get();
     if (snap.empty) return null;
 
