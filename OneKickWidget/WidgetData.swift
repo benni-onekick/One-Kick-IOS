@@ -65,6 +65,8 @@ struct WidgetSnapshot: Codable {
         var yourTip = "Tipp"
         var halfTime: String? = nil
         var fullTime: String? = nil
+        var recentMatches: String? = nil
+        var upcomingMatches: String? = nil
     }
 
     var openTips: [OpenTip] = []

@@ -763,3 +763,5 @@
 "widget.fullTime" = "FT";
 "profile.liveAutoStart" = "Live Activity automatically";
 "profile.liveAutoStart.desc" = "Shows the live score on your lock screen when your tipped matches kick off.";
+"widget.recentMatches" = "Recent matches";
+"widget.upcomingMatches" = "Upcoming matches";

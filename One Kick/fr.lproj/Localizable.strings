@@ -755,3 +755,5 @@
 "widget.fullTime" = "Fin";
 "profile.liveAutoStart" = "Live Activity automatique";
 "profile.liveAutoStart.desc" = "Affiche le score en direct sur l'écran verrouillé dès le coup d'envoi de tes matchs pronostiqués.";
+"widget.recentMatches" = "Derniers matchs";
+"widget.upcomingMatches" = "Prochains matchs";

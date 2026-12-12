@@ -137,8 +137,8 @@ struct LiveMatchesWidget: Widget {
                 .containerBackground(Color.okBlack, for: .widget)
                 .widgetURL(URL(string: "onekick://tippen"))
         }
-        .configurationDisplayName("Laufende Spiele")
-        .description("Deine getippten Spiele mit Stand und aktuellen Punkten.")
+        .configurationDisplayName("Live & Ergebnisse")
+        .description("Deine getippten Spiele: live mit Stand und Punkten, sonst die letzten Ergebnisse.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -169,7 +169,7 @@ struct LiveMatchesView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text("ONE KICK").font(.system(size: 11, weight: .black)).foregroundColor(.okNeon)
-                Text(labels.liveMatches).font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
+                Text(title(shown)).font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
                 Spacer()
                 let total = shown.reduce(0) { $0 + $1.score.points(tipHome: $1.tip.tipHome, tipAway: $1.tip.tipAway) }
                 if shown.contains(where: { $0.score.isLive || $0.score.isFinished }) {
@@ -190,6 +190,13 @@ struct LiveMatchesView: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    /// Überschrift passend zum Inhalt: live → „Laufende Spiele", sonst beendete → „Letzte Spiele", nur anstehende → „Nächste Spiele".
+    private func title(_ shown: [(tip: WidgetSnapshot.LiveTip, score: LiveScore)]) -> String {
+        if shown.isEmpty || shown.contains(where: { $0.score.isLive }) { return labels.liveMatches }
+        if shown.contains(where: { $0.score.isFinished }) { return labels.recentMatches ?? "Letzte Spiele" }
+        return labels.upcomingMatches ?? "Nächste Spiele"
     }
 
     private func matchRow(_ tip: WidgetSnapshot.LiveTip, _ score: LiveScore) -> some View {

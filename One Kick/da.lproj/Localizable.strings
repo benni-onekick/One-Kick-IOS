@@ -763,3 +763,5 @@
 "widget.fullTime" = "Slut";
 "profile.liveAutoStart" = "Live Activity automatisk";
 "profile.liveAutoStart.desc" = "Viser livestillingen på låseskærmen, når dine tippede kampe starter.";
+"widget.recentMatches" = "Seneste kampe";
+"widget.upcomingMatches" = "Kommende kampe";
