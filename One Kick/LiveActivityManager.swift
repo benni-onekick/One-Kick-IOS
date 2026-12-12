@@ -58,10 +58,13 @@ final class LiveActivityManager: ObservableObject {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         var data: [String: Any] = ["language": LanguageManager.shared.currentLanguage]
         if let startToken { data["liveActivityStartToken"] = startToken }
-        do {
-            data["fcmToken"] = try await Messaging.messaging().token()
-        } catch {
-            AppLog.error("FCM-Token fehlt", error)
+        // Erst wenn Apples Geräte-Token da ist (sonst lehnt Firebase ab; der Aufruf folgt dann aus didRegister…).
+        if Messaging.messaging().apnsToken != nil {
+            do {
+                data["fcmToken"] = try await Messaging.messaging().token()
+            } catch {
+                AppLog.error("FCM-Token fehlt", error)
+            }
         }
         try? await db.collection("users").document(uid).setData(data, merge: true)
         // Activities, die vor der Anmeldung entdeckt wurden, jetzt nachmelden.
