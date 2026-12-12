@@ -51,6 +51,7 @@ struct ContentView: View {
                 .tag(0)
             
             TippenView()
+                .id(manager.deepLinkResetTick)
                 .tabItem {
                     Label(lm.t("tab.tippen"), systemImage: "soccerball")
                 }
@@ -69,6 +70,7 @@ struct ContentView: View {
                 .tag(3)
             
             CommunityView()
+                .id(manager.deepLinkResetTick)
                 .tabItem {
                     Label(lm.t("tab.community"), systemImage: "person.3.fill")
                 }

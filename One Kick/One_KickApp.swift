@@ -178,9 +178,16 @@ struct One_KickApp: App {
                 guard url.scheme == "onekick" else { return }
                 // Links aus den Widgets: onekick://tippen → Meine Tipps, onekick://community → Community.
                 switch url.host {
-                case "tippen":    communityManager.selectedTab = 1; return
-                case "community": communityManager.selectedTab = 4; return
-                case "savetip":   WidgetTipSaver.save(url: url); communityManager.selectedTab = 1; return
+                case "tippen":
+                    communityManager.deepLinkResetTick += 1
+                    communityManager.selectedTab = 1; return
+                case "community":
+                    communityManager.deepLinkResetTick += 1
+                    communityManager.selectedTab = 4; return
+                case "savetip":
+                    WidgetTipSaver.save(url: url)
+                    communityManager.deepLinkResetTick += 1
+                    communityManager.selectedTab = 1; return
                 default: break
                 }
                 guard url.host == "join",

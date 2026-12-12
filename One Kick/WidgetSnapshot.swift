@@ -128,12 +128,14 @@ final class WidgetSnapshotWriter {
     }
 
     /// Offene Tipps aus der Startseite: je Spiel ein Eintrag (über alle Runden zusammengefasst).
-    func updateOpenTips(_ allTips: [OpenTipItem]) {
+    func updateOpenTips(_ allTips: [OpenTipItem], currentRounds: [Int: String] = [:]) {
         let iso = ISO8601DateFormatter()
-        // Nur der aktuelle Spieltag je Wettbewerb (= Runde des nächsten offenen Spiels), wie in „Meine Tipps".
-        // Sonst zählte das Widget alle schon tippbaren Spieltage zusammen (z. B. „87 offen").
+        // Nur der aktuelle Spieltag je Wettbewerb, wie in „Meine Tipps": die Runde des nächsten anstehenden Spiels
+        // (getippt oder nicht, aus `currentRounds`). Ist der laufende Spieltag komplett getippt, zählt der nächste
+        // also noch nicht mit. Fallback ohne diese Info: Runde des nächsten offenen Spiels.
         var currentRound: [Int: (round: String, kickoff: Date)] = [:]
-        for t in allTips {
+        for (lid, round) in currentRounds { currentRound[lid] = (round, .distantPast) }
+        for t in allTips where currentRounds[t.match.league.id] == nil {
             guard let k = iso.date(from: t.match.fixture.date), k > Date() else { continue }
             let lid = t.match.league.id
             if currentRound[lid] == nil || k < currentRound[lid]!.kickoff {

@@ -15,6 +15,8 @@ import FirebaseAuth
 class StartseiteViewModel: ObservableObject {
     @Published var openTips: [OpenTipItem] = []
     @Published var allOpenTips: [OpenTipItem] = []
+    /// Aktueller Spieltag je Liga = Runde des nächsten anstehenden Spiels (getippt oder nicht), wie in „Meine Tipps“.
+    private var currentRoundByLeague: [Int: String] = [:]
     @Published var liveMatches: [MatchData] = []
     @Published var topMatches: [MatchData] = []
     @Published var odds: [Int: MatchWinnerOdds] = [:]
@@ -105,7 +107,7 @@ class StartseiteViewModel: ObservableObject {
             try? data.write(to: Self.snapshotURL)
         }
         // Gleicher Stand für die Widgets (offene Tipps).
-        WidgetSnapshotWriter.shared.updateOpenTips(allOpenTips)
+        WidgetSnapshotWriter.shared.updateOpenTips(allOpenTips, currentRounds: currentRoundByLeague)
     }
 
     /// `extraLeagueNames`: Ligen der globalen Community — damit Nutzer ohne eigene Liga Top-Spiele sehen.
@@ -292,6 +294,20 @@ class StartseiteViewModel: ObservableObject {
                          "promotion", "qualification", "playout", "maintien"]
 
         let relegationIds = Set((preloaded[9999] ?? []).map { $0.fixture.id })
+
+        var rounds: [Int: String] = [:]
+        let now = Date()
+        for (leagueID, matches) in preloaded where leagueID != 9999 {
+            let next = matches
+                .filter { ["NS", "TBD"].contains($0.fixture.status.short) }
+                .compactMap { m -> (Date, String)? in
+                    guard let k = Self.iso.date(from: m.fixture.date), k > now else { return nil }
+                    return (k, m.league.round ?? "")
+                }
+                .min { $0.0 < $1.0 }
+            if let next { rounds[leagueID] = next.1 }
+        }
+        currentRoundByLeague = rounds
 
         var tips: [OpenTipItem] = []
         var seen = Set<String>()

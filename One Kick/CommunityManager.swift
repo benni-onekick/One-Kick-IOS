@@ -229,6 +229,8 @@ class CommunityManager: ObservableObject {
     @Published var appBecameActive: Date = .now
     /// Wird bei jedem Tab-Wechsel hochgezählt → sichtbare View kann einen (gedrosselten) Refresh auslösen
     @Published var tabRefreshTick: Int = 0
+    /// Widget-Link → Ziel-Tab neu aufbauen (zurück zur Startansicht statt der zuletzt offenen Unterseite).
+    @Published var deepLinkResetTick: Int = 0
     /// Deep-Link-Code der über onekick://join?code=... empfangen wurde
     @Published var pendingJoinCode: String? = nil
 
