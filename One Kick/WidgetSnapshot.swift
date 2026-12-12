@@ -189,20 +189,31 @@ final class WidgetSnapshotWriter {
                   k > now.addingTimeInterval(-3 * 3600), k < now.addingTimeInterval(12 * 3600) else { continue }
             byId[m.fixture.id] = m
         }
+        // Eigene Tipps (erste Runde, in der das Spiel getippt ist).
+        var allTips: [Int: (h: Int, a: Int)] = [:]
+        for c in communities {
+            guard let cid = c.id else { continue }
+            for (fid, tip) in await BetManager().loadMyTips(communityId: cid) where allTips[fid] == nil {
+                allTips[fid] = tip
+            }
+        }
+        // Heute schon beendete getippte Spiele fehlen in `matches` (dort nur anstehend/live) → per ID nachladen,
+        // damit sie mit Endstand im Widget bleiben. Nur Spiele, die in den letzten 3 h angepfiffen wurden.
+        let recentCutoff = now.addingTimeInterval(-3 * 3600)
+        let missing = await BetManager().myRecentTipFixtureIds(communities: communities, since: recentCutoff)
+            .filter { byId[$0] == nil && allTips[$0] != nil }
+        if !missing.isEmpty {
+            for m in await APIFootballService().fetchFixturesByIds(Array(missing.prefix(20))) {
+                byId[m.fixture.id] = m
+            }
+        }
         guard !byId.isEmpty else {
             snapshot.liveTips = []
             save()
             return
         }
-        // Eigene Tipps (erste Runde, in der das Spiel getippt ist).
         var tipByFixture: [Int: (h: Int, a: Int)] = [:]
-        for c in communities {
-            guard let cid = c.id else { continue }
-            for (fid, tip) in await BetManager().loadMyTips(communityId: cid)
-            where byId[fid] != nil && tipByFixture[fid] == nil {
-                tipByFixture[fid] = tip
-            }
-        }
+        for (fid, tip) in allTips where byId[fid] != nil { tipByFixture[fid] = tip }
         var list: [WidgetSnapshot.LiveTip] = []
         for (fid, tip) in tipByFixture {
             guard let m = byId[fid], let k = iso.date(from: m.fixture.date) else { continue }
