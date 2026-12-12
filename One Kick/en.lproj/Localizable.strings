@@ -756,3 +756,6 @@
 "badges.weekWinner" = "Week winner";
 "badges.matchdayWinner" = "Matchday winner";
 "badges.doubleWinner" = "2× in a row";
+"share.result" = "Share standings";
+"share.joinWithCode" = "Join with code %@";
+"share.myStanding" = "My standing in \"%@\": rank %d with %d points. Join my prediction league!";

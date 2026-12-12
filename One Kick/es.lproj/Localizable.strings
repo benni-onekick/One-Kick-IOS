@@ -756,3 +756,6 @@
 "badges.weekWinner" = "Ganador de la semana";
 "badges.matchdayWinner" = "Ganador de la jornada";
 "badges.doubleWinner" = "2 veces seguidas";
+"share.result" = "Compartir clasificación";
+"share.joinWithCode" = "Únete con el código %@";
+"share.myStanding" = "Mi posición en \"%@\": puesto %d con %d puntos. ¡Únete a mi porra!";

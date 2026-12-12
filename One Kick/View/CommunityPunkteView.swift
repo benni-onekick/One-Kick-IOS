@@ -275,6 +275,7 @@ struct CommunityPunkteView: View {
                                            community: community)
                     }
                     BadgeLegend(items: [("👑", "badges.leader"), ("⭐", "badges.weekWinner")])
+                    ShareResultButton(community: community, entries: entries, ranks: ranks, myId: currentUserId)
                 }
                 Spacer(minLength: 80)
             }

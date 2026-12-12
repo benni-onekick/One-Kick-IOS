@@ -748,3 +748,6 @@
 "badges.weekWinner" = "Winnaar van de week";
 "badges.matchdayWinner" = "Winnaar van de speelronde";
 "badges.doubleWinner" = "2× op rij";
+"share.result" = "Stand delen";
+"share.joinWithCode" = "Doe mee met code %@";
+"share.myStanding" = "Mijn stand in \"%@\": plek %d met %d punten. Doe mee met mijn voorspelpoule!";

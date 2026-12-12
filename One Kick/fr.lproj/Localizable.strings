@@ -748,3 +748,6 @@
 "badges.weekWinner" = "Vainqueur de la semaine";
 "badges.matchdayWinner" = "Vainqueur de la journée";
 "badges.doubleWinner" = "2× de suite";
+"share.result" = "Partager le classement";
+"share.joinWithCode" = "Rejoins avec le code %@";
+"share.myStanding" = "Mon classement dans « %@ » : %de place avec %d points. Rejoins mon groupe de pronostics !";

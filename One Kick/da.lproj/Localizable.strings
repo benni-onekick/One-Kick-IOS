@@ -756,3 +756,6 @@
 "badges.weekWinner" = "Ugens vinder";
 "badges.matchdayWinner" = "Rundens vinder";
 "badges.doubleWinner" = "2× i træk";
+"share.result" = "Del stillingen";
+"share.joinWithCode" = "Deltag med koden %@";
+"share.myStanding" = "Min placering i \"%@\": nr. %d med %d point. Kom med i min tipsrunde!";

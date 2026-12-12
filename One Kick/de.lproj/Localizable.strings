@@ -756,3 +756,6 @@
 "badges.weekWinner" = "Wochensieger";
 "badges.matchdayWinner" = "Spieltagssieger";
 "badges.doubleWinner" = "2× in Folge";
+"share.result" = "Rangliste teilen";
+"share.joinWithCode" = "Mach mit – Code %@";
+"share.myStanding" = "Mein Stand in „%@“: Platz %d mit %d Punkten. Komm in meine Tipprunde!";
