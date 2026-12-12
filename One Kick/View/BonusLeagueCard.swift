@@ -138,28 +138,28 @@ struct BonusLeagueCard: View {
     private var allCategoriesForLeague: [(icon: String, title: String, color: Color)] {
         var result: [(String, String, Color)] = []
         if isKO {
-            result.append(("crown.fill",            "Sieger tippen",          .yellow))
-            result.append(("trophy.fill",           "Finalisten tippen",      .yellow))
+            result.append(("crown.fill",            "Sieger tippen",          .oneKickNeon))
+            result.append(("trophy.fill",           "Finalisten tippen",      .oneKickNeon))
             result.append(("medal.fill",            "Halbfinalisten tippen",  Color(white: 0.75)))
             result.append(("person.fill",           "Torschützenkönig",       .oneKickNeon))
-            result.append(("figure.stand",          "Meiste Vorlagen",        .cyan))
-            result.append(("arrow.up.right",        "Meiste Tore (Team)",     .orange))
+            result.append(("figure.stand",          "Meiste Vorlagen",        .oneKickNeon))
+            result.append(("arrow.up.right",        "Meiste Tore (Team)",     .oneKickNeon))
             result.append(("arrow.down.right",      "Meiste Gegentore",       .red.opacity(0.8)))
         } else {
             result.append(("person.fill",           "Torschützenkönig",       .oneKickNeon))
-            result.append(("figure.stand",          "Meiste Vorlagen",        .cyan))
-            result.append(("arrow.up.right",        "Meiste Tore (Team)",     .orange))
+            result.append(("figure.stand",          "Meiste Vorlagen",        .oneKickNeon))
+            result.append(("arrow.up.right",        "Meiste Tore (Team)",     .oneKickNeon))
             result.append(("arrow.down.right",      "Meiste Gegentore",       .red.opacity(0.8)))
-            result.append(("tablecells",            "Endtabelle",     .blue.opacity(0.8)))
+            result.append(("tablecells",            "Endtabelle",     .oneKickNeon))
         }
-        result.append(("shield.lefthalf.filled",    "Meiste Zu-Null-Spiele",    .teal))
+        result.append(("shield.lefthalf.filled",    "Meiste Zu-Null-Spiele",    .oneKickNeon))
         if leaguePhaseLeagueNames.contains(leagueName) {
             result.append(("list.number",           leaguePhaseTop8Category,  .oneKickNeon))
-            result.append(("tablecells",            leaguePhaseTableCategory, .blue.opacity(0.8)))
+            result.append(("tablecells",            leaguePhaseTableCategory, .oneKickNeon))
         }
         if leagueName == "Weltmeisterschaft" {
             for groupName in wmGroupNames {
-                result.append(("square.grid.2x2.fill", "WM \(groupName)", .orange))
+                result.append(("square.grid.2x2.fill", "WM \(groupName)", .oneKickNeon))
             }
         }
         return result

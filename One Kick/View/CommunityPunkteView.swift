@@ -579,12 +579,7 @@ struct LeaderboardRowView: View {
     }
 
     private var rankColor: Color {
-        switch rank {
-        case 1: return .yellow
-        case 2: return Color(white: 0.75)
-        case 3: return Color(red: 0.8, green: 0.5, blue: 0.2)
-        default: return .gray
-        }
+        Color.rankColor(rank)
     }
 }
 
@@ -686,11 +681,6 @@ struct SpielwocheLeaderboardRowView: View {
     }
 
     private var rankColor: Color {
-        switch rank {
-        case 1: return .yellow
-        case 2: return Color(white: 0.75)
-        case 3: return Color(red: 0.8, green: 0.5, blue: 0.2)
-        default: return .gray
-        }
+        Color.rankColor(rank)
     }
 }

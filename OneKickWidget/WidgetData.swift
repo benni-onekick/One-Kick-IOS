@@ -67,6 +67,8 @@ struct WidgetSnapshot: Codable {
 
     var openTips: [OpenTip] = []
     var openTipsTotal = 0
+    /// Anpfiff aller offenen Spiele, damit das Widget die Zahl beim Anpfiff selbst verringert (optional für alte Snapshots).
+    var openTipKickoffs: [Date]? = nil
     var rankings: [Ranking] = []
     var labels = Labels()
     var crossTipping = true
@@ -89,6 +91,12 @@ struct WidgetSnapshot: Codable {
     /// Schon angepfiffene Spiele ausblenden (Snapshot kann älter sein als die Timeline).
     func openTips(at date: Date) -> [OpenTip] {
         openTips.filter { $0.kickoff > date }
+    }
+
+    /// Noch offene Spiele zum Zeitpunkt `date` (angepfiffene zählen nicht mehr).
+    func openTipsCount(at date: Date) -> Int {
+        if let kickoffs = openTipKickoffs { return kickoffs.filter { $0 > date }.count }
+        return openTips(at: date).isEmpty ? 0 : max(openTipsTotal, openTips(at: date).count)
     }
 
     static let preview = WidgetSnapshot(
@@ -130,7 +138,8 @@ struct SnapshotProvider: TimelineProvider {
         let now = Date()
         // Ein Eintrag jetzt + je einer nach jedem Anpfiff (dann fällt das Spiel aus der Liste).
         var dates = [now]
-        dates += snap.openTips.map(\.kickoff).filter { $0 > now }.prefix(5)
+        let kickoffs = (snap.openTipKickoffs ?? snap.openTips.map(\.kickoff)).filter { $0 > now }
+        dates += Array(Set(kickoffs)).sorted().prefix(20)
         let entries = dates.map { SnapshotEntry(date: $0, snapshot: snap) }
         // Spätestens nach 2 h neu laden; die App stößt außerdem bei jeder Änderung ein Neuladen an.
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(2 * 3600))))

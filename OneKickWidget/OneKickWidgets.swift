@@ -49,7 +49,7 @@ struct OpenTipsView: View {
                 Text("ONE KICK").font(.system(size: 11, weight: .black)).foregroundColor(.okNeon)
                 Spacer()
                 if !tips.isEmpty {
-                    Text("\(max(entry.snapshot.openTipsTotal, tips.count)) \(labels.openShort)")
+                    Text("\(entry.snapshot.openTipsCount(at: entry.date)) \(labels.openShort)")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(.black)
                         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -200,7 +200,7 @@ struct LockScreenView: View {
     @Environment(\.widgetFamily) private var family
 
     private var tips: [WidgetSnapshot.OpenTip] { entry.snapshot.openTips(at: entry.date) }
-    private var count: Int { tips.isEmpty ? 0 : max(entry.snapshot.openTipsTotal, tips.count) }
+    private var count: Int { entry.snapshot.openTipsCount(at: entry.date) }
     private var labels: WidgetSnapshot.Labels { entry.snapshot.labels }
 
     var body: some View {

@@ -1051,31 +1051,31 @@ struct StatistikView: View {
                     title: LanguageManager.shared.t("stats.draw"),
                     count: s.correctDraw,
                     total: s.actualDraws,
-                    color: Color(red: 0.6, green: 0.6, blue: 1.0)
+                    color: .oneKickNeon
                 )
                 praezisionCard(
                     title: LanguageManager.shared.t("stats.exactScore"),
                     count: s.exactScore,
                     total: s.evaluatedTips,
-                    color: Color(red: 1.0, green: 0.7, blue: 0.2)
+                    color: .oneKickNeon
                 )
                 praezisionCard(
                     title: LanguageManager.shared.t("stats.goalRatio"),
                     count: s.correctGoalDiff,
                     total: s.evaluatedTips,
-                    color: Color(red: 0.35, green: 0.85, blue: 0.55)
+                    color: .oneKickNeon
                 )
                 praezisionCard(
                     title: LanguageManager.shared.t("stats.homeGoals"),
                     count: s.correctHomeGoals,
                     total: s.evaluatedTips,
-                    color: Color(red: 0.4, green: 0.8, blue: 1.0)
+                    color: .oneKickNeon
                 )
                 praezisionCard(
                     title: LanguageManager.shared.t("stats.awayGoals"),
                     count: s.correctAwayGoals,
                     total: s.evaluatedTips,
-                    color: Color(red: 1.0, green: 0.45, blue: 0.45)
+                    color: .oneKickNeon
                 )
             }
         }
@@ -1128,7 +1128,7 @@ struct StatistikView: View {
                 label: LanguageManager.shared.t("stats.currentStreak"),
                 sublabel: LanguageManager.shared.t("stats.consecutivePts"),
                 icon: "flame.fill",
-                color: s.currentStreak > 0 ? .orange : .gray
+                color: s.currentStreak > 0 ? .oneKickNeon : .gray
             )
             Divider().background(Color.white.opacity(0.08)).frame(height: 50)
             streakCol(

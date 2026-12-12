@@ -67,6 +67,8 @@ struct WidgetSnapshot: Codable {
 
     var openTips: [OpenTip] = []
     var openTipsTotal = 0
+    /// Anpfiff aller offenen Spiele, damit das Widget die Zahl beim Anpfiff selbst verringert (optional für alte Snapshots).
+    var openTipKickoffs: [Date]? = nil
     var rankings: [Ranking] = []
     var labels = Labels()
     /// Einstellung „Übergreifend tippen" → Widget speichert in allen Runden oder nur in der ersten.
@@ -168,6 +170,7 @@ final class WidgetSnapshotWriter {
         }
         items.sort { a, b in a.kickoff < b.kickoff }
         snapshot.openTipsTotal = items.count
+        snapshot.openTipKickoffs = items.map(\.kickoff)
         snapshot.openTips = Array(items.prefix(6))
         save()
     }

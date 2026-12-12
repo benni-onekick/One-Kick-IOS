@@ -260,11 +260,10 @@ struct GlobalCommunityLeagueCard: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(LinearGradient(colors: [.blue, Color.oneKickNeon],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(Color.oneKickNeon.opacity(0.2))
                     .frame(width: 40, height: 40)
                 Image(systemName: "globe")
-                    .font(.system(size: 16)).foregroundColor(.white)
+                    .font(.system(size: 16)).foregroundColor(.oneKickNeon)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(leagueName)
@@ -344,12 +343,7 @@ struct GlobalCommunityLeaderboardView: View {
     }
 
     private func rankColor(_ rank: Int) -> Color {
-        switch rank {
-        case 1: return .yellow
-        case 2: return Color(white: 0.75)
-        case 3: return Color(red: 0.8, green: 0.5, blue: 0.2)
-        default: return .gray
-        }
+        Color.rankColor(rank)
     }
 
     @ViewBuilder

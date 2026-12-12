@@ -639,12 +639,7 @@ struct CommunitySelectionView: View {
     }
 
     private func rankColor(_ rank: Int) -> Color {
-        switch rank {
-        case 1: return .yellow
-        case 2: return Color(white: 0.75)
-        case 3: return .orange
-        default: return .gray
-        }
+        Color.rankColor(rank)
     }
 }
 
