@@ -1692,29 +1692,26 @@ exports.backfillBonusCorrectAnswers = functions
 // existieren (sonst 1 Firestore-Abfrage, 0 API-Calls). Versand über FCM HTTP v1 mit `live_activity_token`.
 // ─────────────────────────────────────────────────────────────────────────────
 const LIVE_ACTIVITY_END_STATUSES = new Set(["FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD", "PST"]);
-async function sendLiveActivityPush(accessToken, fcmToken, liveActivityToken, event, contentState) {
+async function sendLiveActivityPush(fcmToken, liveActivityToken, event, aps) {
     const nowSec = Math.floor(Date.now() / 1000);
-    const aps = { timestamp: nowSec, event, "content-state": contentState };
+    const fullAps = Object.assign({ timestamp: nowSec, event }, aps);
     if (event === "end")
-        aps["dismissal-date"] = nowSec + 30 * 60; // Endstand noch 30 Min. sichtbar
-    const res = await fetch("https://fcm.googleapis.com/v1/projects/one-kick-ff24b/messages:send", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-            message: {
-                token: fcmToken,
-                apns: {
-                    live_activity_token: liveActivityToken,
-                    headers: { "apns-priority": "10" },
-                    payload: { aps },
-                },
+        fullAps["dismissal-date"] = nowSec + 30 * 60; // Endstand noch 30 Min. sichtbar
+    try {
+        await admin.messaging().send({
+            token: fcmToken,
+            apns: {
+                liveActivityToken,
+                headers: { "apns-priority": "10" },
+                payload: { aps: fullAps },
             },
-        }),
-    });
-    if (!res.ok) {
-        functions.logger.warn("live_activity_push_failed", { status: res.status, body: (await res.text()).slice(0, 300) });
+        });
+        return true;
     }
-    return res.ok;
+    catch (e) {
+        functions.logger.warn("live_activity_push_failed", { event, error: String(e).slice(0, 300) });
+        return false;
+    }
 }
 // ── Automatischer Start beim Anpfiff (Push-to-Start, iOS 17.2+) ──
 // Getippte Spiele mit Anpfiff im Fenster [−3 Min., +1 Min.] → Live Activity per Push starten, sofern der Nutzer
@@ -1730,7 +1727,7 @@ const LA_START_TEXT = {
     nl: (h, a, th, ta) => `Aftrap: ${h} – ${a} · Jouw voorspelling ${th}:${ta}`,
 };
 const APPLE_REFERENCE_EPOCH_SEC = 978307200; // Swift-Date (JSONDecoder-Standard) zählt ab 01.01.2001
-async function autoStartLiveActivities(apiKey, accessToken) {
+async function autoStartLiveActivities(apiKey) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2;
     const now = Date.now();
     const betsSnap = await db.collectionGroup("bets")
@@ -1797,7 +1794,6 @@ async function autoStartLiveActivities(apiKey, accessToken) {
             });
         }
     }
-    const token = await accessToken();
     let started = 0;
     for (const t of todo) {
         if (runningKeys.has(`${t.tip.fid}_${t.uid}`))
@@ -1805,39 +1801,19 @@ async function autoStartLiveActivities(apiKey, accessToken) {
         const f = info.get(t.tip.fid);
         if (!f || LIVE_ACTIVITY_END_STATUSES.has(f.s))
             continue;
-        const nowSec = Math.floor(Date.now() / 1000);
-        const res = await fetch("https://fcm.googleapis.com/v1/projects/one-kick-ff24b/messages:send", {
-            method: "POST",
-            headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-                message: {
-                    token: t.fcm,
-                    apns: {
-                        live_activity_token: t.startToken,
-                        headers: { "apns-priority": "10" },
-                        payload: {
-                            aps: {
-                                timestamp: nowSec,
-                                event: "start",
-                                "content-state": { homeGoals: f.h, awayGoals: f.a, status: f.s, elapsed: f.e },
-                                "attributes-type": "LiveMatchAttributes",
-                                attributes: {
-                                    fixtureId: t.tip.fid, league: f.league, homeTeam: f.home, awayTeam: f.away,
-                                    kickoff: Math.floor(t.tip.kickoff / 1000) - APPLE_REFERENCE_EPOCH_SEC,
-                                    tipHome: t.tip.th, tipAway: t.tip.ta, communityCount: t.tip.communities.size,
-                                },
-                                "stale-date": Math.floor(t.tip.kickoff / 1000) + 3 * 3600,
-                                alert: { title: "ONE Kick", body: LA_START_TEXT[t.lang](f.home, f.away, t.tip.th, t.tip.ta) },
-                            },
-                        },
-                    },
-                },
-            }),
+        const ok = await sendLiveActivityPush(t.fcm, t.startToken, "start", {
+            "content-state": { homeGoals: f.h, awayGoals: f.a, status: f.s, elapsed: f.e },
+            "attributes-type": "LiveMatchAttributes",
+            attributes: {
+                fixtureId: t.tip.fid, league: f.league, homeTeam: f.home, awayTeam: f.away,
+                kickoff: Math.floor(t.tip.kickoff / 1000) - APPLE_REFERENCE_EPOCH_SEC,
+                tipHome: t.tip.th, tipAway: t.tip.ta, communityCount: t.tip.communities.size,
+            },
+            "stale-date": Math.floor(t.tip.kickoff / 1000) + 3 * 3600,
+            alert: { title: "ONE Kick", body: LA_START_TEXT[t.lang](f.home, f.away, t.tip.th, t.tip.ta) },
         });
-        if (res.ok)
+        if (ok)
             started++;
-        else
-            functions.logger.warn("live_activity_start_failed", { status: res.status, body: (await res.text()).slice(0, 300) });
     }
     console.log(`autoStartLiveActivities: candidates=${todo.length} started=${started}`);
 }
@@ -1849,7 +1825,7 @@ exports.updateLiveActivities = functions
     .onRun(async () => {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
     try {
-        await autoStartLiveActivities((_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "", async () => (await admin.credential.applicationDefault().getAccessToken()).access_token);
+        await autoStartLiveActivities((_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "");
     }
     catch (e) {
         console.error("autoStartLiveActivities failed", e);
@@ -1886,8 +1862,6 @@ exports.updateLiveActivities = functions
             });
         }
     }
-    const tokenResult = await admin.credential.applicationDefault().getAccessToken();
-    const accessToken = tokenResult.access_token;
     const fcmByUser = new Map();
     for (const doc of relevant) {
         const d = doc.data();
@@ -1907,7 +1881,7 @@ exports.updateLiveActivities = functions
         const fcmToken = fcmByUser.get(d.userId);
         if (!fcmToken)
             continue;
-        const ok = await sendLiveActivityPush(accessToken, fcmToken, d.pushToken, finished ? "end" : "update", state);
+        const ok = await sendLiveActivityPush(fcmToken, d.pushToken, finished ? "end" : "update", { "content-state": state });
         await doc.ref.update(Object.assign(Object.assign({ lastSent: signature }, (finished || (!ok && ((_q = d.failures) !== null && _q !== void 0 ? _q : 0) >= 4) ? { active: false } : {})), { failures: ok ? 0 : ((_r = d.failures) !== null && _r !== void 0 ? _r : 0) + 1 }));
     }
     return null;
