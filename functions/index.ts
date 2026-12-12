@@ -26,7 +26,7 @@ async function isAuthorized(req: functions.https.Request): Promise<boolean> {
 // Rollout in zwei Stufen: solange ENFORCE_APP_CHECK = false, werden fehlende/ungültige Tokens nur
 // geloggt (ältere App-Builds senden noch keins). Erst wenn minBuild in config/app auf den ersten
 // Build mit App Check steht und die Logs sauber sind, auf true stellen und neu deployen.
-const ENFORCE_APP_CHECK = false;
+const ENFORCE_APP_CHECK = true;
 
 async function passesAppCheck(req: functions.https.Request, fn: string): Promise<boolean> {
   const token = req.header("X-Firebase-AppCheck");
