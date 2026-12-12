@@ -747,7 +747,26 @@ async function scoreOneCommunity(
   }
   if (pending > 0) await batch.commit();
 
-  await writeBadges(cRef, scored, validLeagues);
+  await writeBadges(cRef, scored, validLeagues, typeof cData.name === "string" ? cData.name : "One Kick");
+
+  // „Du wurdest überholt": nur bei normalen Läufen (beim Reset sind die alten Werte bewusst falsch).
+  if (!allowLower) {
+    try {
+      const adj: Record<string, number> = cData.pointAdjustments ?? {};
+      const members: string[] = Array.isArray(cData.memberIds) ? cData.memberIds : [];
+      const before = new Map<string, number>();
+      const after = new Map<string, number>();
+      for (const uid of members) {
+        const a = typeof adj[uid] === "number" ? adj[uid] : 0;
+        const old = existingMP.get(uid) ?? 0;
+        before.set(uid, old + a);
+        after.set(uid, Math.max(old, matchByUser.get(uid) ?? 0) + a);
+      }
+      await notifyOvertaken(cRef, typeof cData.name === "string" ? cData.name : "One Kick", before, after);
+    } catch (e) {
+      console.error(`notifyOvertaken "${cRef.id}" failed`, e);
+    }
+  }
 
   // Meta-Doc: welche kürzlich angepfiffenen Spiele bereits gewertet wurden. Der Client zählt ein beendetes
   // Spiel nur dann per Live-Overlay dazu, wenn es NICHT hier drin steht → exakt, kein Dip/keine Doppelung.
@@ -766,8 +785,10 @@ async function scoreOneCommunity(
 async function writeBadges(
   cRef: admin.firestore.DocumentReference,
   scored: { uid: string; league: string; fid: number; p: number; kickoff: number }[],
-  leagues: string[]
+  leagues: string[],
+  communityName: string
 ): Promise<void> {
+  const finishedRounds: { league: string; round: string; lastKickoff: number; pts: Map<string, number>; winners: string[] }[] = [];
   const winnersOf = (pts: Map<string, number>): string[] => {
     const max = Math.max(0, ...pts.values());
     return max > 0 ? [...pts].filter(([, v]) => v === max).map(([u]) => u) : [];
@@ -795,6 +816,7 @@ async function writeBadges(
     const lastPts = pointsInRound(last);
     const winners = winnersOf(lastPts);
     if (winners.length === 0) continue;
+    finishedRounds.push({ league, round: last, lastKickoff: rounds.get(last)?.lastKickoff ?? 0, pts: lastPts, winners });
     const prev = completed.length > 1 ? winnersOf(pointsInRound(completed[completed.length - 2])) : [];
     matchday[league] = {
       round: last, winners,
@@ -823,6 +845,218 @@ async function writeBadges(
     week: { from, to, winners: weekWinners, points: weekWinners.length ? weekPts.get(weekWinners[0]) ?? 0 : 0 },
     computedAt: admin.firestore.FieldValue.serverTimestamp(),
   });
+
+  try {
+    await notifyMatchdays(cRef, communityName, finishedRounds);
+  } catch (e) {
+    console.error(`notifyMatchdays "${cRef.id}" failed`, e);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PUSHES „Du wurdest überholt" + Spieltagszusammenfassung (personalisiert, in der App-Sprache des Nutzers).
+// Zustand je Community in communities/{cid}/badges/notified → jede Spieltags-Push genau einmal,
+// „überholt" höchstens einmal pro Tag und Community.
+// ─────────────────────────────────────────────────────────────────────────────
+
+type PushLang = "de" | "en" | "fr" | "it" | "es" | "da" | "nl";
+const PUSH_LANGS: PushLang[] = ["de", "en", "fr", "it", "es", "da", "nl"];
+
+const PUSH_TEXT: Record<PushLang, {
+  overtaken: (name: string, rank: number) => string;
+  overtakenMany: (name: string, more: number, rank: number) => string;
+  mdWinner: (round: string, pts: number) => string;
+  mdResult: (round: string, pts: number, rank: number, winners: string, wpts: number) => string;
+  round: string;
+}> = {
+  de: {
+    overtaken: (n, r) => `${n} hat dich überholt – du bist jetzt Platz ${r}.`,
+    overtakenMany: (n, m, r) => `${n} und ${m} weitere haben dich überholt – du bist jetzt Platz ${r}.`,
+    mdWinner: (rd, p) => `${rd} ist beendet: Du bist Spieltagssieger mit ${p} Punkten! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} ist beendet: ${p} Punkte, Platz ${r}. Sieger: ${w} (${wp} Pkt).`,
+    round: "Spieltag",
+  },
+  en: {
+    overtaken: (n, r) => `${n} overtook you – you're now in place ${r}.`,
+    overtakenMany: (n, m, r) => `${n} and ${m} more overtook you – you're now in place ${r}.`,
+    mdWinner: (rd, p) => `${rd} is over: you won the matchday with ${p} points! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} is over: ${p} points, place ${r}. Winner: ${w} (${wp} pts).`,
+    round: "Matchday",
+  },
+  fr: {
+    overtaken: (n, r) => `${n} t'a dépassé – tu es maintenant ${r}e.`,
+    overtakenMany: (n, m, r) => `${n} et ${m} autres t'ont dépassé – tu es maintenant ${r}e.`,
+    mdWinner: (rd, p) => `${rd} terminée : tu gagnes la journée avec ${p} points ! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} terminée : ${p} points, ${r}e place. Vainqueur : ${w} (${wp} pts).`,
+    round: "Journée",
+  },
+  it: {
+    overtaken: (n, r) => `${n} ti ha superato – ora sei ${r}°.`,
+    overtakenMany: (n, m, r) => `${n} e altri ${m} ti hanno superato – ora sei ${r}°.`,
+    mdWinner: (rd, p) => `${rd} conclusa: hai vinto la giornata con ${p} punti! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} conclusa: ${p} punti, ${r}° posto. Vincitore: ${w} (${wp} pt).`,
+    round: "Giornata",
+  },
+  es: {
+    overtaken: (n, r) => `${n} te ha adelantado – ahora eres ${r}º.`,
+    overtakenMany: (n, m, r) => `${n} y ${m} más te han adelantado – ahora eres ${r}º.`,
+    mdWinner: (rd, p) => `${rd} terminada: ¡ganas la jornada con ${p} puntos! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} terminada: ${p} puntos, puesto ${r}. Ganador: ${w} (${wp} pts).`,
+    round: "Jornada",
+  },
+  da: {
+    overtaken: (n, r) => `${n} har overhalet dig – du er nu nr. ${r}.`,
+    overtakenMany: (n, m, r) => `${n} og ${m} andre har overhalet dig – du er nu nr. ${r}.`,
+    mdWinner: (rd, p) => `${rd} er slut: Du vandt runden med ${p} point! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} er slut: ${p} point, nr. ${r}. Vinder: ${w} (${wp} p).`,
+    round: "Spillerunde",
+  },
+  nl: {
+    overtaken: (n, r) => `${n} heeft je ingehaald – je staat nu op plek ${r}.`,
+    overtakenMany: (n, m, r) => `${n} en ${m} anderen hebben je ingehaald – je staat nu op plek ${r}.`,
+    mdWinner: (rd, p) => `${rd} is afgelopen: jij wint de speelronde met ${p} punten! 🏅`,
+    mdResult: (rd, p, r, w, wp) => `${rd} is afgelopen: ${p} punten, plek ${r}. Winnaar: ${w} (${wp} ptn).`,
+    round: "Speelronde",
+  },
+};
+
+interface PushUser { token?: string; lang: PushLang; name: string }
+
+async function loadPushUsers(uids: string[]): Promise<Map<string, PushUser>> {
+  const out = new Map<string, PushUser>();
+  const unique = [...new Set(uids)];
+  for (let i = 0; i < unique.length; i += 100) {
+    const refs = unique.slice(i, i + 100).map((u) => db.collection("users").doc(u));
+    const docs = refs.length ? await db.getAll(...refs) : [];
+    for (const d of docs) {
+      const data = d.data() ?? {};
+      const lang = PUSH_LANGS.includes(data.language) ? data.language as PushLang : "de";
+      out.set(d.id, {
+        token: typeof data.fcmToken === "string" ? data.fcmToken : undefined,
+        lang,
+        name: typeof data.displayName === "string" && data.displayName ? data.displayName : "?",
+      });
+    }
+  }
+  return out;
+}
+
+async function sendPersonalPushes(
+  communityId: string,
+  msgs: { uid: string; title: string; body: string }[],
+  users: Map<string, PushUser>
+): Promise<void> {
+  const messages: admin.messaging.Message[] = [];
+  for (const m of msgs) {
+    const token = users.get(m.uid)?.token;
+    if (!token) continue;
+    messages.push({
+      token,
+      notification: { title: m.title, body: m.body },
+      data: { communityId },
+      apns: { payload: { aps: { sound: "default" } } },
+    });
+  }
+  for (let i = 0; i < messages.length; i += 500) {
+    const res = await admin.messaging().sendEach(messages.slice(i, i + 500));
+    console.log(`push "${communityId}": sent=${res.successCount} failed=${res.failureCount}`);
+  }
+}
+
+/** Wettkampf-Rang (gleiche Punkte → gleicher Platz). */
+function competitionRanks(pts: Map<string, number>): Map<string, number> {
+  const sorted = [...pts.values()].sort((a, b) => b - a);
+  const ranks = new Map<string, number>();
+  for (const [u, p] of pts) ranks.set(u, sorted.indexOf(p) + 1);
+  return ranks;
+}
+
+function roundLabel(round: string, lang: PushLang): string {
+  const m = round.match(/(?:Regular Season|League Stage|Group Stage|Matchday)\s*-\s*(\d+)/i);
+  return m ? `${PUSH_TEXT[lang].round} ${m[1]}` : round;
+}
+
+const berlinDate = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+
+/** „Du wurdest überholt": Vergleich Gesamtstand vor/nach dem Scoring-Lauf (Spielpunkte + Ausgleich). */
+async function notifyOvertaken(
+  cRef: admin.firestore.DocumentReference,
+  communityName: string,
+  before: Map<string, number>,
+  after: Map<string, number>
+): Promise<void> {
+  if (after.size < 2 || before.size === 0) return;
+  const rb = competitionRanks(before);
+  const ra = competitionRanks(after);
+  const victims: { uid: string; passers: string[]; rank: number }[] = [];
+  for (const [uid, aPts] of after) {
+    const bPts = before.get(uid) ?? 0;
+    if ((ra.get(uid) ?? 0) <= (rb.get(uid) ?? 0)) continue;
+    const passers = [...after.keys()].filter((o) =>
+      o !== uid && (before.get(o) ?? 0) <= bPts && (after.get(o) ?? 0) > aPts);
+    if (passers.length) victims.push({ uid, passers, rank: ra.get(uid) ?? 0 });
+  }
+  if (victims.length === 0) return;
+
+  const stateRef = cRef.collection("badges").doc("notified");
+  const state = (await stateRef.get()).data() ?? {};
+  const sentOn: Record<string, string> = state.overtaken ?? {};
+  const today = berlinDate(Date.now());
+  const due = victims.filter((v) => sentOn[v.uid] !== today);
+  if (due.length === 0) return;
+
+  const users = await loadPushUsers(due.flatMap((v) => [v.uid, ...v.passers]));
+  const msgs = due.map((v) => {
+    const lang = users.get(v.uid)?.lang ?? "de";
+    // Der Überholer mit den meisten Punkten wird genannt.
+    const top = [...v.passers].sort((a, b) => (after.get(b) ?? 0) - (after.get(a) ?? 0))[0];
+    const name = users.get(top)?.name ?? "?";
+    const t = PUSH_TEXT[lang];
+    return {
+      uid: v.uid, title: communityName,
+      body: v.passers.length > 1 ? t.overtakenMany(name, v.passers.length - 1, v.rank) : t.overtaken(name, v.rank),
+    };
+  });
+  await sendPersonalPushes(cRef.id, msgs, users);
+  const update: Record<string, string> = {};
+  for (const v of due) update[v.uid] = today;
+  await stateRef.set({ overtaken: update }, { merge: true });
+}
+
+/** Spieltagszusammenfassung: einmal je Liga und frisch beendetem Spieltag an alle, die darauf getippt haben. */
+async function notifyMatchdays(
+  cRef: admin.firestore.DocumentReference,
+  communityName: string,
+  finished: { league: string; round: string; lastKickoff: number; pts: Map<string, number>; winners: string[] }[]
+): Promise<void> {
+  const stateRef = cRef.collection("badges").doc("notified");
+  const state = (await stateRef.get()).data() ?? {};
+  const sent: Record<string, string> = state.matchday ?? {};
+  // Nur Spieltage, deren letztes Spiel höchstens 36 h her ist (kein Nachholen alter Spieltage nach Deploy).
+  const due = finished.filter((f) => sent[f.league] !== f.round && Date.now() - f.lastKickoff < 36 * 3600 * 1000);
+  if (due.length === 0) return;
+
+  const users = await loadPushUsers(due.flatMap((f) => [...f.pts.keys()]));
+  const msgs: { uid: string; title: string; body: string }[] = [];
+  for (const f of due) {
+    const ranks = competitionRanks(f.pts);
+    const wpts = f.pts.get(f.winners[0]) ?? 0;
+    for (const [uid, p] of f.pts) {
+      const lang = users.get(uid)?.lang ?? "de";
+      const t = PUSH_TEXT[lang];
+      const rd = roundLabel(f.round, lang);
+      const winnerNames = f.winners.map((w) => users.get(w)?.name ?? "?").join(", ");
+      msgs.push({
+        uid, title: `${communityName} · ${f.league}`,
+        body: f.winners.includes(uid) ? t.mdWinner(rd, p) : t.mdResult(rd, p, ranks.get(uid) ?? 0, winnerNames, wpts),
+      });
+    }
+  }
+  // Zustand zuerst schreiben → bei einem Fehler beim Senden lieber keine als doppelte Pushes.
+  const update: Record<string, string> = {};
+  for (const f of due) update[f.league] = f.round;
+  await stateRef.set({ matchday: update }, { merge: true });
+  await sendPersonalPushes(cRef.id, msgs, users);
 }
 
 async function runCommunityScoring(allowLower = false): Promise<void> {

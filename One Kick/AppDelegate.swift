@@ -91,7 +91,7 @@ extension AppDelegate: MessagingDelegate {
         guard let token = fcmToken,
               let uid = Auth.auth().currentUser?.uid else { return }
         Firestore.firestore().collection("users").document(uid)
-            .setData(["fcmToken": token], merge: true)
+            .setData(["fcmToken": token, "language": LanguageManager.shared.currentLanguage], merge: true)
     }
 }
 
