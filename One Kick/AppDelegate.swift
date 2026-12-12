@@ -89,8 +89,15 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 
 extension AppDelegate: MessagingDelegate {
     func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-        guard let token = fcmToken,
-              let uid = Auth.auth().currentUser?.uid else { return }
+        guard let token = fcmToken else { return }
+        guard let uid = Auth.auth().currentUser?.uid else {
+            // Anmeldung noch nicht wiederhergestellt → wird nach dem Login per syncUserFields nachgetragen.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(3))
+                await LiveActivityManager.shared.syncUserFields()
+            }
+            return
+        }
         Firestore.firestore().collection("users").document(uid)
             .setData(["fcmToken": token, "language": LanguageManager.shared.currentLanguage], merge: true)
     }

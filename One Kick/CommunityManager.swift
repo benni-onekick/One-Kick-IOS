@@ -255,6 +255,7 @@ class CommunityManager: ObservableObject {
             guard let self = self else { return }
             if let user = user {
                 self.startListening(for: user.uid)
+                Task { await LiveActivityManager.shared.syncUserFields() }
             } else {
                 self.stopListening()
                 DispatchQueue.main.async {

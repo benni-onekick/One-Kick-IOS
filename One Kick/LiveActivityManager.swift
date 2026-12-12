@@ -10,6 +10,7 @@
 import ActivityKit
 import FirebaseAuth
 import FirebaseFirestore
+import FirebaseMessaging
 import Foundation
 
 @MainActor
@@ -50,12 +51,14 @@ final class LiveActivityManager: ObservableObject {
     private var tracked: Set<String> = []
     private var startToken: String?
 
-    /// Start-Token und App-Sprache ins Nutzerprofil schreiben. Wird auch bei jedem App-Öffnen aufgerufen, weil
-    /// der Token beim Kaltstart kommen kann, bevor die Anmeldung wiederhergestellt ist.
+    /// Push-Token (FCM), Live-Activity-Start-Token und App-Sprache ins Nutzerprofil schreiben. Läuft nach dem
+    /// Anmelden und bei jedem App-Öffnen, weil die Tokens beim Kaltstart kommen können, bevor die Anmeldung
+    /// wiederhergestellt ist (dann wurden sie bisher verworfen).
     func syncUserFields() async {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         var data: [String: Any] = ["language": LanguageManager.shared.currentLanguage]
         if let startToken { data["liveActivityStartToken"] = startToken }
+        if let fcm = try? await Messaging.messaging().token() { data["fcmToken"] = fcm }
         try? await db.collection("users").document(uid).setData(data, merge: true)
         // Activities, die vor der Anmeldung entdeckt wurden, jetzt nachmelden.
         for activity in Activity<LiveMatchAttributes>.activities where activity.activityState == .active {
