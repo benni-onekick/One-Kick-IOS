@@ -43,7 +43,7 @@ final class LiveActivityManager: ObservableObject {
                 track(activity)
             }
         }
-        for activity in Activity<LiveMatchAttributes>.activities where activity.activityState == .active {
+        for activity in Activity<LiveMatchAttributes>.activities where activity.isLive {
             track(activity)
         }
     }
@@ -68,14 +68,19 @@ final class LiveActivityManager: ObservableObject {
         }
         try? await db.collection("users").document(uid).setData(data, merge: true)
         // Activities, die vor der Anmeldung entdeckt wurden, jetzt nachmelden.
-        for activity in Activity<LiveMatchAttributes>.activities where activity.activityState == .active {
+        for activity in Activity<LiveMatchAttributes>.activities where activity.isLive {
             track(activity)
         }
+        await flushPendingTokens()
     }
 
-    /// Update-Token einer Activity an Firestore melden und ihr Ende mitbekommen.
+    /// Tokens, die ankamen, bevor die Anmeldung wiederhergestellt war (Hintergrund-Start beim Anpfiff).
+    private var pendingTokens: [String: (fixtureId: Int, kickoff: Date, token: String)] = [:]
+
+    /// Update-Token einer Activity an Firestore melden und ihr Ende mitbekommen. Auch Activities, die noch auf
+    /// die Erlaubnis warten (`pending`, iOS 26) oder veraltet sind, werden verfolgt – der Token kommt oft erst später.
     private func track(_ activity: Activity<LiveMatchAttributes>) {
-        guard !tracked.contains(activity.id), let uid = Auth.auth().currentUser?.uid else { return }
+        guard !tracked.contains(activity.id) else { return }
         tracked.insert(activity.id)
         runningFixtureIds.insert(activity.attributes.fixtureId)
         let fixtureId = activity.attributes.fixtureId
@@ -83,22 +88,38 @@ final class LiveActivityManager: ObservableObject {
         Task {
             for await tokenData in activity.pushTokenUpdates {
                 let token = tokenData.map { String(format: "%02x", $0) }.joined()
-                try? await db.collection("liveActivities").document(activity.id).setData([
-                    "userId": uid,
-                    "fixtureId": fixtureId,
-                    "pushToken": token,
-                    "kickoff": Timestamp(date: kickoff),
-                    "active": true,
-                    "createdAt": FieldValue.serverTimestamp(),
-                ], merge: true)
+                AppLog.info("Live-Activity-Token erhalten für Fixture \(fixtureId)")
+                pendingTokens[activity.id] = (fixtureId, kickoff, token)
+                await flushPendingTokens()
             }
         }
         Task {
-            for await stateUpdate in activity.activityStateUpdates where stateUpdate != .active {
+            for await stateUpdate in activity.activityStateUpdates
+            where stateUpdate == .ended || stateUpdate == .dismissed {
                 // Vom Nutzer beendet oder abgelaufen → Server soll nichts mehr senden.
+                pendingTokens[activity.id] = nil
                 try? await db.collection("liveActivities").document(activity.id)
                     .setData(["active": false], merge: true)
                 refreshRunning()
+            }
+        }
+    }
+
+    private func flushPendingTokens() async {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        for (id, p) in pendingTokens {
+            do {
+                try await db.collection("liveActivities").document(id).setData([
+                    "userId": uid,
+                    "fixtureId": p.fixtureId,
+                    "pushToken": p.token,
+                    "kickoff": Timestamp(date: p.kickoff),
+                    "active": true,
+                    "createdAt": FieldValue.serverTimestamp(),
+                ], merge: true)
+                pendingTokens[id] = nil
+            } catch {
+                AppLog.error("Live-Activity-Token konnte nicht gespeichert werden", error)
             }
         }
     }
@@ -109,7 +130,7 @@ final class LiveActivityManager: ObservableObject {
 
     func refreshRunning() {
         runningFixtureIds = Set(Activity<LiveMatchAttributes>.activities
-            .filter { $0.activityState == .active }
+            .filter(\.isLive)
             .map(\.attributes.fixtureId))
     }
 
@@ -157,4 +178,9 @@ final class LiveActivityManager: ObservableObject {
             }
         }
     }
+}
+
+private extension Activity where Attributes == LiveMatchAttributes {
+    /// Noch sichtbar (aktiv, veraltet oder – ab iOS 26 – wartend auf die Erlaubnis).
+    var isLive: Bool { activityState != .ended && activityState != .dismissed }
 }

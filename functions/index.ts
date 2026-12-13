@@ -1840,6 +1840,9 @@ async function autoStartLiveActivities(apiKey: string): Promise<void> {
         tipHome: t.tip.th, tipAway: t.tip.ta, communityCount: t.tip.communities.size,
       },
       "stale-date": Math.floor(t.tip.kickoff / 1000) + 3 * 3600,
+      // Ohne dieses Flag erzeugt iOS für vom Server gestartete Activities keinen Update-Token →
+      // Spielstand und Punkte bleiben stehen (nur die Uhr läuft lokal weiter).
+      "input-push-token": 1,
       alert: { title: "ONE Kick", body: LA_START_TEXT[t.lang](f.home, f.away, t.tip.th, t.tip.ta) },
     });
     if (ok) started++;
