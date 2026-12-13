@@ -771,3 +771,5 @@
 "fullyTipped.title" = "Contar solo partidos pronosticados por todos";
 "fullyTipped.desc" = "Si un miembro olvidó un partido, no cuenta para nadie. No se tienen en cuenta los miembros que se unieron más tarde o que nunca han pronosticado en esta competición. Se puede cambiar en cualquier momento.";
 "fullyTipped.hint" = "Solo cuentan los partidos pronosticados por todos";
+"widget.kickoffAt" = "Inicio";
+"widget.asOf" = "Act.";

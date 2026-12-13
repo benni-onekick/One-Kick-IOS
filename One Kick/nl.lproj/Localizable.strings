@@ -763,3 +763,5 @@
 "fullyTipped.title" = "Alleen wedstrijden tellen die iedereen voorspelde";
 "fullyTipped.desc" = "Is een lid een wedstrijd vergeten, dan telt die voor niemand. Leden die later zijn ingestapt of in deze competitie nog nooit hebben voorspeld, tellen niet mee. Altijd aan te passen.";
 "fullyTipped.hint" = "Alleen wedstrijden die iedereen voorspelde tellen";
+"widget.kickoffAt" = "Aftrap";
+"widget.asOf" = "Stand";

@@ -771,3 +771,5 @@
 "fullyTipped.title" = "Conta solo le partite pronosticate da tutti";
 "fullyTipped.desc" = "Se un membro dimentica una partita, non conta per nessuno. I membri entrati dopo o che non hanno mai pronosticato in questa competizione non vengono considerati. Modificabile in qualsiasi momento.";
 "fullyTipped.hint" = "Contano solo le partite pronosticate da tutti";
+"widget.kickoffAt" = "Calcio d'inizio";
+"widget.asOf" = "Agg.";

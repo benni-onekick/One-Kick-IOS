@@ -15,6 +15,8 @@ struct LiveScore {
     let awayGoals: Int
     let status: String
     let elapsed: Int?
+    /// Wann der Server diesen Stand abgelegt hat (für die hochgerechnete Minute und „Stand HH:mm").
+    var publishedAt: Date? = nil
 
     var isLive: Bool { ["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"].contains(status) }
     var isFinished: Bool { ["FT", "AET", "PEN", "AWD", "WO"].contains(status) }
@@ -28,6 +30,22 @@ struct LiveScore {
         case "NS", "TBD": return ""
         default: return elapsed.map { "\($0)'" } ?? "Live"
         }
+    }
+
+    /// Minute zum Zeitpunkt `date` hochgerechnet (iOS lädt Widgets nur etwa alle 15 Min. neu). Gedeckelt auf
+    /// 45/90/120, Halbzeit bleibt stehen; der Spielstand selbst bleibt der zuletzt geladene.
+    func extrapolated(to date: Date) -> LiveScore {
+        guard let e = elapsed, let t = publishedAt, date > t else { return self }
+        let cap: Int
+        switch status {
+        case "1H": cap = 45
+        case "2H": cap = 90
+        case "ET": cap = 120
+        default: return self
+        }
+        let add = Int(date.timeIntervalSince(t) / 60)
+        return LiveScore(homeGoals: homeGoals, awayGoals: awayGoals, status: status,
+                         elapsed: max(e, min(cap, e + add)), publishedAt: publishedAt)
     }
 
     func points(tipHome: Int, tipAway: Int) -> Int {
@@ -76,8 +94,11 @@ struct LiveMatchesProvider: TimelineProvider {
             let nextKickoff = snap.liveTips.map(\.kickoff).filter { $0 > now }.min()
             let next = anyLive ? now.addingTimeInterval(5 * 60)
                                : (nextKickoff ?? now.addingTimeInterval(2 * 3600))
-            completion(Timeline(entries: [LiveMatchesEntry(date: now, snapshot: snap, scores: scores)],
-                                policy: .after(next)))
+            // Live: ein Eintrag je Minute, damit die Minute weiterzählt, bis iOS das Widget neu lädt.
+            let entries = (0..<(anyLive ? 20 : 1)).map {
+                LiveMatchesEntry(date: now.addingTimeInterval(Double($0) * 60), snapshot: snap, scores: scores)
+            }
+            completion(Timeline(entries: entries, policy: .after(next)))
         }
     }
 
@@ -106,7 +127,8 @@ struct LiveMatchesProvider: TimelineProvider {
             else { continue }
             out[id] = LiveScore(homeGoals: int(f["h"]) ?? 0, awayGoals: int(f["a"]) ?? 0,
                                 status: (f["s"] as? [String: Any])?["stringValue"] as? String ?? "LIVE",
-                                elapsed: int(f["e"]))
+                                elapsed: int(f["e"]),
+                                publishedAt: int(f["t"]).map { Date(timeIntervalSince1970: Double($0) / 1000) })
         }
         return out
     }
@@ -152,7 +174,7 @@ struct LiveMatchesView: View {
     /// Laufende zuerst, dann die zuletzt beendeten (neueste oben, bleiben bis neue Spiele laufen), dann anstehende.
     private var rows: [(tip: WidgetSnapshot.LiveTip, score: LiveScore)] {
         let all = entry.snapshot.liveTips.map { tip -> (WidgetSnapshot.LiveTip, LiveScore) in
-            let score = entry.scores[tip.fixtureId]
+            let score = entry.scores[tip.fixtureId]?.extrapolated(to: entry.date)
                 ?? LiveScore(homeGoals: tip.homeGoals, awayGoals: tip.awayGoals, status: tip.status, elapsed: tip.elapsed)
             return (tip, score)
         }
@@ -170,6 +192,12 @@ struct LiveMatchesView: View {
             HStack(spacing: 6) {
                 Text("ONE KICK").font(.system(size: 11, weight: .black)).foregroundColor(.okNeon)
                 Text(title(shown)).font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
+                    .lineLimit(1)
+                // „Stand 19:42": wann der gezeigte Spielstand vom Server kam (iOS lädt nur etwa alle 15 Min.).
+                if let asOf = shown.filter({ $0.score.isLive }).compactMap(\.score.publishedAt).min() {
+                    Text("· \(labels.asOf ?? "Stand") \(asOf, style: .time)")
+                        .font(.system(size: 10)).foregroundColor(.gray).lineLimit(1)
+                }
                 Spacer()
                 let total = shown.reduce(0) { $0 + $1.score.points(tipHome: $1.tip.tipHome, tipAway: $1.tip.tipAway) }
                 if shown.contains(where: { $0.score.isLive || $0.score.isFinished }) {

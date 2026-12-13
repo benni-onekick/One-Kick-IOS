@@ -100,7 +100,9 @@ struct LiveMatchLockScreenView: View {
                 } else if state.isFinished {
                     Text(state.localizedStatus).font(.system(size: 12, weight: .black)).foregroundColor(.gray)
                 } else {
-                    Text(attributes.kickoff, style: .relative)
+                    // Uhrzeit statt Countdown: der Countdown sah wie eine Spielzeit aus und lief nach dem
+                    // Anpfiff weiter, bis der erste Spielstand ankam.
+                    Text("\(labels.kickoffAt ?? "Anpfiff") \(attributes.kickoff, style: .time)")
                         .font(.system(size: 12, weight: .bold)).foregroundColor(.okNeon)
                 }
             }

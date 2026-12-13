@@ -69,6 +69,8 @@ struct WidgetSnapshot: Codable {
         var upcomingMatches: String? = nil
         var nextMatchday: String? = nil
         var languageCode: String? = nil
+        var kickoffAt: String? = nil
+        var asOf: String? = nil
     }
 
     var openTips: [OpenTip] = []
@@ -276,7 +278,9 @@ final class WidgetSnapshotWriter {
             recentMatches: lm.t("widget.recentMatches"),
             upcomingMatches: lm.t("widget.upcomingMatches"),
             nextMatchday: lm.t("widget.nextMatchday"),
-            languageCode: lm.currentLanguage)
+            languageCode: lm.currentLanguage,
+            kickoffAt: lm.t("widget.kickoffAt"),
+            asOf: lm.t("widget.asOf"))
         if snapshot.firestoreApiKey.isEmpty,
            let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
            let dict = NSDictionary(contentsOfFile: path),
