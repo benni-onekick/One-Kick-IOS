@@ -46,6 +46,9 @@ Voraussetzungen: Capability Push + Background Mode remote-notification, APNs-Key
 - Bonus: Einzelkategorien 30/20/10 (geteilte Plätze zählen für alle), Sieger 50, Finalisten/Halbfinalisten 20 je Team,
   Endtabelle 20 − 2 je Platz Abweichung, Gruppen 10/5. **Nicht rückwirkend**: alte Auswertungen (`legacySeason`) behalten alte Regeln.
 - Abzeichen: Spieltagssieger je Liga (letzter komplett beendeter Spieltag), Doppelsieger, Wochensieger (Mo–So), Tabellenführer; Gleichstand → alle, 0 Punkte → keiner.
+- „Nur von allen getippte Spiele" (`onlyFullyTipped`, Admin-Schalter): ein Spiel fällt für alle raus, wenn ein Mitglied fehlt,
+  das beim Anpfiff Mitglied war und im Wettbewerb bis dahin schon getippt hatte. Server: `scoreOneCommunity` (+ `_meta.excludedFixtureIds`,
+  `firstTipMs`), App: `scoringExclusions` im CommunityPunkteViewModel (gleiche Regel für laufende Spiele).
 - Widgets: offene Tipps = aktueller Spieltag je Wettbewerb (Runde des nächsten anstehenden Spiels) und nur Anstoß in den nächsten 7 Tagen.
 - Liga-IDs (API-Football): vollständige Liste in `COMMUNITY_LEAGUE_ID` (functions/index.ts). Wichtig: BL 78, CL 2, PL 39, WM 1,
   EM 4 (Saison 2028), Frauen-WM 8 (2027), Frauen-EM 743, Frauen-CL 525, Frauen-BL 82 (nicht 6/1191 – das sind Afrika-Cup/Europa Cup).

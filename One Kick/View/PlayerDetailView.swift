@@ -304,6 +304,8 @@ struct PlayerMatchTipsView: View {
         for m in tippedMatches { matchDict[m.fixture.id] = m }
         // API-Daten überschreiben (frischer, haben alle Spiele)
         for m in allLeagueMatches { matchDict[m.fixture.id] = m }
+        // „Nur von allen getippte Spiele": nicht gewertete Spiele ausblenden.
+        for fid in entry.scoringExcluded { matchDict[fid] = nil }
 
         var dict: [String: [MatchData]] = [:]
         for m in matchDict.values {

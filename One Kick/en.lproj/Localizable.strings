@@ -766,3 +766,8 @@
 "widget.recentMatches" = "Recent matches";
 "widget.upcomingMatches" = "Upcoming matches";
 "widget.nextMatchday" = "Next matchday";
+
+/* Nur von allen getippte Spiele */
+"fullyTipped.title" = "Only score games everyone tipped";
+"fullyTipped.desc" = "If a member forgot to tip a game, it counts for nobody. Members who joined later or have never tipped in this competition are not taken into account. Can be switched at any time.";
+"fullyTipped.hint" = "Only games everyone tipped are scored";

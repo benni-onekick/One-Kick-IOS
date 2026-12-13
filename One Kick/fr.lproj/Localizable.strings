@@ -758,3 +758,8 @@
 "widget.recentMatches" = "Derniers matchs";
 "widget.upcomingMatches" = "Prochains matchs";
 "widget.nextMatchday" = "Prochaine journée";
+
+/* Nur von allen getippte Spiele */
+"fullyTipped.title" = "Ne compter que les matchs pronostiqués par tous";
+"fullyTipped.desc" = "Si un membre a oublié un match, il ne compte pour personne. Les membres arrivés plus tard ou n'ayant jamais pronostiqué dans cette compétition ne sont pas pris en compte. Modifiable à tout moment.";
+"fullyTipped.hint" = "Seuls les matchs pronostiqués par tous comptent";

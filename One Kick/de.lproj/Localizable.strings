@@ -766,3 +766,8 @@
 "widget.recentMatches" = "Letzte Spiele";
 "widget.upcomingMatches" = "Nächste Spiele";
 "widget.nextMatchday" = "Nächster Spieltag";
+
+/* Nur von allen getippte Spiele */
+"fullyTipped.title" = "Nur von allen getippte Spiele werten";
+"fullyTipped.desc" = "Hat ein Mitglied ein Spiel vergessen, zählt es für niemanden. Mitglieder, die erst später beigetreten sind oder in diesem Wettbewerb noch nie getippt haben, werden nicht berücksichtigt. Jederzeit umschaltbar.";
+"fullyTipped.hint" = "Es zählen nur Spiele, die alle getippt haben";

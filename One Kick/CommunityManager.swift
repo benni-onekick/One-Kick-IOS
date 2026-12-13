@@ -73,6 +73,9 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
     /// „Wertung ab": Tipps auf Spiele mit Anpfiff davor zählen für niemanden. nil = ganze Saison.
     var scoringStartAt: Date?
 
+    /// Nur Spiele werten, die alle (aktiven, beim Anpfiff beigetretenen) Mitglieder getippt haben. nil = aus.
+    var onlyFullyTipped: Bool?
+
     init(
         id: String? = nil,
         adminId: String? = nil,
@@ -439,6 +442,13 @@ class CommunityManager: ObservableObject {
     func setScoringStart(for community: CommunityModel, date: Date?) async throws {
         try await adminDocument(community).updateData([
             "scoringStartAt": date.map { Timestamp(date: $0) } ?? FieldValue.delete()
+        ])
+    }
+
+    /// Der Server wertet die Community danach automatisch neu (onCommunityScoringChanged).
+    func setOnlyFullyTipped(for community: CommunityModel, enabled: Bool) async throws {
+        try await adminDocument(community).updateData([
+            "onlyFullyTipped": enabled ? true : FieldValue.delete()
         ])
     }
 

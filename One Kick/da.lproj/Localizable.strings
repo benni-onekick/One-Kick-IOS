@@ -766,3 +766,8 @@
 "widget.recentMatches" = "Seneste kampe";
 "widget.upcomingMatches" = "Kommende kampe";
 "widget.nextMatchday" = "Næste spillerunde";
+
+/* Nur von allen getippte Spiele */
+"fullyTipped.title" = "Tæl kun kampe, alle har tippet";
+"fullyTipped.desc" = "Har et medlem glemt en kamp, tæller den for ingen. Medlemmer, der er kommet til senere eller aldrig har tippet i denne turnering, tages ikke med. Kan ændres når som helst.";
+"fullyTipped.hint" = "Kun kampe, som alle har tippet, tæller";

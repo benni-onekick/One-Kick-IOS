@@ -24,6 +24,8 @@ struct UserPointsEntry: Identifiable {
     let displayName: String
     var points: Int
     var bonusPoints: Int = 0
+    /// Spiele, die wegen „nur von allen getippte Spiele" nicht zählen – in Detailansichten ausblenden.
+    var scoringExcluded: Set<Int> = []
     var totalPoints: Int { points + bonusPoints }
     var leagueBreakdown: [LeaguePointsEntry]
     var photoBase64: String? = nil

@@ -235,7 +235,8 @@ class CommunityPunkteViewModel: ObservableObject {
         // Member-Namen + Fotos + Bets parallel laden
         async let memberDataTask = loadMemberDisplayNames()
         async let allBetsTask    = loadAllBets(communityId: communityId)
-        let (memberData, allBets) = await (memberDataTask, allBetsTask)
+        async let metaTask: Void = loadScoringMeta(cid: communityId)
+        let (memberData, allBets, _) = await (memberDataTask, allBetsTask, metaTask)
         let memberNames  = memberData.names
         let memberPhotos = memberData.photos
 
@@ -364,6 +365,13 @@ class CommunityPunkteViewModel: ObservableObject {
             .filter { liveStatuses.contains($0.fixture.status.short) }
             .map { leagueIdToDisplayName[$0.league.id] ?? $0.league.name }
         )
+
+        // „Nur von allen getippte Spiele": nicht gewertete Spiele komplett ausblenden (Liste, Spielwoche,
+        // Live-Overlay der Gesamtwertung – alle bauen auf diesen Wochenspielen auf).
+        let excludedWeek = scoringExclusions(in: weekDict, betsByUser: betsByUser,
+                                             leagueNames: leagueIdToDisplayName)
+        weekExcluded = excludedWeek
+        for fid in excludedWeek { weekDict[fid] = nil }
 
         // Teamfilter: nicht ausgewählte Spiele ausblenden – außer jemand hat sie schon getippt
         // (z. B. vor dem Setzen des Filters), dann bleiben sie samt Punkten sichtbar.
@@ -735,6 +743,7 @@ class CommunityPunkteViewModel: ObservableObject {
     ) -> [UserPointsEntry] {
         var allIds = Set(memberNames.keys)
         allIds.formUnion(betsByUser.keys)
+        let excluded = scoringExclusions(in: matchDict, betsByUser: betsByUser, leagueNames: nameOverride)
 
         return allIds.map { userId in
             let displayName = memberNames[userId]
@@ -745,7 +754,7 @@ class CommunityPunkteViewModel: ObservableObject {
             var leagueTipsMap:   [String: [MatchTipEntry]] = [:]
 
             for bet in userBets {
-                guard let match = matchDict[bet.fixtureId] else { continue }
+                guard let match = matchDict[bet.fixtureId], !excluded.contains(bet.fixtureId) else { continue }
                 let lName = nameOverride[match.league.id] ?? match.league.name
                 let pts   = calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: match)
                 leaguePointsMap[lName, default: 0] += pts
@@ -775,6 +784,7 @@ class CommunityPunkteViewModel: ObservableObject {
             return UserPointsEntry(id: userId, displayName: displayName,
                                    points: matchPts,
                                    bonusPoints: bonusPts,
+                                   scoringExcluded: excluded,
                                    leagueBreakdown: breakdown,
                                    photoBase64: memberPhotos[userId] ?? nil)
         }
@@ -962,6 +972,7 @@ class CommunityPunkteViewModel: ObservableObject {
                 if let ids = doc.data()["countedFixtureIds"] as? [Any] {
                     counted = Set(ids.compactMap { fsInt($0) })
                 }
+                applyScoringMeta(doc.data())
                 continue
             }
             let d = doc.data()
@@ -1026,6 +1037,7 @@ class CommunityPunkteViewModel: ObservableObject {
 
             return UserPointsEntry(id: uid, displayName: displayName,
                                    points: matchPts, bonusPoints: bonusPts,
+                                   scoringExcluded: serverExcluded.union(weekExcluded),
                                    leagueBreakdown: breakdown,
                                    photoBase64: cachedMemberPhotos[uid] ?? nil)
         }.sorted { $0.totalPoints > $1.totalPoints }
@@ -1082,6 +1094,74 @@ class CommunityPunkteViewModel: ObservableObject {
                 sum += calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: m)
             }
             if sum != 0 { out[uid] = sum }
+        }
+        return out
+    }
+
+    // MARK: Nur von allen getippte Spiele
+
+    /// Vom Server: nicht gewertete (beendete) Spiele und erster Tipp je Wettbewerb/Mitglied.
+    private var serverExcluded: Set<Int> = []
+    private var serverFirstTip: [String: [String: Date]] = [:]
+    /// Lokal ermittelt (Wochenspiele inkl. laufender).
+    private var weekExcluded: Set<Int> = []
+
+    private func loadScoringMeta(cid: String) async {
+        guard community.onlyFullyTipped == true else { return applyScoringMeta([:]) }
+        let doc = try? await db.collection("communities").document(cid)
+            .collection("scores").document("_meta").getDocument()
+        applyScoringMeta(doc?.data() ?? [:])
+    }
+
+    private func applyScoringMeta(_ data: [String: Any]) {
+        serverExcluded = Set((data["excludedFixtureIds"] as? [Any] ?? []).compactMap { fsInt($0) })
+        var first: [String: [String: Date]] = [:]
+        for (league, raw) in data["firstTipMs"] as? [String: Any] ?? [:] {
+            for (uid, ms) in raw as? [String: Any] ?? [:] {
+                if let v = (ms as? NSNumber)?.doubleValue {
+                    first[league, default: [:]][uid] = Date(timeIntervalSince1970: v / 1000)
+                }
+            }
+        }
+        serverFirstTip = first
+    }
+
+    /// Spiegelt scoreOneCommunity: ein angepfiffenes Spiel zählt nicht, wenn ein Mitglied fehlt, das beim
+    /// Anpfiff schon Mitglied war und in diesem Wettbewerb bis dahin schon getippt hatte.
+    private func scoringExclusions(in matchDict: [Int: MatchData],
+                                   betsByUser: [String: [CommunityBet]],
+                                   leagueNames: [Int: String]) -> Set<Int> {
+        guard community.onlyFullyTipped == true else { return [] }
+        let now = Date()
+        let iso = ISO8601DateFormatter()
+        func kickoff(_ m: MatchData) -> Date? { iso.date(from: m.fixture.date) }
+        func started(_ m: MatchData) -> Bool {
+            !["NS", "TBD", "PST", "CANC"].contains(m.fixture.status.short) && (kickoff(m).map { $0 <= now } ?? false)
+        }
+
+        var first = serverFirstTip
+        var tippers: [Int: Set<String>] = [:]
+        for (uid, bets) in betsByUser {
+            for bet in bets {
+                tippers[bet.fixtureId, default: []].insert(uid)
+                guard let m = matchDict[bet.fixtureId], started(m), let ko = kickoff(m) else { continue }
+                let l = leagueNames[m.league.id] ?? m.league.name
+                if let f = first[l]?[uid], f <= ko { continue }
+                first[l, default: [:]][uid] = ko
+            }
+        }
+
+        var out = serverExcluded
+        for (fid, m) in matchDict where started(m) && !out.contains(fid) {
+            guard let ko = kickoff(m) else { continue }
+            let l = leagueNames[m.league.id] ?? m.league.name
+            let who = tippers[fid] ?? []
+            let missing = community.memberIds.contains { uid in
+                guard let f = first[l]?[uid], f <= ko else { return false }
+                if let j = community.memberJoinedAt?[uid], j > ko { return false }
+                return !who.contains(uid)
+            }
+            if missing { out.insert(fid) }
         }
         return out
     }

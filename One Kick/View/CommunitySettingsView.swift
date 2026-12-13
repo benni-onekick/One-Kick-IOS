@@ -317,6 +317,27 @@ struct CommunitySettingsView: View {
                             }
                             .padding(.vertical, 5)
                             .listRowBackground(Color.oneKickDarkGray)
+
+                            // Nur Spiele werten, die alle getippt haben (Server wertet sofort neu).
+                            Toggle(isOn: Binding(
+                                get: { liveCommunity.onlyFullyTipped == true },
+                                set: { enabled in
+                                    HapticManager.instance.impact(style: .medium)
+                                    Task {
+                                        try? await communityManager.setOnlyFullyTipped(
+                                            for: liveCommunity, enabled: enabled)
+                                    }
+                                })) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(LanguageManager.shared.t("fullyTipped.title"))
+                                        .font(.headline).foregroundColor(.white)
+                                    Text(LanguageManager.shared.t("fullyTipped.desc"))
+                                        .font(.caption).foregroundColor(.gray)
+                                }
+                            }
+                            .tint(.oneKickNeon)
+                            .padding(.vertical, 5)
+                            .listRowBackground(Color.oneKickDarkGray)
                         }
                     }
 
