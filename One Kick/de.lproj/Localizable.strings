@@ -765,3 +765,4 @@
 "profile.liveAutoStart.desc" = "Startet beim Anpfiff deiner getippten Spiele den Live-Spielstand auf dem Sperrbildschirm.";
 "widget.recentMatches" = "Letzte Spiele";
 "widget.upcomingMatches" = "Nächste Spiele";
+"widget.nextMatchday" = "Nächster Spieltag";

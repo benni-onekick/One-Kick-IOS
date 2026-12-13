@@ -757,3 +757,4 @@
 "profile.liveAutoStart.desc" = "Toont de live stand op je vergrendelscherm zodra je voorspelde wedstrijden beginnen.";
 "widget.recentMatches" = "Laatste wedstrijden";
 "widget.upcomingMatches" = "Komende wedstrijden";
+"widget.nextMatchday" = "Volgende speelronde";

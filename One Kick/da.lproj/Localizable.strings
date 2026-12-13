@@ -765,3 +765,4 @@
 "profile.liveAutoStart.desc" = "Viser livestillingen på låseskærmen, når dine tippede kampe starter.";
 "widget.recentMatches" = "Seneste kampe";
 "widget.upcomingMatches" = "Kommende kampe";
+"widget.nextMatchday" = "Næste spillerunde";

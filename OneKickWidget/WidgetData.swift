@@ -67,6 +67,8 @@ struct WidgetSnapshot: Codable {
         var fullTime: String? = nil
         var recentMatches: String? = nil
         var upcomingMatches: String? = nil
+        var nextMatchday: String? = nil
+        var languageCode: String? = nil
     }
 
     var openTips: [OpenTip] = []
@@ -92,15 +94,27 @@ struct WidgetSnapshot: Codable {
         return snap
     }
 
-    /// Schon angepfiffene Spiele ausblenden (Snapshot kann älter sein als die Timeline).
-    func openTips(at date: Date) -> [OpenTip] {
-        openTips.filter { $0.kickoff > date }
+    /// Das Widget zeigt nur Spiele, die in den nächsten 7 Tagen angepfiffen werden („Meine Tipps" zeigt alle).
+    static let openWindow: TimeInterval = 7 * 86400
+
+    private static func inWindow(_ kickoff: Date, at date: Date) -> Bool {
+        kickoff > date && kickoff <= date.addingTimeInterval(openWindow)
     }
 
-    /// Noch offene Spiele zum Zeitpunkt `date` (angepfiffene zählen nicht mehr).
+    /// Offene Spiele im 7-Tage-Fenster; schon angepfiffene fallen raus (Snapshot kann älter sein als die Timeline).
+    func openTips(at date: Date) -> [OpenTip] {
+        openTips.filter { Self.inWindow($0.kickoff, at: date) }
+    }
+
+    /// Anzahl offener Spiele im 7-Tage-Fenster zum Zeitpunkt `date`.
     func openTipsCount(at date: Date) -> Int {
-        if let kickoffs = openTipKickoffs { return kickoffs.filter { $0 > date }.count }
-        return openTips(at: date).isEmpty ? 0 : max(openTipsTotal, openTips(at: date).count)
+        if let kickoffs = openTipKickoffs { return kickoffs.filter { Self.inWindow($0, at: date) }.count }
+        return openTips(at: date).count
+    }
+
+    /// Nächstes offenes Spiel nach dem 7-Tage-Fenster – für den Hinweis „Nächster Spieltag: CL · Di 19.01.".
+    func nextOpenLater(at date: Date) -> OpenTip? {
+        openTips.filter { $0.kickoff > date.addingTimeInterval(Self.openWindow) }.min { $0.kickoff < $1.kickoff }
     }
 
     static let preview = WidgetSnapshot(
@@ -142,11 +156,53 @@ struct SnapshotProvider: TimelineProvider {
         let now = Date()
         // Ein Eintrag jetzt + je einer nach jedem Anpfiff (dann fällt das Spiel aus der Liste).
         var dates = [now]
-        let kickoffs = (snap.openTipKickoffs ?? snap.openTips.map(\.kickoff)).filter { $0 > now }
-        dates += Array(Set(kickoffs)).sorted().prefix(20)
+        // Neu zeichnen bei jedem Anpfiff, beim Eintritt ins 7-Tage-Fenster und beim Wechsel Datum → Countdown (48 h).
+        let kickoffs = snap.openTipKickoffs ?? snap.openTips.map(\.kickoff)
+        let moments = kickoffs.flatMap { [$0, $0.addingTimeInterval(-WidgetSnapshot.openWindow), $0.addingTimeInterval(-48 * 3600)] }
+            .filter { $0 > now }
+        dates += Array(Set(moments)).sorted().prefix(30)
         let entries = dates.map { SnapshotEntry(date: $0, snapshot: snap) }
         // Spätestens nach 2 h neu laden; die App stößt außerdem bei jeder Änderung ein Neuladen an.
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(2 * 3600))))
+    }
+}
+
+// MARK: - Anstoß-Anzeige
+
+/// Bis 48 h vorher Countdown („in 5 Std."), davor Datum („Fr 18.12.") in der App-Sprache.
+struct KickoffText: View {
+    let kickoff: Date
+    let now: Date
+    let languageCode: String?
+
+    var body: some View {
+        if kickoff.timeIntervalSince(now) < 48 * 3600 {
+            Text(kickoff, style: .relative)
+        } else {
+            Text(Self.dateString(kickoff, languageCode: languageCode))
+        }
+    }
+
+    static func dateString(_ date: Date, languageCode: String?) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: languageCode ?? "de")
+        f.setLocalizedDateFormatFromTemplate("EEEddMM")
+        return f.string(from: date)
+    }
+}
+
+/// Hinweis, wenn im 7-Tage-Fenster nichts offen ist, aber später: „Nächster Spieltag: Champions League · Di 19.01.".
+struct NextMatchdayHint: View {
+    let snapshot: WidgetSnapshot
+    let date: Date
+
+    var body: some View {
+        if let next = snapshot.nextOpenLater(at: date) {
+            Text("\(snapshot.labels.nextMatchday ?? "Nächster Spieltag"): \(next.league) · "
+                 + KickoffText.dateString(next.kickoff, languageCode: snapshot.labels.languageCode))
+                .font(.system(size: 10)).foregroundColor(.gray)
+                .multilineTextAlignment(.center).lineLimit(2)
+        }
     }
 }
 

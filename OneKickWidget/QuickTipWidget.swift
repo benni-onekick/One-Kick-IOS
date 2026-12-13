@@ -79,6 +79,7 @@ struct QuickTipView: View {
             VStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill").font(.title).foregroundColor(.okNeon)
                 Text(labels.noOpenTips).font(.system(size: 14, weight: .bold)).foregroundColor(.white)
+                NextMatchdayHint(snapshot: entry.snapshot, date: entry.date)
             }
             .widgetURL(URL(string: "onekick://tippen"))
         }
@@ -92,7 +93,7 @@ struct QuickTipView: View {
                 Text("ONE KICK").font(.system(size: 10, weight: .black)).foregroundColor(.okNeon)
                 Text(tip.league).font(.system(size: 10, weight: .bold)).foregroundColor(.gray).lineLimit(1)
                 Spacer()
-                Text(tip.kickoff, style: .relative)
+                KickoffText(kickoff: tip.kickoff, now: entry.date, languageCode: labels.languageCode)
                     .font(.system(size: 10, weight: .bold)).foregroundColor(.okNeon).lineLimit(1)
             }
 

@@ -765,3 +765,4 @@
 "profile.liveAutoStart.desc" = "Muestra el marcador en directo en la pantalla de bloqueo cuando empiezan tus partidos pronosticados.";
 "widget.recentMatches" = "Últimos partidos";
 "widget.upcomingMatches" = "Próximos partidos";
+"widget.nextMatchday" = "Próxima jornada";

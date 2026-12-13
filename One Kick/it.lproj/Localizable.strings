@@ -765,3 +765,4 @@
 "profile.liveAutoStart.desc" = "Mostra il punteggio live sulla schermata di blocco al calcio d'inizio delle partite pronosticate.";
 "widget.recentMatches" = "Ultime partite";
 "widget.upcomingMatches" = "Prossime partite";
+"widget.nextMatchday" = "Prossima giornata";

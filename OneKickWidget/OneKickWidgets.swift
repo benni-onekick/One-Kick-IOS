@@ -61,6 +61,7 @@ struct OpenTipsView: View {
                 Spacer()
                 Image(systemName: "checkmark.circle.fill").font(.title2).foregroundColor(.okNeon)
                 Text(labels.noOpenTips).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
+                NextMatchdayHint(snapshot: entry.snapshot, date: entry.date)
                 Spacer()
             } else if family == .systemSmall {
                 smallContent(tips[0])
@@ -82,7 +83,7 @@ struct OpenTipsView: View {
             Text(tip.away).font(.system(size: 14, weight: .bold)).foregroundColor(.white).lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
-            Text(tip.kickoff, style: .relative)
+            KickoffText(kickoff: tip.kickoff, now: entry.date, languageCode: labels.languageCode)
                 .font(.system(size: 18, weight: .black)).foregroundColor(.okNeon)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -104,7 +105,7 @@ struct OpenTipsView: View {
                 .font(.system(size: 10)).foregroundColor(.gray)
             }
             Spacer(minLength: 4)
-            Text(tip.kickoff, style: .relative)
+            KickoffText(kickoff: tip.kickoff, now: entry.date, languageCode: labels.languageCode)
                 .font(.system(size: 12, weight: .black)).foregroundColor(.okNeon)
                 .multilineTextAlignment(.trailing)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -215,7 +216,10 @@ struct LockScreenView: View {
             }
         case .accessoryInline:
             if let next = tips.first {
-                Text("⚽ \(count) \(labels.openShort) · \(next.kickoff, style: .time)")
+                Text("⚽ \(count) \(labels.openShort) · "
+                     + (next.kickoff.timeIntervalSince(entry.date) < 86400
+                        ? next.kickoff.formatted(date: .omitted, time: .shortened)
+                        : KickoffText.dateString(next.kickoff, languageCode: labels.languageCode)))
             } else {
                 Text("⚽ \(labels.noOpenTips)")
             }
@@ -228,7 +232,7 @@ struct LockScreenView: View {
                         .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     HStack(spacing: 4) {
                         Text(labels.nextKickoff)
-                        Text(next.kickoff, style: .relative)
+                        KickoffText(kickoff: next.kickoff, now: entry.date, languageCode: labels.languageCode)
                     }
                     .font(.system(size: 11)).lineLimit(1)
                 } else {
