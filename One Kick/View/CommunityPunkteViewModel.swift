@@ -1037,7 +1037,7 @@ class CommunityPunkteViewModel: ObservableObject {
 
             return UserPointsEntry(id: uid, displayName: displayName,
                                    points: matchPts, bonusPoints: bonusPts,
-                                   scoringExcluded: serverExcluded.union(weekExcluded),
+                                   scoringExcluded: community.onlyFullyTipped == true ? serverExcluded.union(weekExcluded) : [],
                                    leagueBreakdown: breakdown,
                                    photoBase64: cachedMemberPhotos[uid] ?? nil)
         }.sorted { $0.totalPoints > $1.totalPoints }

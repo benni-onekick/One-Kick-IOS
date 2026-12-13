@@ -584,7 +584,7 @@ const COMMUNITY_LEAGUE_ID = {
 // communities/{cid}/scores/{uid}. Zählt exakt die getippten Fixtures mit beendetem Ergebnis
 // (inkl. by-ID-Nachladung), damit das Total deckungsgleich mit der korrekten Client-Rechnung ist.
 async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
     const cSnap = await cRef.get();
     if (!cSnap.exists)
         return;
@@ -638,6 +638,57 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
                 leagueByFixture.set(fid, lName);
         }
     }
+    // „Nur Spiele werten, die alle getippt haben" (Admin): ein beendetes Spiel fällt für ALLE raus, wenn ein
+    // Mitglied es nicht getippt hat, das beim Anpfiff schon Mitglied war UND in diesem Wettbewerb bis dahin
+    // schon getippt hatte (erster Tipp ≤ Anpfiff). Inaktive und Spätstarter blockieren so nichts.
+    // Variante „streng" (fullyTippedStrict): ALLE aktuellen Mitglieder müssen getippt haben, auch Neue/Inaktive.
+    const onlyFully = cData.onlyFullyTipped === true;
+    const strict = onlyFully && cData.fullyTippedStrict === true;
+    const excluded = new Set();
+    const firstTip = new Map(); // Wettbewerb → uid → erster Anpfiff
+    if (onlyFully) {
+        const members = Array.isArray(cData.memberIds) ? cData.memberIds : [];
+        const joined = (_b = cData.memberJoinedAt) !== null && _b !== void 0 ? _b : {};
+        const tippers = new Map();
+        const koByFixture = new Map();
+        for (const doc of betsSnap.docs) {
+            const d = doc.data();
+            const uid = typeof d.userId === "string" ? d.userId : "";
+            const fid = toInt(d.fixtureId), ko = kickoffMs(d.kickoff);
+            if (!uid || fid === null || ko === null || !combined.has(fid))
+                continue;
+            if (!isCurrentSeasonBet(d.kickoff))
+                continue;
+            if (scoringStartMs !== null && ko < scoringStartMs)
+                continue;
+            if (toInt(d.homeGoals) === null || toInt(d.awayGoals) === null)
+                continue;
+            const lName = leagueByFixture.get(fid);
+            if (!lName)
+                continue;
+            ((_c = tippers.get(fid)) !== null && _c !== void 0 ? _c : tippers.set(fid, new Set()).get(fid)).add(uid);
+            koByFixture.set(fid, ko);
+            const fl = (_d = firstTip.get(lName)) !== null && _d !== void 0 ? _d : firstTip.set(lName, new Map()).get(lName);
+            fl.set(uid, Math.min((_e = fl.get(uid)) !== null && _e !== void 0 ? _e : Infinity, ko));
+        }
+        for (const [fid, ko] of koByFixture) {
+            const fl = firstTip.get(leagueByFixture.get(fid));
+            const who = tippers.get(fid);
+            const missingSomeone = members.some((m) => {
+                if (strict)
+                    return !who.has(m);
+                const first = fl.get(m);
+                if (first === undefined || first > ko)
+                    return false;
+                const j = kickoffMs(joined[m]);
+                if (j !== null && j > ko)
+                    return false;
+                return !who.has(m);
+            });
+            if (missingSomeone)
+                excluded.add(fid);
+        }
+    }
     const matchByUser = new Map();
     const perLeagueByUser = new Map();
     // Gewertete Tipps einzeln (für Spieltags- und Wochensieger).
@@ -671,7 +722,7 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
         seedPerLeague(uid);
         if (!isCurrentSeasonBet(d.kickoff))
             continue; // frische Saison: nur Tipps ab Saisonstart werten
-        if (scoringStartMs !== null && ((_b = kickoffMs(d.kickoff)) !== null && _b !== void 0 ? _b : 0) < scoringStartMs)
+        if (scoringStartMs !== null && ((_f = kickoffMs(d.kickoff)) !== null && _f !== void 0 ? _f : 0) < scoringStartMs)
             continue;
         const fid = toInt(d.fixtureId);
         const h = toInt(d.homeGoals);
@@ -681,17 +732,19 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
         const res = combined.get(fid);
         if (!res)
             continue;
+        if (excluded.has(fid))
+            continue;
         const koMs = kickoffMs(d.kickoff);
         if (koMs !== null && Date.now() - koMs <= RECENT_COUNTED_MS)
             countedRecent.add(fid);
         const p = calcPoints(h, a, res.h, res.a);
-        matchByUser.set(uid, ((_c = matchByUser.get(uid)) !== null && _c !== void 0 ? _c : 0) + p);
+        matchByUser.set(uid, ((_g = matchByUser.get(uid)) !== null && _g !== void 0 ? _g : 0) + p);
         const lName = leagueByFixture.get(fid);
         if (lName)
             scored.push({ uid, league: lName, fid, p, kickoff: koMs !== null && koMs !== void 0 ? koMs : 0 });
         if (lName) {
             const pl = perLeagueByUser.get(uid);
-            pl.set(lName, ((_d = pl.get(lName)) !== null && _d !== void 0 ? _d : 0) + p);
+            pl.set(lName, ((_h = pl.get(lName)) !== null && _h !== void 0 ? _h : 0) + p);
         }
     }
     // Scores gebatcht schreiben (450er Chunks): matchPoints (Summe) + perLeague-Split.
@@ -705,7 +758,7 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
     if (!allowLower) {
         const existingSnap = await scoresCol.get();
         for (const doc of existingSnap.docs) {
-            const v = (_e = doc.data()) === null || _e === void 0 ? void 0 : _e.matchPoints;
+            const v = (_j = doc.data()) === null || _j === void 0 ? void 0 : _j.matchPoints;
             if (typeof v === "number")
                 existingMP.set(doc.id, v);
         }
@@ -715,12 +768,12 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
     let written = 0;
     let skipped = 0;
     for (const [uid, pts] of matchByUser) {
-        if (!allowLower && pts < ((_f = existingMP.get(uid)) !== null && _f !== void 0 ? _f : 0)) {
+        if (!allowLower && pts < ((_k = existingMP.get(uid)) !== null && _k !== void 0 ? _k : 0)) {
             skipped++;
             continue;
         } // nie senken
         const perLeague = {};
-        for (const [name, lp] of ((_g = perLeagueByUser.get(uid)) !== null && _g !== void 0 ? _g : new Map()))
+        for (const [name, lp] of ((_l = perLeagueByUser.get(uid)) !== null && _l !== void 0 ? _l : new Map()))
             perLeague[name] = lp;
         batch.set(scoresCol.doc(uid), {
             matchPoints: pts,
@@ -741,15 +794,15 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
     // „Du wurdest überholt": nur bei normalen Läufen (beim Reset sind die alten Werte bewusst falsch).
     if (!allowLower) {
         try {
-            const adj = (_h = cData.pointAdjustments) !== null && _h !== void 0 ? _h : {};
+            const adj = (_m = cData.pointAdjustments) !== null && _m !== void 0 ? _m : {};
             const members = Array.isArray(cData.memberIds) ? cData.memberIds : [];
             const before = new Map();
             const after = new Map();
             for (const uid of members) {
                 const a = typeof adj[uid] === "number" ? adj[uid] : 0;
-                const old = (_j = existingMP.get(uid)) !== null && _j !== void 0 ? _j : 0;
+                const old = (_o = existingMP.get(uid)) !== null && _o !== void 0 ? _o : 0;
                 before.set(uid, old + a);
-                after.set(uid, Math.max(old, (_k = matchByUser.get(uid)) !== null && _k !== void 0 ? _k : 0) + a);
+                after.set(uid, Math.max(old, (_p = matchByUser.get(uid)) !== null && _p !== void 0 ? _p : 0) + a);
             }
             await notifyOvertaken(cRef, typeof cData.name === "string" ? cData.name : "One Kick", before, after);
         }
@@ -759,11 +812,13 @@ async function scoreOneCommunity(cRef, resultsFor, apiKey, allowLower = false) {
     }
     // Meta-Doc: welche kürzlich angepfiffenen Spiele bereits gewertet wurden. Der Client zählt ein beendetes
     // Spiel nur dann per Live-Overlay dazu, wenn es NICHT hier drin steht → exakt, kein Dip/keine Doppelung.
-    await scoresCol.doc("_meta").set({
-        countedFixtureIds: [...countedRecent],
-        computedAt: Date.now(),
-    });
-    console.log(`scoreOneCommunity "${cRef.id}": tippers=${matchByUser.size} leagues=${validLeagues.length} supplemented=${missing.length} scoresWritten=${written} skippedLower=${skipped} countedRecent=${countedRecent.size}`);
+    // Bei „nur von allen getippte Spiele" zusätzlich: ausgeschlossene Spiele (Anzeige) und erster Tipp je
+    // Wettbewerb/Mitglied (damit die App die Regel für laufende Spiele genauso anwendet).
+    const firstTipOut = {};
+    for (const [l, m] of firstTip)
+        firstTipOut[l] = Object.fromEntries(m);
+    await scoresCol.doc("_meta").set(Object.assign({ countedFixtureIds: [...countedRecent], computedAt: Date.now() }, (onlyFully ? { excludedFixtureIds: [...excluded], firstTipMs: firstTipOut, strict } : {})));
+    console.log(`scoreOneCommunity "${cRef.id}": excluded=${excluded.size} tippers=${matchByUser.size} leagues=${validLeagues.length} supplemented=${missing.length} scoresWritten=${written} skippedLower=${skipped} countedRecent=${countedRecent.size}`);
 }
 // Spieltags- und Wochensieger einer Community → communities/{cid}/badges/current.
 // Spieltagssieger je Liga = meiste Punkte am zuletzt KOMPLETT beendeten Spieltag (bleibt also stehen, bis der
@@ -1115,7 +1170,7 @@ exports.recomputeCommunityScore = functions
         res.status(500).json({ error: "failed" });
     }
 });
-// Admin ändert „Wertung ab" (scoringStartAt) → genau diese Community sofort neu scoren. allowLower,
+// Admin ändert „Wertung ab" (scoringStartAt) oder „nur von allen getippte Spiele" → genau diese Community sofort neu scoren. allowLower,
 // weil ein späterer Wertungsstart Punkte bewusst senkt (der normale „nie senken"-Schutz würde das blocken).
 // Nur Admins dürfen das Community-Dokument ändern (Firestore-Regel), daher keine weitere Prüfung nötig.
 exports.onCommunityScoringChanged = functions
@@ -1123,12 +1178,14 @@ exports.onCommunityScoringChanged = functions
     .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 120, memory: "512MB" })
     .firestore.document("communities/{communityId}")
     .onUpdate(async (change) => {
-    var _a, _b, _c;
-    const before = kickoffMs((_a = change.before.data()) === null || _a === void 0 ? void 0 : _a.scoringStartAt);
-    const after = kickoffMs((_b = change.after.data()) === null || _b === void 0 ? void 0 : _b.scoringStartAt);
-    if (before === after)
+    var _a;
+    const b = change.before.data(), a = change.after.data();
+    const startChanged = kickoffMs(b === null || b === void 0 ? void 0 : b.scoringStartAt) !== kickoffMs(a === null || a === void 0 ? void 0 : a.scoringStartAt);
+    const fullyChanged = ((b === null || b === void 0 ? void 0 : b.onlyFullyTipped) === true) !== ((a === null || a === void 0 ? void 0 : a.onlyFullyTipped) === true)
+        || ((b === null || b === void 0 ? void 0 : b.fullyTippedStrict) === true) !== ((a === null || a === void 0 ? void 0 : a.fullyTippedStrict) === true);
+    if (!startChanged && !fullyChanged)
         return null;
-    const apiKey = (_c = process.env.API_FOOTBALL_KEY) !== null && _c !== void 0 ? _c : "";
+    const apiKey = (_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "";
     const resultsByLeague = new Map();
     const resultsFor = async (leagueId) => {
         let m = resultsByLeague.get(leagueId);
@@ -1810,6 +1867,9 @@ async function autoStartLiveActivities(apiKey) {
                 tipHome: t.tip.th, tipAway: t.tip.ta, communityCount: t.tip.communities.size,
             },
             "stale-date": Math.floor(t.tip.kickoff / 1000) + 3 * 3600,
+            // Ohne dieses Flag erzeugt iOS für vom Server gestartete Activities keinen Update-Token →
+            // Spielstand und Punkte bleiben stehen (nur die Uhr läuft lokal weiter).
+            "input-push-token": 1,
             alert: { title: "ONE Kick", body: LA_START_TEXT[t.lang](f.home, f.away, t.tip.th, t.tip.ta) },
         });
         if (ok)
