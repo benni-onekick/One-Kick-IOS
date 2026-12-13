@@ -765,3 +765,6 @@
 "fullyTipped.hint" = "Alleen wedstrijden die iedereen voorspelde tellen";
 "widget.kickoffAt" = "Aftrap";
 "widget.asOf" = "Stand";
+"fullyTipped.descStrict" = "Alle leden moeten een wedstrijd hebben voorspeld, ook nieuwe en inactieve. Anders telt die voor niemand. Altijd aan te passen.";
+"fullyTipped.modeActive" = "Actieve leden";
+"fullyTipped.modeStrict" = "Echt iedereen";

@@ -773,3 +773,6 @@
 "fullyTipped.hint" = "Solo cuentan los partidos pronosticados por todos";
 "widget.kickoffAt" = "Inicio";
 "widget.asOf" = "Act.";
+"fullyTipped.descStrict" = "Todos los miembros deben haber pronosticado un partido, también los nuevos e inactivos. Si no, no cuenta para nadie. Se puede cambiar en cualquier momento.";
+"fullyTipped.modeActive" = "Miembros activos";
+"fullyTipped.modeStrict" = "Realmente todos";

@@ -765,3 +765,6 @@
 "fullyTipped.hint" = "Seuls les matchs pronostiqués par tous comptent";
 "widget.kickoffAt" = "Coup d'envoi";
 "widget.asOf" = "Mis à jour";
+"fullyTipped.descStrict" = "Tous les membres doivent avoir pronostiqué un match, y compris les nouveaux et les inactifs. Sinon, il ne compte pour personne. Modifiable à tout moment.";
+"fullyTipped.modeActive" = "Membres actifs";
+"fullyTipped.modeStrict" = "Vraiment tous";

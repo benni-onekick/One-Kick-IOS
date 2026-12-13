@@ -773,3 +773,6 @@
 "fullyTipped.hint" = "Es zählen nur Spiele, die alle getippt haben";
 "widget.kickoffAt" = "Anpfiff";
 "widget.asOf" = "Stand";
+"fullyTipped.descStrict" = "Alle Mitglieder müssen ein Spiel getippt haben, auch neue und inaktive. Sonst zählt es für niemanden. Jederzeit umschaltbar.";
+"fullyTipped.modeActive" = "Aktive Mitglieder";
+"fullyTipped.modeStrict" = "Wirklich alle";

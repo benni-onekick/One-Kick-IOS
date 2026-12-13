@@ -662,7 +662,9 @@ async function scoreOneCommunity(
   // „Nur Spiele werten, die alle getippt haben" (Admin): ein beendetes Spiel fällt für ALLE raus, wenn ein
   // Mitglied es nicht getippt hat, das beim Anpfiff schon Mitglied war UND in diesem Wettbewerb bis dahin
   // schon getippt hatte (erster Tipp ≤ Anpfiff). Inaktive und Spätstarter blockieren so nichts.
+  // Variante „streng" (fullyTippedStrict): ALLE aktuellen Mitglieder müssen getippt haben, auch Neue/Inaktive.
   const onlyFully = cData.onlyFullyTipped === true;
+  const strict = onlyFully && cData.fullyTippedStrict === true;
   const excluded = new Set<number>();
   const firstTip = new Map<string, Map<string, number>>(); // Wettbewerb → uid → erster Anpfiff
   if (onlyFully) {
@@ -689,6 +691,7 @@ async function scoreOneCommunity(
       const fl = firstTip.get(leagueByFixture.get(fid)!)!;
       const who = tippers.get(fid)!;
       const missingSomeone = members.some((m) => {
+        if (strict) return !who.has(m);
         const first = fl.get(m);
         if (first === undefined || first > ko) return false;
         const j = kickoffMs(joined[m]);
@@ -818,7 +821,7 @@ async function scoreOneCommunity(
   await scoresCol.doc("_meta").set({
     countedFixtureIds: [...countedRecent],
     computedAt: Date.now(),
-    ...(onlyFully ? { excludedFixtureIds: [...excluded], firstTipMs: firstTipOut } : {}),
+    ...(onlyFully ? { excludedFixtureIds: [...excluded], firstTipMs: firstTipOut, strict } : {}),
   });
 
   console.log(`scoreOneCommunity "${cRef.id}": excluded=${excluded.size} tippers=${matchByUser.size} leagues=${validLeagues.length} supplemented=${missing.length} scoresWritten=${written} skippedLower=${skipped} countedRecent=${countedRecent.size}`);
@@ -1204,7 +1207,8 @@ export const onCommunityScoringChanged = functions
   .onUpdate(async (change) => {
     const b = change.before.data(), a = change.after.data();
     const startChanged = kickoffMs(b?.scoringStartAt) !== kickoffMs(a?.scoringStartAt);
-    const fullyChanged = (b?.onlyFullyTipped === true) !== (a?.onlyFullyTipped === true);
+    const fullyChanged = (b?.onlyFullyTipped === true) !== (a?.onlyFullyTipped === true)
+      || (b?.fullyTippedStrict === true) !== (a?.fullyTippedStrict === true);
     if (!startChanged && !fullyChanged) return null;
     const apiKey = process.env.API_FOOTBALL_KEY ?? "";
     const resultsByLeague = new Map<number, Map<number, { h: number; a: number }>>();

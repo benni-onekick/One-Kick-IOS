@@ -1156,7 +1156,9 @@ class CommunityPunkteViewModel: ObservableObject {
             guard let ko = kickoff(m) else { continue }
             let l = leagueNames[m.league.id] ?? m.league.name
             let who = tippers[fid] ?? []
+            let strict = community.fullyTippedStrict == true
             let missing = community.memberIds.contains { uid in
+                if strict { return !who.contains(uid) }
                 guard let f = first[l]?[uid], f <= ko else { return false }
                 if let j = community.memberJoinedAt?[uid], j > ko { return false }
                 return !who.contains(uid)

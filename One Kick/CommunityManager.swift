@@ -76,6 +76,9 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
     /// Nur Spiele werten, die alle (aktiven, beim Anpfiff beigetretenen) Mitglieder getippt haben. nil = aus.
     var onlyFullyTipped: Bool?
 
+    /// Zu `onlyFullyTipped`: streng = ALLE aktuellen Mitglieder müssen getippt haben (auch Neue/Inaktive).
+    var fullyTippedStrict: Bool?
+
     init(
         id: String? = nil,
         adminId: String? = nil,
@@ -446,9 +449,10 @@ class CommunityManager: ObservableObject {
     }
 
     /// Der Server wertet die Community danach automatisch neu (onCommunityScoringChanged).
-    func setOnlyFullyTipped(for community: CommunityModel, enabled: Bool) async throws {
+    func setOnlyFullyTipped(for community: CommunityModel, enabled: Bool, strict: Bool) async throws {
         try await adminDocument(community).updateData([
-            "onlyFullyTipped": enabled ? true : FieldValue.delete()
+            "onlyFullyTipped": enabled ? true : FieldValue.delete(),
+            "fullyTippedStrict": enabled && strict ? true : FieldValue.delete()
         ])
     }
 

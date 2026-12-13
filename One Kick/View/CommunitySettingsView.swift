@@ -319,25 +319,45 @@ struct CommunitySettingsView: View {
                             .listRowBackground(Color.oneKickDarkGray)
 
                             // Nur Spiele werten, die alle getippt haben (Server wertet sofort neu).
+                            let fullyOn = liveCommunity.onlyFullyTipped == true
+                            let strictOn = liveCommunity.fullyTippedStrict == true
                             Toggle(isOn: Binding(
-                                get: { liveCommunity.onlyFullyTipped == true },
+                                get: { fullyOn },
                                 set: { enabled in
                                     HapticManager.instance.impact(style: .medium)
                                     Task {
                                         try? await communityManager.setOnlyFullyTipped(
-                                            for: liveCommunity, enabled: enabled)
+                                            for: liveCommunity, enabled: enabled, strict: strictOn)
                                     }
                                 })) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(LanguageManager.shared.t("fullyTipped.title"))
                                         .font(.headline).foregroundColor(.white)
-                                    Text(LanguageManager.shared.t("fullyTipped.desc"))
+                                    Text(LanguageManager.shared.t(strictOn ? "fullyTipped.descStrict" : "fullyTipped.desc"))
                                         .font(.caption).foregroundColor(.gray)
                                 }
                             }
                             .tint(.oneKickNeon)
                             .padding(.vertical, 5)
                             .listRowBackground(Color.oneKickDarkGray)
+
+                            if fullyOn {
+                                Picker("", selection: Binding(
+                                    get: { strictOn },
+                                    set: { strict in
+                                        HapticManager.instance.impact(style: .light)
+                                        Task {
+                                            try? await communityManager.setOnlyFullyTipped(
+                                                for: liveCommunity, enabled: true, strict: strict)
+                                        }
+                                    })) {
+                                    Text(LanguageManager.shared.t("fullyTipped.modeActive")).tag(false)
+                                    Text(LanguageManager.shared.t("fullyTipped.modeStrict")).tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                .padding(.vertical, 5)
+                                .listRowBackground(Color.oneKickDarkGray)
+                            }
                         }
                     }
 
