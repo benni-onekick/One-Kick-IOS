@@ -76,6 +76,15 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
     /// Frühere Wertungszeiträume (beim Verschieben von „Wertung ab" angelegt) – für alle Mitglieder abrufbar.
     var archivedPeriods: [ArchivedPeriod]?
 
+    /// Automatischer Neustart jedes Jahr (nil = an, Standard 1.8.). Server-Job `applyScoringResets`.
+    var autoResetEnabled: Bool?
+    var autoResetMonth: Int?
+    var autoResetDay: Int?
+    /// Einmalig geplanter Neustart (Server setzt ihn zum Termin um).
+    var plannedResetAt: Date?
+    /// Vom Server: zuletzt ausgeführter automatischer Neustart.
+    var lastAutoResetAt: Date?
+
     /// Nur Spiele werten, die alle (aktiven, beim Anpfiff beigetretenen) Mitglieder getippt haben. nil = aus.
     var onlyFullyTipped: Bool?
 
@@ -199,6 +208,34 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
     func countsForScoring(kickoff: Date?) -> Bool {
         guard let start = scoringStartAt, let kickoff else { return true }
         return kickoff >= start
+    }
+}
+
+/// Wann die Wertung automatisch neu startet: jedes Jahr (Standard 1.8.), einmalig an einem Datum oder nie.
+struct ScoringResetSetting: Equatable {
+    enum Mode: String, CaseIterable { case yearly, date, never }
+    var mode: Mode = .yearly
+    var month = 8
+    var day = 1
+    var date = Date()
+
+    init() {}
+
+    init(_ c: CommunityModel) {
+        if let planned = c.plannedResetAt {
+            mode = .date; date = planned
+        } else if c.autoResetEnabled == false {
+            mode = .never
+        }
+        month = c.autoResetMonth ?? 8
+        day = c.autoResetDay ?? 1
+    }
+
+    func apply(to c: inout CommunityModel) {
+        c.autoResetEnabled = mode == .yearly ? nil : false
+        c.autoResetMonth = mode == .yearly && (month, day) != (8, 1) ? month : nil
+        c.autoResetDay = mode == .yearly && (month, day) != (8, 1) ? day : nil
+        c.plannedResetAt = mode == .date ? Calendar.current.startOfDay(for: date) : nil
     }
 }
 
@@ -367,6 +404,7 @@ class CommunityManager: ObservableObject {
         activeBonusCategories: [String]? = nil,
         activeBonusCategoriesPerLeague: [String: [String]]? = nil,
         teamFilter: [String: [Int]]? = nil,
+        reset: ScoringResetSetting = ScoringResetSetting(),
         completion: ((Result<CommunityModel, Error>) -> Void)? = nil
     ) {
         guard let userId = Auth.auth().currentUser?.uid else {
@@ -380,7 +418,7 @@ class CommunityManager: ObservableObject {
             return
         }
 
-        let newCommunity = CommunityModel(
+        var newCommunity = CommunityModel(
             adminId: userId,
             name: trimmedName,
             memberIds: [userId],
@@ -391,6 +429,7 @@ class CommunityManager: ObservableObject {
             createdAt: Date(),
             teamFilter: teamFilter
         )
+        reset.apply(to: &newCommunity)
 
         do {
             let ref = try db.collection("communities").addDocument(from: newCommunity)
@@ -422,7 +461,8 @@ class CommunityManager: ObservableObject {
             activeLeagues: community.activeLeagues,
             activeBonusCategories: community.activeBonusCategories,
             activeBonusCategoriesPerLeague: community.activeBonusCategoriesPerLeague,
-            teamFilter: community.teamFilter
+            teamFilter: community.teamFilter,
+            reset: ScoringResetSetting(community)
         ) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -469,6 +509,34 @@ class CommunityManager: ObservableObject {
             if let from = community.scoringStartAt { period["from"] = Timestamp(date: from) }
             data["archivedPeriods"] = FieldValue.arrayUnion([period])
         }
+        try await adminDocument(community).updateData(data)
+    }
+
+    /// Neustart-Einstellung ändern (jährlich / einmalig geplant / nie).
+    func setResetSetting(for community: CommunityModel, _ r: ScoringResetSetting) async throws {
+        var data: [String: Any] = [:]
+        data["autoResetEnabled"] = r.mode == .yearly ? FieldValue.delete() : false
+        data["autoResetMonth"] = r.mode == .yearly ? r.month : FieldValue.delete()
+        data["autoResetDay"] = r.mode == .yearly ? r.day : FieldValue.delete()
+        data["plannedResetAt"] = r.mode == .date ? Timestamp(date: Calendar.current.startOfDay(for: r.date))
+                                                 : FieldValue.delete()
+        try await adminDocument(community).updateData(data)
+    }
+
+    /// Letzten Neustart rückgängig machen: aktuelle Wertung mit der davor zusammenführen.
+    func mergeLastPeriod(for community: CommunityModel) async throws {
+        guard let current = community.scoringStartAt else { return }
+        let previous = community.archivePeriods.first { $0.to == current }
+        let remaining = (community.archivedPeriods ?? []).filter { $0.to != current }
+        var data: [String: Any] = [
+            "scoringStartAt": previous?.from.map { Timestamp(date: $0) } ?? FieldValue.delete(),
+            "archivedPeriods": remaining.map { p -> [String: Any] in
+                var d: [String: Any] = ["to": Timestamp(date: p.to)]
+                if let f = p.from { d["from"] = Timestamp(date: f) }
+                return d
+            }
+        ]
+        if remaining.isEmpty { data["archivedPeriods"] = FieldValue.delete() }
         try await adminDocument(community).updateData(data)
     }
 

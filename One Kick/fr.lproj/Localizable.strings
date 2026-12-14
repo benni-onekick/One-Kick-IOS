@@ -811,3 +811,19 @@
 "communitySort.rank" = "Classement";
 "communitySort.points" = "Points";
 "communitySort.alphabetical" = "Alphabétique";
+
+/* Neue Wertung */
+"reset.title" = "NOUVEAU CLASSEMENT";
+"reset.yearly" = "Chaque année";
+"reset.date" = "Date";
+"reset.never" = "Jamais";
+"reset.yearlyOn" = "Redémarrage le";
+"reset.dateOn" = "Redémarrage le";
+"reset.desc.yearly" = "Le classement redémarre automatiquement chaque année. L'ancien reste consultable. Par défaut le 1er août, début des coupes et championnats.";
+"reset.desc.date" = "Le classement redémarre une fois à cette date. L'ancien reste consultable.";
+"reset.desc.never" = "Le classement continue. Un admin peut le redémarrer à tout moment.";
+"reset.archiveNote" = "L'ancien classement reste consultable.";
+"reset.merge" = "Fusionner avec l'ancien classement";
+"reset.mergeDesc" = "Annule le dernier redémarrage : tous les pronos d'avant comptent à nouveau.";
+"reset.mergeTitle" = "Fusionner les classements ?";
+"reset.mergeMsg" = "Le classement actuel et le précédent ne font plus qu'un. Cela concerne tous les membres.";

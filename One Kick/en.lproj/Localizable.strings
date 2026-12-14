@@ -819,3 +819,19 @@
 "communitySort.rank" = "Ranking";
 "communitySort.points" = "Points";
 "communitySort.alphabetical" = "Alphabetical";
+
+/* Neue Wertung */
+"reset.title" = "NEW STANDINGS";
+"reset.yearly" = "Yearly";
+"reset.date" = "Date";
+"reset.never" = "Never";
+"reset.yearlyOn" = "Restart on";
+"reset.dateOn" = "Restart on";
+"reset.desc.yearly" = "The standings restart automatically every year. The old ones stay available under earlier standings. Default is 1 August, when cups and leagues begin.";
+"reset.desc.date" = "The standings restart once on this day. The old ones stay available under earlier standings.";
+"reset.desc.never" = "The standings keep running. An admin can restart them at any time.";
+"reset.archiveNote" = "The previous standings stay available under earlier standings.";
+"reset.merge" = "Merge with earlier standings";
+"reset.mergeDesc" = "Undoes the last restart: all earlier tips count again.";
+"reset.mergeTitle" = "Merge standings?";
+"reset.mergeMsg" = "The current and the previous standings become one again. This affects all members.";

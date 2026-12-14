@@ -22,6 +22,8 @@ struct AdminLateJoinView: View {
     @State private var showScoringConfirm = false
     @State private var isSavingScoring = false
     @State private var errorText: String? = nil
+    @State private var resetSetting: ScoringResetSetting
+    @State private var showMergeConfirm = false
 
     private var liveCommunity: CommunityModel {
         communityManager.communities.first(where: { $0.id == community.id }) ?? community
@@ -31,6 +33,7 @@ struct AdminLateJoinView: View {
         self.community = community
         _scoringStartEnabled = State(initialValue: community.scoringStartAt != nil)
         _scoringStartDate = State(initialValue: community.scoringStartAt ?? Date())
+        _resetSetting = State(initialValue: ScoringResetSetting(community))
     }
 
     var body: some View {
@@ -40,6 +43,7 @@ struct AdminLateJoinView: View {
                 List {
                     adjustmentSection
                     scoringStartSection
+                    autoResetSection
                 }
                 .scrollContentBackground(.hidden)
             }
@@ -58,18 +62,32 @@ struct AdminLateJoinView: View {
                 LateJoinAdjustmentSheet(community: liveCommunity, member: member)
                     .environmentObject(communityManager)
             }
-            .confirmationDialog(
-                LanguageManager.shared.t("latejoin.scoringConfirmTitle"),
-                isPresented: $showScoringConfirm,
-                titleVisibility: .visible
-            ) {
+            // Alert statt confirmationDialog: der Dialog erschien unter iOS 26 als Sprechblase über der Liste.
+            .alert(LanguageManager.shared.t("latejoin.scoringConfirmTitle"), isPresented: $showScoringConfirm) {
+                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
                 Button(LanguageManager.shared.t("latejoin.scoringApply"), role: .destructive) {
                     Task { await saveScoringStart(scoringStartDate) }
                 }
-                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
             } message: {
                 Text(String(format: LanguageManager.shared.t("latejoin.scoringConfirmMsg"),
-                            scoringStartDate.formatted(date: .long, time: .omitted)))
+                            scoringStartDate.formatted(date: .long, time: .omitted))
+                     + "\n\n" + LanguageManager.shared.t("reset.archiveNote"))
+            }
+            .alert(LanguageManager.shared.t("reset.mergeTitle"), isPresented: $showMergeConfirm) {
+                Button(LanguageManager.shared.t("action.cancel"), role: .cancel) {}
+                Button(LanguageManager.shared.t("reset.merge")) {
+                    Task {
+                        do {
+                            try await communityManager.mergeLastPeriod(for: liveCommunity)
+                        } catch { errorText = error.localizedDescription }
+                    }
+                }
+            } message: {
+                Text(LanguageManager.shared.t("reset.mergeMsg"))
+            }
+            .onChange(of: liveCommunity.scoringStartAt) { _, new in
+                scoringStartEnabled = new != nil
+                if let new { scoringStartDate = new }
             }
         }
     }
@@ -137,7 +155,7 @@ struct AdminLateJoinView: View {
             if scoringStartEnabled {
                 DatePicker(LanguageManager.shared.t("latejoin.scoringFrom"),
                            selection: $scoringStartDate,
-                           in: ...Date().addingTimeInterval(365 * 86400),
+                           in: ...Date(),
                            displayedComponents: .date)
                     .foregroundColor(.white)
                     .tint(.oneKickNeon)
@@ -174,6 +192,39 @@ struct AdminLateJoinView: View {
         } footer: {
             Text(LanguageManager.shared.t("latejoin.scoringDesc"))
                 .font(.caption).foregroundColor(.gray)
+        }
+    }
+
+    // MARK: Automatischer Neustart / Zusammenführen
+
+    private var autoResetSection: some View {
+        Section {
+            ScoringResetPicker(setting: $resetSetting)
+                .listRowBackground(Color.oneKickDarkGray)
+                .onChange(of: resetSetting) { _, new in
+                    Task {
+                        do { try await communityManager.setResetSetting(for: liveCommunity, new) }
+                        catch { errorText = error.localizedDescription }
+                    }
+                }
+
+            if liveCommunity.scoringStartAt != nil {
+                Button(action: {
+                    HapticManager.instance.impact(style: .medium)
+                    showMergeConfirm = true
+                }) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(LanguageManager.shared.t("reset.merge"))
+                            .font(.headline).foregroundColor(.oneKickNeon)
+                        Text(LanguageManager.shared.t("reset.mergeDesc"))
+                            .font(.caption).foregroundColor(.gray)
+                    }
+                }
+                .listRowBackground(Color.oneKickDarkGray)
+            }
+        } header: {
+            Text(LanguageManager.shared.t("reset.title"))
+                .font(.caption).bold().foregroundColor(.gray)
         }
     }
 

@@ -811,3 +811,19 @@
 "communitySort.rank" = "Positie";
 "communitySort.points" = "Punten";
 "communitySort.alphabetical" = "Alfabetisch";
+
+/* Neue Wertung */
+"reset.title" = "NIEUWE STAND";
+"reset.yearly" = "Jaarlijks";
+"reset.date" = "Datum";
+"reset.never" = "Nooit";
+"reset.yearlyOn" = "Herstart op";
+"reset.dateOn" = "Herstart op";
+"reset.desc.yearly" = "De stand begint elk jaar automatisch opnieuw. De oude blijft beschikbaar. Standaard op 1 augustus, als bekers en competities beginnen.";
+"reset.desc.date" = "De stand begint eenmalig op deze dag opnieuw. De oude blijft beschikbaar.";
+"reset.desc.never" = "De stand loopt door. Een admin kan hem altijd zelf opnieuw starten.";
+"reset.archiveNote" = "De vorige stand blijft beschikbaar.";
+"reset.merge" = "Samenvoegen met eerdere stand";
+"reset.mergeDesc" = "Maakt de laatste herstart ongedaan: alle eerdere voorspellingen tellen weer mee.";
+"reset.mergeTitle" = "Standen samenvoegen?";
+"reset.mergeMsg" = "De huidige en de vorige stand worden weer één. Dit geldt voor alle leden.";

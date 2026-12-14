@@ -17,6 +17,7 @@ struct CreateCommunityForm: View {
     @Binding var selectedBonusCategories: Set<String>
     @Binding var teamFilter: [String: [Int]]
     @Binding var communityLogo: UIImage?
+    @Binding var resetSetting: ScoringResetSetting
 
     // Aktionen: Was passiert beim Tippen?
     var onLogoTap: () -> Void
@@ -185,6 +186,18 @@ struct CreateCommunityForm: View {
                         .cornerRadius(12)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.1), lineWidth: 1))
                     }
+                }
+
+                // NEUE WERTUNG (Standard: jedes Jahr am 1.8.)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(lm.t("reset.title"))
+                        .font(.caption).foregroundColor(.gray)
+                        .padding(.leading, 4)
+                    ScoringResetPicker(setting: $resetSetting)
+                        .padding()
+                        .background(Color.oneKickDarkGray)
+                        .cornerRadius(12)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.1), lineWidth: 1))
                 }
 
                 // 5. EINSATZ (Optionales Feld)

@@ -819,3 +819,19 @@
 "communitySort.rank" = "Posición";
 "communitySort.points" = "Puntos";
 "communitySort.alphabetical" = "Alfabético";
+
+/* Neue Wertung */
+"reset.title" = "NUEVA CLASIFICACIÓN";
+"reset.yearly" = "Cada año";
+"reset.date" = "Fecha";
+"reset.never" = "Nunca";
+"reset.yearlyOn" = "Reinicio el";
+"reset.dateOn" = "Reinicio el";
+"reset.desc.yearly" = "La clasificación se reinicia automáticamente cada año. La anterior sigue disponible. Por defecto el 1 de agosto, cuando empiezan copas y ligas.";
+"reset.desc.date" = "La clasificación se reinicia una vez en esta fecha. La anterior sigue disponible.";
+"reset.desc.never" = "La clasificación continúa. Un admin puede reiniciarla en cualquier momento.";
+"reset.archiveNote" = "La clasificación anterior sigue disponible.";
+"reset.merge" = "Unir con la clasificación anterior";
+"reset.mergeDesc" = "Deshace el último reinicio: todos los pronósticos anteriores vuelven a contar.";
+"reset.mergeTitle" = "¿Unir clasificaciones?";
+"reset.mergeMsg" = "La clasificación actual y la anterior vuelven a ser una. Afecta a todos los miembros.";

@@ -819,3 +819,19 @@
 "communitySort.rank" = "Placering";
 "communitySort.points" = "Point";
 "communitySort.alphabetical" = "Alfabetisk";
+
+/* Neue Wertung */
+"reset.title" = "NY STILLING";
+"reset.yearly" = "Årligt";
+"reset.date" = "Dato";
+"reset.never" = "Aldrig";
+"reset.yearlyOn" = "Genstart den";
+"reset.dateOn" = "Genstart den";
+"reset.desc.yearly" = "Stillingen genstarter automatisk hvert år. Den gamle kan stadig ses. Standard er 1. august, hvor pokaler og ligaer begynder.";
+"reset.desc.date" = "Stillingen genstarter én gang på denne dag. Den gamle kan stadig ses.";
+"reset.desc.never" = "Stillingen fortsætter. En admin kan genstarte den når som helst.";
+"reset.archiveNote" = "Den tidligere stilling kan stadig ses.";
+"reset.merge" = "Slå sammen med tidligere stilling";
+"reset.mergeDesc" = "Fortryder den sidste genstart: alle tidligere tips tæller igen.";
+"reset.mergeTitle" = "Slå stillinger sammen?";
+"reset.mergeMsg" = "Den aktuelle og den tidligere stilling bliver én igen. Det gælder alle medlemmer.";

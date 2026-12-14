@@ -16,6 +16,7 @@ struct CreateCommunityView: View {
     /// Bonus-Kategorien pro Wettbewerb (nur die zum Wettbewerb passenden, siehe `bonusCategoriesForLeague`).
     @State private var bonusPerLeague: [String: Set<String>] = [:]
     @State private var teamFilter: [String: [Int]] = [:]
+    @State private var resetSetting = ScoringResetSetting()
     @State private var teamFilterLeague: TeamFilterTarget? = nil
 
     @State private var showLeagueSelection = false
@@ -43,6 +44,7 @@ struct CreateCommunityView: View {
                     selectedBonusCategories: .constant(Set(selectedLeagues.flatMap { bonusCategories(for: $0) })),
                     teamFilter: $teamFilter,
                     communityLogo: $communityLogo,
+                    resetSetting: $resetSetting,
                     onLogoTap: { showImageSourceDialog = true },
                     onLeaguesTap: { showLeagueSelection = true },
                     onBonusCategoriesTap: { showBonusSelection = true },
@@ -146,13 +148,14 @@ struct CreateCommunityView: View {
         }
         // Nur Filter für tatsächlich gewählte Wettbewerbe übernehmen (abgewählte nachträglich verwerfen).
         let filter = teamFilter.filter { selectedLeagues.contains($0.key) && !$0.value.isEmpty }
-        let newCommunity = CommunityModel(
+        var newCommunity = CommunityModel(
             name: groupName,
             activeLeagues: selectedLeagues,
             activeBonusCategories: globalFallback,
             activeBonusCategoriesPerLeague: perLeague,
             teamFilter: filter.isEmpty ? nil : filter
         )
+        resetSetting.apply(to: &newCommunity)
         onCreate(newCommunity)
     }
 

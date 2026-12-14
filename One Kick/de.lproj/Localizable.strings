@@ -819,3 +819,19 @@
 "communitySort.rank" = "Platzierung";
 "communitySort.points" = "Punkte";
 "communitySort.alphabetical" = "Alphabetisch";
+
+/* Neue Wertung */
+"reset.title" = "NEUE WERTUNG";
+"reset.yearly" = "Jährlich";
+"reset.date" = "Datum";
+"reset.never" = "Nie";
+"reset.yearlyOn" = "Neustart am";
+"reset.dateOn" = "Neustart am";
+"reset.desc.yearly" = "Die Wertung startet jedes Jahr automatisch neu. Die alte bleibt unter „Frühere Wertungen“ abrufbar. Standard ist der 1. August, weil dann Pokale und Ligen beginnen.";
+"reset.desc.date" = "Die Wertung startet einmalig an diesem Tag neu. Die alte bleibt unter „Frühere Wertungen“ abrufbar.";
+"reset.desc.never" = "Die Wertung läuft durch. Ein Admin kann sie jederzeit selbst neu starten.";
+"reset.archiveNote" = "Die bisherige Wertung bleibt unter „Frühere Wertungen“ abrufbar.";
+"reset.merge" = "Mit früherer Wertung zusammenführen";
+"reset.mergeDesc" = "Macht den letzten Neustart rückgängig: Alle Tipps davor zählen wieder mit.";
+"reset.mergeTitle" = "Wertungen zusammenführen?";
+"reset.mergeMsg" = "Die aktuelle Wertung und die davor werden wieder eine. Das betrifft alle Mitglieder.";

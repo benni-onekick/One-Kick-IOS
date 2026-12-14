@@ -54,6 +54,12 @@ Voraussetzungen: Capability Push + Background Mode remote-notification, APNs-Key
   EM 4 (Saison 2028), Frauen-WM 8 (2027), Frauen-EM 743, Frauen-CL 525, Frauen-BL 82 (nicht 6/1191 – das sind Afrika-Cup/Europa Cup).
   Saison je Liga: `seasonFor()`; „Relegation" 9999 ist virtuell.
 
+## Wertungszeiträume
+- `scoringStartAt` = Beginn der aktuellen Wertung; `archivedPeriods` = frühere Zeiträume (für alle Mitglieder abrufbar, berechnet in `loadArchive` aus Tipps + Bonus).
+- Neustart: jährlich automatisch (Standard 1.8., `autoResetMonth/Day`, aus mit `autoResetEnabled = false`) oder einmalig (`plannedResetAt`) über den Job `applyScoringResets` (täglich 00:10). Erster automatischer Neustart für Bestandscommunities: 1.8.2027.
+- „Zusammenführen" (`mergeLastPeriod`) macht den letzten Neustart rückgängig; `lastAutoResetAt` verhindert erneutes Auslösen.
+- Bonus zählt nur im Zeitraum, in dem der Wettbewerb endete (`bonusCounts`).
+
 ## Wettbewerbe-Bereich (seit 14.12.2026, Test)
 - Pokal-Knopf im Kopf der Startseite → `View/Competitions/` (Spiele, Tabelle mit Formkurve, Statistiken, Elf des Spieltags, Historie, Jetzt tippen, Tipp-Trend).
 - Bestenlisten direkt über den Proxy (`/players/top*`); Spielerstatistiken, Elf des Spieltags, Historie vorberechnet vom Job `publishLeagueInsights` (täglich 05:00, nur von Communities genutzte Ligen) → `leagueStats`, `teamOfMatchday`, `leagueHistory`. Manuell: onCall `runLeagueInsights`.

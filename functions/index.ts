@@ -1202,6 +1202,84 @@ export const recomputeCommunityScore = functions
 // Admin ändert „Wertung ab" (scoringStartAt) oder „nur von allen getippte Spiele" → genau diese Community sofort neu scoren. allowLower,
 // weil ein späterer Wertungsstart Punkte bewusst senkt (der normale „nie senken"-Schutz würde das blocken).
 // Nur Admins dürfen das Community-Dokument ändern (Firestore-Regel), daher keine weitere Prüfung nötig.
+// ─────────────────────────────────────────────────────────────────────────────
+// AUTOMATISCHER WERTUNGS-NEUSTART
+// Standard: jedes Jahr am 1.8. (danach beginnen Pokale und Ligen). Der Admin kann Tag/Monat ändern, einen
+// einmaligen Termin planen (plannedResetAt) oder den Automatismus abschalten (autoResetEnabled = false).
+// Ein Neustart setzt scoringStartAt und merkt den Zeitraum davor in archivedPeriods (frühere Wertung).
+// lastAutoResetAt verhindert, dass ein vom Admin wieder zusammengeführter Neustart erneut ausgelöst wird.
+// Bestehende Communities: erster automatischer Neustart frühestens nach AUTO_RESET_CUTOFF (also 1.8.2027).
+// ─────────────────────────────────────────────────────────────────────────────
+
+const AUTO_RESET_CUTOFF_MS = Date.UTC(2026, 11, 15);
+
+/** Mitternacht Europe/Berlin des Tages y-m-d als Millisekunden. */
+function berlinMidnight(y: number, m: number, d: number): number {
+  const guess = Date.UTC(y, m - 1, d, 0, 0);
+  const berlin = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "Europe/Berlin" })).getTime();
+  const utc = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "UTC" })).getTime();
+  return guess - (berlin - utc);
+}
+
+async function applyScoringReset(ref: admin.firestore.DocumentReference, atMs: number,
+  extra: Record<string, unknown>): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    const data = (await tx.get(ref)).data() ?? {};
+    const start = kickoffMs(data.scoringStartAt);
+    const update: Record<string, unknown> = { ...extra };
+    let applied = false;
+    if (start === null || start < atMs) {
+      const period: Record<string, unknown> = { to: admin.firestore.Timestamp.fromMillis(atMs) };
+      if (start !== null) period.from = admin.firestore.Timestamp.fromMillis(start);
+      update.scoringStartAt = admin.firestore.Timestamp.fromMillis(atMs);
+      update.archivedPeriods = admin.firestore.FieldValue.arrayUnion(period);
+      applied = true;
+    }
+    if (Object.keys(update).length > 0) tx.update(ref, update);
+    return applied;
+  });
+}
+
+export const applyScoringResets = functions
+  .region(REGION)
+  .runWith({ timeoutSeconds: 120, memory: "256MB" })
+  .pubsub.schedule("10 0 * * *")
+  .timeZone("Europe/Berlin")
+  .onRun(async () => {
+    const now = Date.now();
+    const snap = await db.collection("communities")
+      .select("scoringStartAt", "autoResetEnabled", "autoResetMonth", "autoResetDay",
+        "plannedResetAt", "lastAutoResetAt", "createdAt")
+      .get();
+    let applied = 0;
+    for (const doc of snap.docs) {
+      const d = doc.data();
+      try {
+        // Einmalig geplanter Neustart.
+        const planned = kickoffMs(d.plannedResetAt);
+        if (planned !== null && planned <= now) {
+          if (await applyScoringReset(doc.ref, planned,
+            { plannedResetAt: admin.firestore.FieldValue.delete() })) applied++;
+        }
+        // Jährlicher Neustart (Standard 1.8.).
+        if (d.autoResetEnabled === false) continue;
+        const m = Number.isInteger(d.autoResetMonth) ? d.autoResetMonth : 8;
+        const day = Number.isInteger(d.autoResetDay) ? d.autoResetDay : 1;
+        const y = Number(new Date(now).toLocaleString("en-US", { timeZone: "Europe/Berlin", year: "numeric" }));
+        let reset = berlinMidnight(y, m, day);
+        if (reset > now) reset = berlinMidnight(y - 1, m, day);
+        const floor = Math.max(AUTO_RESET_CUTOFF_MS, kickoffMs(d.createdAt) ?? 0, kickoffMs(d.lastAutoResetAt) ?? 0);
+        if (reset <= floor) continue;
+        if (await applyScoringReset(doc.ref, reset,
+          { lastAutoResetAt: admin.firestore.Timestamp.fromMillis(reset) })) applied++;
+      } catch (e) {
+        console.error(`applyScoringResets ${doc.id}: ${e}`);
+      }
+    }
+    console.log(`applyScoringResets: communities=${snap.size} applied=${applied}`);
+    return null;
+  });
+
 export const onCommunityScoringChanged = functions
   .region(REGION)
   .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 120, memory: "512MB" })
