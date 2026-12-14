@@ -357,6 +357,20 @@ struct CommunitySettingsView: View {
                                 .pickerStyle(.segmented)
                                 .padding(.vertical, 5)
                                 .listRowBackground(Color.oneKickDarkGray)
+
+                                // Mini-Erklärung beider Varianten, die gewählte hervorgehoben.
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ForEach([false, true], id: \.self) { strict in
+                                        (Text(LanguageManager.shared.t(strict ? "fullyTipped.modeStrict" : "fullyTipped.modeActive") + ": ")
+                                            .bold()
+                                         + Text(LanguageManager.shared.t(strict ? "fullyTipped.explainStrict" : "fullyTipped.explainActive")))
+                                            .font(.caption)
+                                            .foregroundColor(strict == strictOn ? .white : .gray)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                                .padding(.vertical, 4)
+                                .listRowBackground(Color.oneKickDarkGray)
                             }
                         }
                     }

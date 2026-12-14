@@ -835,3 +835,5 @@
 "reset.mergeDesc" = "Undoes the last restart: all earlier tips count again.";
 "reset.mergeTitle" = "Merge standings?";
 "reset.mergeMsg" = "The current and the previous standings become one again. This affects all members.";
+"fullyTipped.explainActive" = "Members who joined later or have never tipped in a competition are not counted. If only they are missing, the game still counts.";
+"fullyTipped.explainStrict" = "Every current member must have tipped the game, including new and inactive ones. If one is missing, it counts for nobody. A new member therefore removes all earlier games too.";

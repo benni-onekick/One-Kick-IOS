@@ -835,3 +835,5 @@
 "reset.mergeDesc" = "Macht den letzten Neustart rückgängig: Alle Tipps davor zählen wieder mit.";
 "reset.mergeTitle" = "Wertungen zusammenführen?";
 "reset.mergeMsg" = "Die aktuelle Wertung und die davor werden wieder eine. Das betrifft alle Mitglieder.";
+"fullyTipped.explainActive" = "Wer neu dazugekommen ist oder in einem Wettbewerb noch nie getippt hat, wird nicht mitgezählt. Fehlt nur so jemand, zählt das Spiel trotzdem.";
+"fullyTipped.explainStrict" = "Jedes aktuelle Mitglied muss das Spiel getippt haben, auch neue und inaktive. Fehlt einer, zählt das Spiel für niemanden. Ein neues Mitglied nimmt damit auch alle früheren Spiele raus.";

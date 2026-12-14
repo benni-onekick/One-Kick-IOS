@@ -835,3 +835,5 @@
 "reset.mergeDesc" = "Deshace el último reinicio: todos los pronósticos anteriores vuelven a contar.";
 "reset.mergeTitle" = "¿Unir clasificaciones?";
 "reset.mergeMsg" = "La clasificación actual y la anterior vuelven a ser una. Afecta a todos los miembros.";
+"fullyTipped.explainActive" = "Quien se unió después o nunca ha pronosticado en una competición no cuenta. Si solo falta él, el partido cuenta igual.";
+"fullyTipped.explainStrict" = "Cada miembro actual debe haber pronosticado el partido, también los nuevos e inactivos. Si falta uno, no cuenta para nadie. Un miembro nuevo elimina así también todos los partidos anteriores.";

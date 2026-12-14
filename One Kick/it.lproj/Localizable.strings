@@ -835,3 +835,5 @@
 "reset.mergeDesc" = "Annulla l'ultima ripartenza: tutti i pronostici precedenti contano di nuovo.";
 "reset.mergeTitle" = "Unire le classifiche?";
 "reset.mergeMsg" = "La classifica attuale e quella precedente tornano a essere una. Vale per tutti i membri.";
+"fullyTipped.explainActive" = "Chi è entrato dopo o non ha mai pronosticato in una competizione non viene contato. Se manca solo lui, la partita conta comunque.";
+"fullyTipped.explainStrict" = "Ogni membro attuale deve aver pronosticato la partita, anche i nuovi e gli inattivi. Se ne manca uno, non conta per nessuno. Un nuovo membro esclude quindi anche tutte le partite precedenti.";

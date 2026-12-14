@@ -827,3 +827,5 @@
 "reset.mergeDesc" = "Annule le dernier redémarrage : tous les pronos d'avant comptent à nouveau.";
 "reset.mergeTitle" = "Fusionner les classements ?";
 "reset.mergeMsg" = "Le classement actuel et le précédent ne font plus qu'un. Cela concerne tous les membres.";
+"fullyTipped.explainActive" = "Les nouveaux membres et ceux qui n'ont jamais pronostiqué dans une compétition ne comptent pas. S'il ne manque qu'eux, le match compte quand même.";
+"fullyTipped.explainStrict" = "Chaque membre actuel doit avoir pronostiqué le match, y compris les nouveaux et les inactifs. S'il en manque un, il ne compte pour personne. Un nouveau membre retire donc aussi tous les matchs précédents.";

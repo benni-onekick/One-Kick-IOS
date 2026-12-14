@@ -827,3 +827,5 @@
 "reset.mergeDesc" = "Maakt de laatste herstart ongedaan: alle eerdere voorspellingen tellen weer mee.";
 "reset.mergeTitle" = "Standen samenvoegen?";
 "reset.mergeMsg" = "De huidige en de vorige stand worden weer één. Dit geldt voor alle leden.";
+"fullyTipped.explainActive" = "Wie later is ingestapt of in een competitie nog nooit heeft voorspeld, telt niet mee. Ontbreken alleen zij, dan telt de wedstrijd toch.";
+"fullyTipped.explainStrict" = "Elk huidig lid moet de wedstrijd hebben voorspeld, ook nieuwe en inactieve. Ontbreekt er één, dan telt die voor niemand. Een nieuw lid haalt zo ook alle eerdere wedstrijden eruit.";

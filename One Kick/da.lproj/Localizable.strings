@@ -835,3 +835,5 @@
 "reset.mergeDesc" = "Fortryder den sidste genstart: alle tidligere tips tæller igen.";
 "reset.mergeTitle" = "Slå stillinger sammen?";
 "reset.mergeMsg" = "Den aktuelle og den tidligere stilling bliver én igen. Det gælder alle medlemmer.";
+"fullyTipped.explainActive" = "Nye medlemmer og dem, der aldrig har tippet i en turnering, tælles ikke med. Mangler kun de, tæller kampen alligevel.";
+"fullyTipped.explainStrict" = "Alle nuværende medlemmer skal have tippet kampen, også nye og inaktive. Mangler én, tæller den for ingen. Et nyt medlem fjerner dermed også alle tidligere kampe.";
