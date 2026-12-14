@@ -776,3 +776,4 @@
 "fullyTipped.descStrict" = "Alle medlemmer skal have tippet en kamp, også nye og inaktive. Ellers tæller den for ingen. Kan ændres når som helst.";
 "fullyTipped.modeActive" = "Aktive medlemmer";
 "fullyTipped.modeStrict" = "Virkelig alle";
+"bonusCard.nowPlace" = "nu %d.";

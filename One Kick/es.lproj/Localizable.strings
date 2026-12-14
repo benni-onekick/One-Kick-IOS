@@ -776,3 +776,4 @@
 "fullyTipped.descStrict" = "Todos los miembros deben haber pronosticado un partido, también los nuevos e inactivos. Si no, no cuenta para nadie. Se puede cambiar en cualquier momento.";
 "fullyTipped.modeActive" = "Miembros activos";
 "fullyTipped.modeStrict" = "Realmente todos";
+"bonusCard.nowPlace" = "ahora %d.";

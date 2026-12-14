@@ -776,3 +776,4 @@
 "fullyTipped.descStrict" = "Every member must have tipped a game, including new and inactive ones. Otherwise it counts for nobody. Can be switched at any time.";
 "fullyTipped.modeActive" = "Active members";
 "fullyTipped.modeStrict" = "Really everyone";
+"bonusCard.nowPlace" = "now %d.";

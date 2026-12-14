@@ -268,6 +268,8 @@ struct BonusAnswerCard: View {
         /// true = Punkte sind nur eine Vorschau auf Basis des Zwischenstands.
         let isPreview: Bool
         let isMe: Bool
+        /// Je Teil: Punkte + tatsächlicher Platz (leer, solange es weder Lösung noch Zwischenstand gibt).
+        let breakdown: [(points: Int, actual: Int?)]
     }
 
     private func answers(for category: String) -> [AnswerItem] {
@@ -285,10 +287,14 @@ struct BonusAnswerCard: View {
             let parts = a.split(separator: ",")
                 .map { localizedTeamName($0.trimmingCharacters(in: .whitespaces)) }
                 .filter { !$0.isEmpty }
+            let breakdown = (a.isEmpty || reference.isEmpty) ? []
+                : BonusScoringEngine.partBreakdown(userAnswer: a, correctAnswer: reference, category: category,
+                                                   legacy: !final.isEmpty && legacyScoring)
             return AnswerItem(userId: e.id, name: e.displayName,
                               answer: a.isEmpty ? "–" : parts.joined(separator: ", "),
                               parts: parts, isEmpty: a.isEmpty, points: pts,
-                              isPreview: final.isEmpty && !preview.isEmpty, isMe: e.id == me)
+                              isPreview: final.isEmpty && !preview.isEmpty, isMe: e.id == me,
+                              breakdown: breakdown.count == parts.count ? breakdown : [])
         }
         // Eigene Tipps immer zuerst, danach alphabetisch.
         .sorted { $0.isMe != $1.isMe ? $0.isMe : $0.name < $1.name }
@@ -332,9 +338,27 @@ struct BonusAnswerCard: View {
             if expanded {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(Array(item.parts.enumerated()), id: \.offset) { idx, part in
-                        Text(numbered ? "\(idx + 1). \(part)" : part)
-                            .font(.subheadline).foregroundColor(.oneKickNeon)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 8) {
+                            Text(numbered ? "\(idx + 1). \(part)" : part)
+                                .font(.subheadline).foregroundColor(.oneKickNeon)
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 4)
+                            if idx < item.breakdown.count {
+                                let b = item.breakdown[idx]
+                                // Tatsächlicher Platz (bzw. Zwischenstand) – nur bei Tabellen/Gruppen.
+                                if numbered, let actual = b.actual {
+                                    Text(String(format: LanguageManager.shared.t("bonusCard.nowPlace"), actual + 1))
+                                        .font(.caption)
+                                        .foregroundColor(actual == idx ? .oneKickNeon : .gray)
+                                }
+                                Text("+\(b.points)")
+                                    .font(.caption.bold())
+                                    .foregroundColor(b.points > 0
+                                                     ? (item.isPreview ? .oneKickNeon.opacity(0.6) : .oneKickNeon)
+                                                     : .gray.opacity(0.5))
+                                    .frame(minWidth: 32, alignment: .trailing)
+                            }
+                        }
                     }
                 }
                 .padding(.leading, 8)

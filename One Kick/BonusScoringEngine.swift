@@ -159,6 +159,42 @@ struct BonusScoringEngine {
         s.trimmingCharacters(in: .whitespaces).lowercased()
     }
 
+    // MARK: Aufschlüsselung je Teil (Anzeige)
+
+    /// Punkte je getipptem Eintrag (in Tipp-Reihenfolge) plus tatsächlicher Platz (0-basiert, nil = nicht in
+    /// der Lösung bzw. ohne Platzbezug). Gleiche Regeln wie `score`; leer bei Einzelkategorien.
+    static func partBreakdown(userAnswer: String, correctAnswer: String, category: String,
+                              legacy: Bool = false) -> [(points: Int, actual: Int?)] {
+        let u = list(userAnswer), c = list(correctAnswer)
+        guard !userAnswer.trimmingCharacters(in: .whitespaces).isEmpty, !c.isEmpty else { return [] }
+        var actualOf: [String: Int] = [:]
+        for (i, team) in c.enumerated() where actualOf[team] == nil { actualOf[team] = i }
+        let isGroup = category.hasPrefix("WM Gruppe ") || category.hasPrefix("Gruppe ")
+
+        return u.enumerated().map { i, team in
+            let actual = actualOf[team]
+            switch category {
+            case "Endtabelle", "Ligaphase Tabelle":
+                guard let a = actual else { return (0, nil) }
+                if legacy { return (a == i ? 5 : 0, a) }
+                return (endtabellePoints(tippedPosition: i, actualPosition: a), a)
+            case "Ligaphase Top 8":
+                guard let a = actual else { return (0, nil) }
+                return (a < 8 ? endtabellePoints(tippedPosition: i, actualPosition: a) : 0, a)
+            case "Finalisten tippen", "Halbfinalisten tippen":
+                return (actual != nil ? (legacy ? 10 : 20) : 0, nil)
+            default:
+                guard isGroup, let a = actual else { return (0, nil) }
+                if legacy { return (a == i ? 2 : 0, a) }
+                switch abs(i - a) {
+                case 0:  return (10, a)
+                case 1:  return (5, a)
+                default: return (0, a)
+                }
+            }
+        }
+    }
+
     private static func list(_ s: String) -> [String] {
         s.components(separatedBy: ",").map(norm)
     }

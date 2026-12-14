@@ -106,6 +106,25 @@ struct BonusScoringTests {
                                          category: "Endtabelle", legacy: true) == 3 * 5 + 25)
     }
 
+    // MARK: Aufschlüsselung je Platz = Gesamtpunkte
+
+    @Test func aufschluesselungErgibtGesamtpunkte() {
+        let cases: [(String, String, String)] = [
+            ("B,A,C", "A,B,C", "Endtabelle"),
+            ("T1,T2,T3,T4,T5,T6,T7,T9", (1...36).map { "T\($0)" }.joined(separator: ","), "Ligaphase Top 8"),
+            ("B,A,D,C", "A,B,C,D", "WM Gruppe A"),
+            ("Barcelona,Real Madrid", "Real Madrid,PSG", "Finalisten tippen"),
+        ]
+        for (tip, correct, category) in cases {
+            let parts = BonusScoringEngine.partBreakdown(userAnswer: tip, correctAnswer: correct, category: category)
+            #expect(parts.map(\.points).reduce(0, +)
+                    == BonusScoringEngine.score(userAnswer: tip, correctAnswer: correct, category: category))
+        }
+        let table = BonusScoringEngine.partBreakdown(userAnswer: "B,A,C", correctAnswer: "A,B,C", category: "Endtabelle")
+        #expect(table.map(\.actual) == [1, 0, 2])
+        #expect(table.map(\.points) == [18, 18, 20])
+    }
+
     // MARK: Live-Punkte (Live Activity / Widgets)
 
     @Test func livePunkteWieWertung() {
