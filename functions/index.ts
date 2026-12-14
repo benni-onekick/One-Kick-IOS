@@ -2049,7 +2049,13 @@ type InsightPlayer = {
 const INSIGHT_SKIP_STATUSES = new Set(["PST", "CANC"]);
 const INSIGHTS_DEADLINE_MS = 480_000;
 
+// Gedrosselt auf höchstens 2 Abrufe pro Sekunde (120/Min.): Das Minutenlimit von API-Football (300/Min.) teilen
+// sich Job, Proxy (App-Nutzer) und die anderen Jobs – ohne Bremse riss der erste Lauf das Limit (903 Abrufe in 3 Min.).
+let lastInsightCall = 0;
 async function countedGet(path: string, apiKey: string, counter: { n: number }): Promise<any | null> {
+  const wait = lastInsightCall + 500 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastInsightCall = Date.now();
   counter.n++;
   return apiGet(path, apiKey);
 }
@@ -2322,7 +2328,10 @@ async function runLeagueInsightsFor(leagueId: number, apiKey: string): Promise<n
 async function runAllLeagueInsights(onlyLeagueId?: number): Promise<Record<string, number>> {
   const apiKey = process.env.API_FOOTBALL_KEY ?? "";
   const started = Date.now();
-  const ids = onlyLeagueId ? [onlyLeagueId] : await communityLeagueIds();
+  const all = onlyLeagueId ? [onlyLeagueId] : await communityLeagueIds();
+  // Startliga täglich weiterschieben: Was wegen des Zeitlimits übrig bleibt, kommt am nächsten Tag zuerst dran.
+  const offset = Math.floor(Date.now() / 86_400_000) % Math.max(1, all.length);
+  const ids = [...all.slice(offset), ...all.slice(0, offset)];
   const calls: Record<string, number> = {};
   for (const id of ids) {
     if (Date.now() - started > INSIGHTS_DEADLINE_MS) {

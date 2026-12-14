@@ -2004,7 +2004,14 @@ exports.publishLiveScores = functions
 });
 const INSIGHT_SKIP_STATUSES = new Set(["PST", "CANC"]);
 const INSIGHTS_DEADLINE_MS = 480000;
+// Gedrosselt auf höchstens 2 Abrufe pro Sekunde (120/Min.): Das Minutenlimit von API-Football (300/Min.) teilen
+// sich Job, Proxy (App-Nutzer) und die anderen Jobs – ohne Bremse riss der erste Lauf das Limit (903 Abrufe in 3 Min.).
+let lastInsightCall = 0;
 async function countedGet(path, apiKey, counter) {
+    const wait = lastInsightCall + 500 - Date.now();
+    if (wait > 0)
+        await new Promise((r) => setTimeout(r, wait));
+    lastInsightCall = Date.now();
     counter.n++;
     return apiGet(path, apiKey);
 }
@@ -2287,7 +2294,10 @@ async function runAllLeagueInsights(onlyLeagueId) {
     var _a;
     const apiKey = (_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "";
     const started = Date.now();
-    const ids = onlyLeagueId ? [onlyLeagueId] : await communityLeagueIds();
+    const all = onlyLeagueId ? [onlyLeagueId] : await communityLeagueIds();
+    // Startliga täglich weiterschieben: Was wegen des Zeitlimits übrig bleibt, kommt am nächsten Tag zuerst dran.
+    const offset = Math.floor(Date.now() / 86400000) % Math.max(1, all.length);
+    const ids = [...all.slice(offset), ...all.slice(0, offset)];
     const calls = {};
     for (const id of ids) {
         if (Date.now() - started > INSIGHTS_DEADLINE_MS) {
