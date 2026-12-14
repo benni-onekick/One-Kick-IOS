@@ -307,7 +307,7 @@ struct StandingRowView: View {
     }
 }
 
-/// Letzte 5 Spiele (API-Form „WWDLW", ältestes zuerst): Sieg neon, Unentschieden grau, Niederlage rot.
+/// Letzte 5 Spiele (API-Form „WWDLW", ältestes zuerst): Sieg grün, Unentschieden grau, Niederlage rot.
 struct FormDots: View {
     let form: String
 
@@ -315,7 +315,7 @@ struct FormDots: View {
         HStack(spacing: 3) {
             ForEach(Array(form.suffix(5).enumerated()), id: \.offset) { _, c in
                 Circle()
-                    .fill(c == "W" ? Color.oneKickNeon : (c == "L" ? Color.red : Color.gray))
+                    .fill(c == "W" ? Color.green : (c == "L" ? Color.red : Color.gray))
                     .frame(width: 9, height: 9)
             }
         }
