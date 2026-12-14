@@ -204,6 +204,15 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
         return list.sorted { $0.to > $1.to }
     }
 
+    /// Besondere Wertungsregeln, die nur Server und Rangliste korrekt abbilden.
+    var usesScoringRules: Bool { scoringStartAt != nil || onlyFullyTipped == true }
+
+    /// Ändert sich das, sind gecachte Ranglisten/Platzierungen (auch im Widget) veraltet.
+    var scoringSignature: String {
+        let adj = (pointAdjustments ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
+        return "\(onlyFullyTipped == true)|\(fullyTippedStrict == true)|\(scoringStartAt?.timeIntervalSince1970 ?? 0)|\(adj)"
+    }
+
     /// Zählt ein Tipp auf ein Spiel mit diesem Anpfiff für die Wertung? (siehe `scoringStartAt`)
     func countsForScoring(kickoff: Date?) -> Bool {
         guard let start = scoringStartAt, let kickoff else { return true }
@@ -373,6 +382,19 @@ class CommunityManager: ObservableObject {
                 self.migrateLeagueNamesIfNeeded(communities: sorted)
 
                 DispatchQueue.main.async {
+                    // Wertungsregeln geändert (auch zwischen zwei App-Starts) → Rangliste/Platzierung dieser
+                    // Community neu berechnen, sonst zeigen Rangliste-Cache und Widget noch die alten Punkte.
+                    for c in sorted {
+                        guard let cid = c.id else { continue }
+                        let key = "scoringSignature_\(cid)"
+                        let old = UserDefaults.standard.string(forKey: key)
+                        UserDefaults.standard.set(c.scoringSignature, forKey: key)
+                        guard old != c.scoringSignature, old != nil || c.usesScoringRules else { continue }
+                        LeaderboardCache.shared.remove(for: cid)
+                        Task(priority: .utility) {
+                            await LeaderboardWarmer.shared.rewarmAfterScoringChange(c, all: sorted)
+                        }
+                    }
                     self.communities = sorted
                     self.syncSelectedCommunity()
                     // Gesamt-Punkte aller Communities im Hintergrund vorberechnen (füllt LeaderboardCache),

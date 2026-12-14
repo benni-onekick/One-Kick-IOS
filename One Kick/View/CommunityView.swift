@@ -486,6 +486,8 @@ enum CommunityRankHelper {
 
         // Server-autoritative Scores (1 Firestore-Read, kein API-Call).
         if let r = await serverRank(cid: cid, myId: myId) { return r }
+        // Die lokale Rechnung kennt „Wertung ab" / „nur von allen getippte Spiele" nicht → lieber nichts zeigen.
+        if community.usesScoringRules { return nil }
 
         let allBets = await loadAllCommunityBets(communityId: cid)
         guard !allBets.isEmpty else { return nil }
@@ -548,7 +550,7 @@ enum CommunityRankHelper {
         guard !matchDict.isEmpty else { return result }
 
         // 4) Restliche Communities aus dem geteilten matchDict berechnen.
-        for c in uncached {
+        for c in uncached where !c.usesScoringRules {
             guard let cid = c.id, let bets = betsByCommunity[cid], !bets.isEmpty else { continue }
             var pointsPerUser: [String: Int] = [:]
             for bet in bets {
@@ -603,7 +605,7 @@ enum CommunityRankHelper {
         guard let snap = try? await db.collection("communities").document(cid)
             .collection("scores").getDocuments(), !snap.documents.isEmpty else { return nil }
         var points: [String: Int] = [:]
-        for doc in snap.documents {
+        for doc in snap.documents where doc.documentID != "_meta" {
             let raw = doc.data()["matchPoints"]
             points[doc.documentID] = (raw as? Int) ?? Int((raw as? Double) ?? 0)
         }

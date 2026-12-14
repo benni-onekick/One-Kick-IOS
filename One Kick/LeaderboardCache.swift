@@ -61,6 +61,12 @@ final class LeaderboardCache {
         }
     }
 
+    /// Eine Community verwerfen (z. B. nach geänderten Wertungsregeln), damit nichts Veraltetes angezeigt wird.
+    func remove(for communityId: String) {
+        cache[communityId] = nil
+        UserDefaults.standard.removeObject(forKey: defaultsKey(communityId))
+    }
+
     func clearAll() {
         cache.removeAll()
         let defaults = UserDefaults.standard

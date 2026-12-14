@@ -23,6 +23,16 @@ final class LeaderboardWarmer {
 
     /// Warmt sequenziell den LeaderboardCache aller Communities. Sequenziell = rate-limit-schonend
     /// (nutzt Disk-Caches). Throttle verhindert wiederholtes Warmen bei jedem Resume.
+    /// Nach geänderten Wertungsregeln: der Server wertet sofort neu (onCommunityScoringChanged) – kurz warten,
+    /// dann diese Community neu berechnen und die Platzierungen (inkl. Widget) aktualisieren.
+    func rewarmAfterScoringChange(_ community: CommunityModel, all: [CommunityModel]) async {
+        for delay in [20, 60] as [UInt64] {
+            try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+            await CommunityPunkteViewModel(community: community).warmLeaderboard()
+            await CommunityRankStore.shared.refresh(all)
+        }
+    }
+
     func warmAll(_ communities: [CommunityModel]) async {
         guard !inFlight, !communities.isEmpty else { return }
         guard Date().timeIntervalSince(lastRun) > throttle || lastRun == .distantPast else { return }
