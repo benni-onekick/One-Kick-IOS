@@ -54,6 +54,11 @@ Voraussetzungen: Capability Push + Background Mode remote-notification, APNs-Key
   EM 4 (Saison 2028), Frauen-WM 8 (2027), Frauen-EM 743, Frauen-CL 525, Frauen-BL 82 (nicht 6/1191 – das sind Afrika-Cup/Europa Cup).
   Saison je Liga: `seasonFor()`; „Relegation" 9999 ist virtuell.
 
+## Wettbewerbe-Bereich (seit 14.12.2026, Test)
+- Pokal-Knopf im Kopf der Startseite → `View/Competitions/` (Spiele, Tabelle mit Formkurve, Statistiken, Elf des Spieltags, Historie, Jetzt tippen, Tipp-Trend).
+- Bestenlisten direkt über den Proxy (`/players/top*`); Spielerstatistiken, Elf des Spieltags, Historie vorberechnet vom Job `publishLeagueInsights` (täglich 05:00, nur von Communities genutzte Ligen) → `leagueStats`, `teamOfMatchday`, `leagueHistory`. Manuell: onCall `runLeagueInsights`.
+- Rückbaupunkt: Git-Tag `vor-wettbewerbe`.
+
 ## Geplant
 - Saisonwechsel jeden 1.8. mit Archiv (muss vor 1.8.2027 live sein).
 - Gruppenphase-Bonustipps für EM, Frauen-WM, Frauen-EM (bisher nur WM).

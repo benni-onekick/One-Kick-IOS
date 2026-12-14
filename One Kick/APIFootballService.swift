@@ -57,7 +57,8 @@ enum BonusStatus { case notYetAvailable, open, closed }
 class APIFootballService {
     // Anfragen laufen über den Backend-Proxy (Firebase Cloud Function).
     // Der API-Key liegt serverseitig als Secret, nicht mehr im App-Binary.
-    private let baseURL = "https://europe-west1-one-kick-ff24b.cloudfunctions.net/footballProxy"
+    static let proxyBaseURL = "https://europe-west1-one-kick-ff24b.cloudfunctions.net/footballProxy"
+    private let baseURL = APIFootballService.proxyBaseURL
 
     // Dedizierte Session mit kürzerem Request-Timeout: Fehler fallen nach 20s auf statt bis 60s
     // zu hängen (der Proxy fängt Transientes serverseitig via Retry ab).

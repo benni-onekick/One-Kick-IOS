@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.publishLiveScores = exports.updateLiveActivities = exports.backfillBonusCorrectAnswers = exports.recomputeBonusCorrectAnswers = exports.onCommunityScoringChanged = exports.recomputeCommunityScore = exports.backfillCommunityScores = exports.recomputeCommunityScores = exports.recomputeGlobalScores = exports.onNewChatMessage = exports.newsProxy = exports.footballProxy = void 0;
+exports.runLeagueInsights = exports.publishLeagueInsights = exports.publishLiveScores = exports.updateLiveActivities = exports.backfillBonusCorrectAnswers = exports.recomputeBonusCorrectAnswers = exports.onCommunityScoringChanged = exports.recomputeCommunityScore = exports.backfillCommunityScores = exports.recomputeCommunityScores = exports.recomputeGlobalScores = exports.onNewChatMessage = exports.newsProxy = exports.footballProxy = void 0;
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const https_1 = require("firebase-functions/v2/https");
@@ -90,6 +90,10 @@ function ttlSeconds(path, params) {
         case "/teams":
         case "/players/squads":
         case "/players": return 6 * 3600;
+        case "/players/topscorers":
+        case "/players/topassists":
+        case "/players/topyellowcards":
+        case "/players/topredcards": return 6 * 3600;
         case "/standings": return 10 * 60;
         case "/odds":
         case "/injuries": return 30 * 60;
@@ -1997,5 +2001,334 @@ exports.publishLiveScores = functions
     }
     await ref.set({ scores, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
     return null;
+});
+const INSIGHT_SKIP_STATUSES = new Set(["PST", "CANC"]);
+const INSIGHTS_DEADLINE_MS = 480000;
+async function countedGet(path, apiKey, counter) {
+    counter.n++;
+    return apiGet(path, apiKey);
+}
+async function communityLeagueIds() {
+    const snap = await db.collection("communities").select("activeLeagues").get();
+    const ids = new Set();
+    for (const d of snap.docs) {
+        const al = d.get("activeLeagues");
+        if (!Array.isArray(al))
+            continue;
+        for (const name of al) {
+            const id = typeof name === "string" ? COMMUNITY_LEAGUE_ID[name] : undefined;
+            if (id && id !== 9999)
+                ids.add(id);
+        }
+    }
+    return [...ids].sort((a, b) => a - b);
+}
+function parseRating(v) {
+    if (v === null || v === undefined)
+        return null;
+    const n = parseFloat(String(v));
+    return Number.isFinite(n) && n > 0 ? n : null;
+}
+// 1) leagueStats/{leagueId}
+async function buildLeagueStats(leagueId, season, finishedCount, apiKey, counter) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t;
+    const ref = db.collection("leagueStats").doc(String(leagueId));
+    // Kein beendetes Spiel → keine Statistik möglich; seit dem letzten Lauf kein neues Spiel → unverändert.
+    if (finishedCount === 0)
+        return;
+    if (finishedCount !== null) {
+        const prev = (await ref.get()).data();
+        if (prev && prev.season === season && prev.basedOnFinished === finishedCount)
+            return;
+    }
+    const rows = new Map();
+    let totalPages = 1;
+    for (let page = 1; page <= Math.min(totalPages, 40); page++) {
+        const data = await countedGet(`/players?league=${leagueId}&season=${season}&page=${page}`, apiKey, counter);
+        if (!data) {
+            if (page === 1)
+                return;
+            throw new Error(`players page ${page} fehlgeschlagen`);
+        }
+        if (page === 1) {
+            if (!Array.isArray(data.response) || data.response.length === 0)
+                return;
+            totalPages = (_b = toInt((_a = data === null || data === void 0 ? void 0 : data.paging) === null || _a === void 0 ? void 0 : _a.total)) !== null && _b !== void 0 ? _b : 1;
+        }
+        for (const item of (_c = data.response) !== null && _c !== void 0 ? _c : []) {
+            const pid = toInt((_d = item === null || item === void 0 ? void 0 : item.player) === null || _d === void 0 ? void 0 : _d.id);
+            if (pid === null)
+                continue;
+            const stats = ((_e = item === null || item === void 0 ? void 0 : item.statistics) !== null && _e !== void 0 ? _e : []).filter((s) => { var _a; return ((_a = s === null || s === void 0 ? void 0 : s.league) === null || _a === void 0 ? void 0 : _a.id) === leagueId; });
+            for (const s of stats) {
+                const games = (_g = toInt((_f = s === null || s === void 0 ? void 0 : s.games) === null || _f === void 0 ? void 0 : _f.appearences)) !== null && _g !== void 0 ? _g : 0;
+                const existing = rows.get(pid);
+                if (existing && existing.games >= games)
+                    continue;
+                rows.set(pid, {
+                    id: pid,
+                    name: typeof ((_h = item === null || item === void 0 ? void 0 : item.player) === null || _h === void 0 ? void 0 : _h.name) === "string" ? item.player.name : "",
+                    team: typeof ((_j = s === null || s === void 0 ? void 0 : s.team) === null || _j === void 0 ? void 0 : _j.name) === "string" ? s.team.name : "",
+                    teamId: (_l = toInt((_k = s === null || s === void 0 ? void 0 : s.team) === null || _k === void 0 ? void 0 : _k.id)) !== null && _l !== void 0 ? _l : 0,
+                    photo: typeof ((_m = item === null || item === void 0 ? void 0 : item.player) === null || _m === void 0 ? void 0 : _m.photo) === "string" ? item.player.photo : "",
+                    games,
+                    rating: parseRating((_o = s === null || s === void 0 ? void 0 : s.games) === null || _o === void 0 ? void 0 : _o.rating),
+                    position: typeof ((_p = s === null || s === void 0 ? void 0 : s.games) === null || _p === void 0 ? void 0 : _p.position) === "string" ? s.games.position : "",
+                    saves: (_r = toInt((_q = s === null || s === void 0 ? void 0 : s.goals) === null || _q === void 0 ? void 0 : _q.saves)) !== null && _r !== void 0 ? _r : 0,
+                    conceded: (_t = toInt((_s = s === null || s === void 0 ? void 0 : s.goals) === null || _s === void 0 ? void 0 : _s.conceded)) !== null && _t !== void 0 ? _t : 0,
+                });
+            }
+        }
+    }
+    if (totalPages > 40)
+        console.warn(`leagueStats ${leagueId}: ${totalPages} Seiten, nur 40 gelesen`);
+    const all = [...rows.values()].filter((r) => r.games > 0);
+    if (all.length === 0)
+        return;
+    const maxApps = Math.max(...all.map((r) => r.games));
+    const minGames = Math.max(3, Math.ceil(0.4 * maxApps));
+    const round2 = (x) => Math.round(x * 100) / 100;
+    const base = (r) => ({ id: r.id, name: r.name, team: r.team, teamId: r.teamId, photo: r.photo, games: r.games });
+    const byRating = (a, b) => { var _a, _b; return ((_a = b.rating) !== null && _a !== void 0 ? _a : 0) - ((_b = a.rating) !== null && _b !== void 0 ? _b : 0) || b.games - a.games; };
+    const rated = all.filter((r) => r.rating !== null && r.games >= minGames);
+    const topRated = [...rated].sort(byRating).slice(0, 20)
+        .map((r) => (Object.assign(Object.assign({}, base(r)), { value: round2(r.rating) })));
+    const appearances = [...all].sort((a, b) => { var _a, _b; return b.games - a.games || ((_a = b.rating) !== null && _a !== void 0 ? _a : 0) - ((_b = a.rating) !== null && _b !== void 0 ? _b : 0); })
+        .slice(0, 20).map((r) => (Object.assign(Object.assign({}, base(r)), { value: r.games })));
+    const goalkeepers = rated.filter((r) => r.position === "Goalkeeper").sort(byRating).slice(0, 20)
+        .map((r) => (Object.assign(Object.assign({}, base(r)), { value: round2(r.rating), saves: r.saves, conceded: r.conceded })));
+    await ref.set({
+        season, topRated, appearances, goalkeepers,
+        basedOnFinished: finishedCount !== null && finishedCount !== void 0 ? finishedCount : null,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+}
+// 2) teamOfMatchday/{leagueId}
+async function buildTeamOfMatchday(leagueId, season, fixtures, apiKey, counter) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
+    const byRound = new Map();
+    for (const f of fixtures) {
+        const m = /^Regular Season - (\d+)$/.exec(typeof ((_a = f === null || f === void 0 ? void 0 : f.league) === null || _a === void 0 ? void 0 : _a.round) === "string" ? f.league.round : "");
+        if (!m)
+            continue;
+        const n = Number(m[1]);
+        if (!byRound.has(n))
+            byRound.set(n, []);
+        byRound.get(n).push(f);
+    }
+    if (byRound.size === 0)
+        return;
+    let matchday = null;
+    let roundFixtures = [];
+    for (const n of [...byRound.keys()].sort((a, b) => b - a)) {
+        const relevant = byRound.get(n).filter((f) => { var _a, _b; return !INSIGHT_SKIP_STATUSES.has((_b = (_a = f === null || f === void 0 ? void 0 : f.fixture) === null || _a === void 0 ? void 0 : _a.status) === null || _b === void 0 ? void 0 : _b.short); });
+        if (relevant.length > 0 && relevant.every((f) => { var _a, _b; return FINISHED_STATUSES.has((_b = (_a = f === null || f === void 0 ? void 0 : f.fixture) === null || _a === void 0 ? void 0 : _a.status) === null || _b === void 0 ? void 0 : _b.short); })) {
+            matchday = n;
+            roundFixtures = relevant;
+            break;
+        }
+    }
+    if (matchday === null)
+        return;
+    const round = `Regular Season - ${matchday}`;
+    const ref = db.collection("teamOfMatchday").doc(String(leagueId));
+    const prev = (await ref.get()).data();
+    if (prev && prev.round === round && prev.season === season)
+        return;
+    const cands = [];
+    for (const f of roundFixtures) {
+        const fid = toInt((_b = f === null || f === void 0 ? void 0 : f.fixture) === null || _b === void 0 ? void 0 : _b.id);
+        if (fid === null)
+            continue;
+        const data = await countedGet(`/fixtures/players?fixture=${fid}`, apiKey, counter);
+        // Unvollständige Daten nicht schreiben → nächster Lauf versucht es erneut.
+        if (!data)
+            throw new Error(`fixtures/players ${fid} fehlgeschlagen`);
+        for (const t of (_c = data.response) !== null && _c !== void 0 ? _c : []) {
+            for (const p of (_d = t === null || t === void 0 ? void 0 : t.players) !== null && _d !== void 0 ? _d : []) {
+                const g = (_g = (_f = (_e = p === null || p === void 0 ? void 0 : p.statistics) === null || _e === void 0 ? void 0 : _e[0]) === null || _f === void 0 ? void 0 : _f.games) !== null && _g !== void 0 ? _g : {};
+                const rating = parseRating(g.rating);
+                const pos = typeof g.position === "string" ? g.position : "";
+                const pid = toInt((_h = p === null || p === void 0 ? void 0 : p.player) === null || _h === void 0 ? void 0 : _h.id);
+                if (rating === null || pid === null || !["G", "D", "M", "F"].includes(pos) || ((_j = toInt(g.minutes)) !== null && _j !== void 0 ? _j : 0) < 45)
+                    continue;
+                cands.push({
+                    id: pid,
+                    name: typeof ((_k = p === null || p === void 0 ? void 0 : p.player) === null || _k === void 0 ? void 0 : _k.name) === "string" ? p.player.name : "",
+                    team: typeof ((_l = t === null || t === void 0 ? void 0 : t.team) === null || _l === void 0 ? void 0 : _l.name) === "string" ? t.team.name : "",
+                    teamId: (_o = toInt((_m = t === null || t === void 0 ? void 0 : t.team) === null || _m === void 0 ? void 0 : _m.id)) !== null && _o !== void 0 ? _o : 0,
+                    photo: typeof ((_p = p === null || p === void 0 ? void 0 : p.player) === null || _p === void 0 ? void 0 : _p.photo) === "string" ? p.player.photo : "",
+                    pos, rating,
+                });
+            }
+        }
+    }
+    const pick = (pos, k) => cands.filter((c) => c.pos === pos).sort((a, b) => b.rating - a.rating).slice(0, k);
+    const players = [...pick("G", 1), ...pick("D", 4), ...pick("M", 3), ...pick("F", 3)];
+    if (players.length === 0)
+        return;
+    await ref.set({
+        season, round, matchday, players,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+}
+// 3) leagueHistory/{leagueId}
+// Zusatzfelder für Sparsamkeit: forSeason/targets (welche Saisons erwartet werden) und
+// noData (Saisons ohne auswertbares Ergebnis, damit sie nicht täglich neu abgefragt werden).
+async function buildLeagueHistory(leagueId, apiKey, counter) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s;
+    const current = seasonFor(leagueId);
+    const ref = db.collection("leagueHistory").doc(String(leagueId));
+    const prev = (_a = (await ref.get()).data()) !== null && _a !== void 0 ? _a : {};
+    const entries = Array.isArray(prev.entries) ? prev.entries : [];
+    const noData = Array.isArray(prev.noData) ? prev.noData : [];
+    const done = new Set([...entries.map((e) => e.season), ...noData]);
+    if (prev.forSeason === current && Array.isArray(prev.targets)
+        && prev.targets.every((s) => done.has(s)))
+        return;
+    const meta = await countedGet(`/leagues?id=${leagueId}`, apiKey, counter);
+    const lg = (_b = meta === null || meta === void 0 ? void 0 : meta.response) === null || _b === void 0 ? void 0 : _b[0];
+    if (!lg)
+        return;
+    const isCup = ((_c = lg === null || lg === void 0 ? void 0 : lg.league) === null || _c === void 0 ? void 0 : _c.type) === "Cup";
+    const seasons = ((_d = lg.seasons) !== null && _d !== void 0 ? _d : [])
+        .map((s) => { var _a, _b, _c; return ({ year: (_a = toInt(s === null || s === void 0 ? void 0 : s.year)) !== null && _a !== void 0 ? _a : 0, start: String((_b = s === null || s === void 0 ? void 0 : s.start) !== null && _b !== void 0 ? _b : ""), end: String((_c = s === null || s === void 0 ? void 0 : s.end) !== null && _c !== void 0 ? _c : "") }); })
+        .filter((s) => s.year > 0 && s.year < current)
+        .sort((a, b) => b.year - a.year)
+        .slice(0, 10);
+    const targets = seasons.map((s) => s.year);
+    for (const s of seasons) {
+        if (done.has(s.year))
+            continue;
+        const startY = s.start.slice(0, 4);
+        const endY = s.end.slice(0, 4);
+        const label = startY && endY && startY !== endY ? `${s.year}/${String(s.year + 1).slice(-2)}` : String(s.year);
+        if (isCup) {
+            const data = await countedGet(`/fixtures?league=${leagueId}&season=${s.year}&round=Final`, apiKey, counter);
+            if (!data)
+                continue;
+            let entry = null;
+            for (const f of (_e = data.response) !== null && _e !== void 0 ? _e : []) {
+                const home = (_f = f === null || f === void 0 ? void 0 : f.teams) === null || _f === void 0 ? void 0 : _f.home, away = (_g = f === null || f === void 0 ? void 0 : f.teams) === null || _g === void 0 ? void 0 : _g.away;
+                const [w, l] = (home === null || home === void 0 ? void 0 : home.winner) === true ? [home, away] : (away === null || away === void 0 ? void 0 : away.winner) === true ? [away, home] : [null, null];
+                if (!w)
+                    continue;
+                entry = { season: s.year, label, champion: String((_h = w.name) !== null && _h !== void 0 ? _h : ""), championId: (_j = toInt(w.id)) !== null && _j !== void 0 ? _j : 0, runnerUp: String((_k = l === null || l === void 0 ? void 0 : l.name) !== null && _k !== void 0 ? _k : "") };
+            }
+            if (entry)
+                entries.push(entry);
+            else
+                noData.push(s.year);
+        }
+        else {
+            const data = await countedGet(`/standings?league=${leagueId}&season=${s.year}`, apiKey, counter);
+            if (!data)
+                continue;
+            const groups = ((_p = (_o = (_m = (_l = data === null || data === void 0 ? void 0 : data.response) === null || _l === void 0 ? void 0 : _l[0]) === null || _m === void 0 ? void 0 : _m.league) === null || _o === void 0 ? void 0 : _o.standings) !== null && _p !== void 0 ? _p : []).filter((g) => Array.isArray(g));
+            const table = groups.length === 1 ? groups[0]
+                : (_q = groups.find((g) => g.length >= 18)) !== null && _q !== void 0 ? _q : groups.find((g) => { var _a, _b; return /championship/i.test(String((_b = (_a = g === null || g === void 0 ? void 0 : g[0]) === null || _a === void 0 ? void 0 : _a.group) !== null && _b !== void 0 ? _b : "")); });
+            const first = table === null || table === void 0 ? void 0 : table.find((r) => toInt(r === null || r === void 0 ? void 0 : r.rank) === 1);
+            if ((_r = first === null || first === void 0 ? void 0 : first.team) === null || _r === void 0 ? void 0 : _r.name) {
+                entries.push({ season: s.year, label, champion: String(first.team.name), championId: (_s = toInt(first.team.id)) !== null && _s !== void 0 ? _s : 0 });
+            }
+            else {
+                noData.push(s.year);
+            }
+        }
+    }
+    const keep = new Set(targets);
+    const finalEntries = entries.filter((e) => keep.has(e.season)).sort((a, b) => b.season - a.season);
+    await ref.set({
+        entries: finalEntries,
+        noData: noData.filter((y) => keep.has(y)),
+        targets, forSeason: current,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+}
+async function runLeagueInsightsFor(leagueId, apiKey) {
+    const counter = { n: 0 };
+    const season = seasonFor(leagueId);
+    // Ein /fixtures-Abruf dient beiden: Elf des Spieltags und „neue Spiele beendet?" für die Statistik.
+    let fixtures = null;
+    try {
+        const data = await countedGet(`/fixtures?league=${leagueId}&season=${season}`, apiKey, counter);
+        if (data)
+            fixtures = Array.isArray(data.response) ? data.response : [];
+    }
+    catch (e) {
+        console.error(`leagueInsights ${leagueId} fixtures: ${e}`);
+    }
+    const finishedCount = fixtures
+        ? fixtures.filter((f) => { var _a, _b; return FINISHED_STATUSES.has((_b = (_a = f === null || f === void 0 ? void 0 : f.fixture) === null || _a === void 0 ? void 0 : _a.status) === null || _b === void 0 ? void 0 : _b.short); }).length
+        : null;
+    try {
+        await buildLeagueStats(leagueId, season, finishedCount, apiKey, counter);
+    }
+    catch (e) {
+        console.error(`leagueInsights ${leagueId} leagueStats: ${e}`);
+    }
+    if (fixtures) {
+        try {
+            await buildTeamOfMatchday(leagueId, season, fixtures, apiKey, counter);
+        }
+        catch (e) {
+            console.error(`leagueInsights ${leagueId} teamOfMatchday: ${e}`);
+        }
+    }
+    try {
+        await buildLeagueHistory(leagueId, apiKey, counter);
+    }
+    catch (e) {
+        console.error(`leagueInsights ${leagueId} leagueHistory: ${e}`);
+    }
+    return counter.n;
+}
+async function runAllLeagueInsights(onlyLeagueId) {
+    var _a;
+    const apiKey = (_a = process.env.API_FOOTBALL_KEY) !== null && _a !== void 0 ? _a : "";
+    const started = Date.now();
+    const ids = onlyLeagueId ? [onlyLeagueId] : await communityLeagueIds();
+    const calls = {};
+    for (const id of ids) {
+        if (Date.now() - started > INSIGHTS_DEADLINE_MS) {
+            console.warn(`leagueInsights: Zeitlimit erreicht, übersprungen: ${ids.filter((x) => !(String(x) in calls)).join(",")}`);
+            break;
+        }
+        try {
+            calls[String(id)] = await runLeagueInsightsFor(id, apiKey);
+        }
+        catch (e) {
+            console.error(`leagueInsights ${id}: ${e}`);
+            calls[String(id)] = -1;
+        }
+    }
+    const total = Object.values(calls).reduce((s, n) => s + Math.max(0, n), 0);
+    console.log(`leagueInsights: ${total} API-Abrufe, je Liga ${JSON.stringify(calls)}`);
+    return calls;
+}
+exports.publishLeagueInsights = functions
+    .region(REGION)
+    .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
+    .pubsub.schedule("0 5 * * *")
+    .timeZone("Europe/Berlin")
+    .onRun(async () => {
+    await runAllLeagueInsights();
+    return null;
+});
+// Manueller Trigger (nur Admin), optional { leagueId }.
+exports.runLeagueInsights = functions
+    .region(REGION)
+    .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
+    .https.onCall(async (data, context) => {
+    var _a, _b;
+    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com") {
+        throw new functions.https.HttpsError("permission-denied", "admin only");
+    }
+    const lid = toInt(data === null || data === void 0 ? void 0 : data.leagueId);
+    if (lid !== null && (lid === 9999 || !Object.values(COMMUNITY_LEAGUE_ID).includes(lid))) {
+        throw new functions.https.HttpsError("invalid-argument", "unknown leagueId");
+    }
+    const calls = await runAllLeagueInsights(lid !== null && lid !== void 0 ? lid : undefined);
+    return { ok: true, calls };
 });
 //# sourceMappingURL=index.js.map

@@ -416,6 +416,7 @@ struct StartseiteView: View {
     @State private var showBettingPopup = false
     @State private var selectedTip: OpenTipItem?
     @State private var showProfileSheet = false
+    @State private var showCompetitions = false
     @State private var showCommunityMenu = false
     @State private var liveMatchForInfo: MatchData?
     @State private var showAllOpenTips = false
@@ -452,7 +453,8 @@ struct StartseiteView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
 
-                    OneKickHeader(onProfile: { showProfileSheet = true })
+                    OneKickHeader(onProfile: { showProfileSheet = true },
+                                  onCompetitions: { showCompetitions = true })
 
                     Text(authManager.isFirstLogin
                          ? "Willkommen bei OneKick\(greetingName)!"
@@ -583,6 +585,9 @@ struct StartseiteView: View {
                 )
                 .zIndex(2)
             }
+        }
+        .fullScreenCover(isPresented: $showCompetitions) {
+            CompetitionsHubView().environmentObject(communityManager)
         }
         .sheet(isPresented: $showProfileSheet) {
             ProfileView()

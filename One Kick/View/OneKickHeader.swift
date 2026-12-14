@@ -7,6 +7,8 @@ import SwiftUI
 
 struct OneKickHeader: View {
     var onProfile: (() -> Void)?
+    /// Pokal-Knopf → Bereich „Wettbewerbe" (nur auf der Startseite gesetzt).
+    var onCompetitions: (() -> Void)? = nil
     @ObservedObject private var userSettings = UserSettings.shared
     @ObservedObject private var badgeSystem = BadgeSystem.shared
 
@@ -16,6 +18,19 @@ struct OneKickHeader: View {
                 .font(.system(size: 26, weight: .black))
                 .foregroundColor(.oneKickNeon)
             Spacer()
+            if let onCompetitions {
+                Button(action: {
+                    HapticManager.instance.impact(style: .light)
+                    onCompetitions()
+                }) {
+                    Image(systemName: "trophy.fill")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.oneKickNeon)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.oneKickDarkGray))
+                }
+                .padding(.trailing, 6)
+            }
             if let onProfile {
                 Button(action: onProfile) {
                     if let b64 = userSettings.photoBase64,

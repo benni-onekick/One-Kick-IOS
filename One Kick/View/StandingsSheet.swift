@@ -33,6 +33,8 @@ struct StandingsSheet: View {
     let leagueID: Int
     let leagueName: String
     var embedded: Bool = false
+    /// Formkurve (letzte 5 Spiele) statt der Spalten S/U/N – im Bereich „Wettbewerbe".
+    var showForm: Bool = false
 
     @Environment(\.dismiss) var dismiss
     @State private var displayEntries: [StandingDisplayEntry] = []
@@ -111,9 +113,13 @@ struct StandingsSheet: View {
                                 Text("#").frame(width: 28, alignment: .center)
                                 Text(LanguageManager.shared.t("standings.club")).frame(maxWidth: .infinity, alignment: .leading)
                                 Text(LanguageManager.shared.t("standings.played")).frame(width: 28, alignment: .center)
-                                Text(LanguageManager.shared.t("standings.win")).frame(width: 24, alignment: .center)
-                                Text(LanguageManager.shared.t("standings.draw")).frame(width: 24, alignment: .center)
-                                Text(LanguageManager.shared.t("standings.lose")).frame(width: 24, alignment: .center)
+                                if showForm {
+                                    Text(LanguageManager.shared.t("comp.form")).frame(width: 72, alignment: .center)
+                                } else {
+                                    Text(LanguageManager.shared.t("standings.win")).frame(width: 24, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.draw")).frame(width: 24, alignment: .center)
+                                    Text(LanguageManager.shared.t("standings.lose")).frame(width: 24, alignment: .center)
+                                }
                                 Text(LanguageManager.shared.t("standings.gd")).frame(width: 34, alignment: .center)
                                 Text(LanguageManager.shared.t("general.pts")).frame(width: 36, alignment: .center)
                             }
@@ -127,7 +133,7 @@ struct StandingsSheet: View {
                                 .frame(height: 0.5)
 
                             ForEach(Array(displayEntries.enumerated()), id: \.element.id) { i, de in
-                                StandingRowView(displayEntry: de, leagueID: leagueID)
+                                StandingRowView(displayEntry: de, leagueID: leagueID, showForm: showForm)
 
                                 if i < displayEntries.count - 1 {
                                     let boundary = isZoneBoundary(at: i)
@@ -244,6 +250,7 @@ struct StandingsSheet: View {
 struct StandingRowView: View {
     let displayEntry: StandingDisplayEntry
     let leagueID: Int
+    var showForm: Bool = false
 
     var body: some View {
         HStack {
@@ -261,15 +268,20 @@ struct StandingRowView: View {
             Text("\(displayEntry.played)")
                 .font(.system(size: 12)).foregroundColor(.gray)
                 .frame(width: 28, alignment: .center)
-            Text("\(displayEntry.win)")
-                .font(.system(size: 12)).foregroundColor(.gray)
-                .frame(width: 24, alignment: .center)
-            Text("\(displayEntry.draw)")
-                .font(.system(size: 12)).foregroundColor(.gray)
-                .frame(width: 24, alignment: .center)
-            Text("\(displayEntry.lose)")
-                .font(.system(size: 12)).foregroundColor(.gray)
-                .frame(width: 24, alignment: .center)
+            if showForm {
+                FormDots(form: displayEntry.entry.form ?? "")
+                    .frame(width: 72, alignment: .center)
+            } else {
+                Text("\(displayEntry.win)")
+                    .font(.system(size: 12)).foregroundColor(.gray)
+                    .frame(width: 24, alignment: .center)
+                Text("\(displayEntry.draw)")
+                    .font(.system(size: 12)).foregroundColor(.gray)
+                    .frame(width: 24, alignment: .center)
+                Text("\(displayEntry.lose)")
+                    .font(.system(size: 12)).foregroundColor(.gray)
+                    .frame(width: 24, alignment: .center)
+            }
             Text(goalDiffText)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(displayEntry.goalsDiff >= 0 ? Color.green : Color.red)
@@ -292,6 +304,21 @@ struct StandingRowView: View {
 
     private var goalDiffText: String {
         displayEntry.goalsDiff > 0 ? "+\(displayEntry.goalsDiff)" : "\(displayEntry.goalsDiff)"
+    }
+}
+
+/// Letzte 5 Spiele (API-Form „WWDLW", ältestes zuerst): Sieg neon, Unentschieden grau, Niederlage rot.
+struct FormDots: View {
+    let form: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(form.suffix(5).enumerated()), id: \.offset) { _, c in
+                Circle()
+                    .fill(c == "W" ? Color.oneKickNeon : (c == "L" ? Color.red : Color.gray))
+                    .frame(width: 9, height: 9)
+            }
+        }
     }
 }
 
