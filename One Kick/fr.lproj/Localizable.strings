@@ -804,3 +804,10 @@
 "comp.teamOfMatchday" = "Équipe de la %de journée";
 "comp.teamHint" = "Meilleure note par poste (4-3-3), au moins 45 minutes jouées";
 "comp.finalVs" = "Finale contre %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Classement actuel";
+"archive.until" = "Ancien classement jusqu'au %@";
+"communitySort.rank" = "Classement";
+"communitySort.points" = "Points";
+"communitySort.alphabetical" = "Alphabétique";

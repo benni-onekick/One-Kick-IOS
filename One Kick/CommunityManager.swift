@@ -73,6 +73,9 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
     /// „Wertung ab": Tipps auf Spiele mit Anpfiff davor zählen für niemanden. nil = ganze Saison.
     var scoringStartAt: Date?
 
+    /// Frühere Wertungszeiträume (beim Verschieben von „Wertung ab" angelegt) – für alle Mitglieder abrufbar.
+    var archivedPeriods: [ArchivedPeriod]?
+
     /// Nur Spiele werten, die alle (aktiven, beim Anpfiff beigetretenen) Mitglieder getippt haben. nil = aus.
     var onlyFullyTipped: Bool?
 
@@ -182,11 +185,27 @@ struct CommunityModel: Identifiable, Codable, Equatable, Hashable {
         return includes(match, leagueName: name)
     }
 
+    /// Alle früheren Wertungen, neueste zuerst. Ist „Wertung ab" gesetzt, ohne dass dafür ein Zeitraum gespeichert
+    /// wurde (vor 1.23 gesetzt), gilt alles davor als frühere Wertung.
+    var archivePeriods: [ArchivedPeriod] {
+        var list = archivedPeriods ?? []
+        if let start = scoringStartAt, !list.contains(where: { $0.to == start }) {
+            list.append(ArchivedPeriod(from: list.map(\.to).filter { $0 < start }.max(), to: start))
+        }
+        return list.sorted { $0.to > $1.to }
+    }
+
     /// Zählt ein Tipp auf ein Spiel mit diesem Anpfiff für die Wertung? (siehe `scoringStartAt`)
     func countsForScoring(kickoff: Date?) -> Bool {
         guard let start = scoringStartAt, let kickoff else { return true }
         return kickoff >= start
     }
+}
+
+struct ArchivedPeriod: Codable, Hashable, Identifiable {
+    var from: Date?
+    var to: Date
+    var id: Date { to }
 }
 
 // ============================================================
@@ -442,10 +461,15 @@ class CommunityManager: ObservableObject {
     }
 
     /// nil = Wertung wieder ab Saisonbeginn. Der Server wertet die Community danach automatisch neu.
+    /// Wird der Start nach vorn verschoben, bleibt der Zeitraum davor als frühere Wertung abrufbar.
     func setScoringStart(for community: CommunityModel, date: Date?) async throws {
-        try await adminDocument(community).updateData([
-            "scoringStartAt": date.map { Timestamp(date: $0) } ?? FieldValue.delete()
-        ])
+        var data: [String: Any] = ["scoringStartAt": date.map { Timestamp(date: $0) } ?? FieldValue.delete()]
+        if let date, community.scoringStartAt.map({ date > $0 }) ?? true {
+            var period: [String: Any] = ["to": Timestamp(date: date)]
+            if let from = community.scoringStartAt { period["from"] = Timestamp(date: from) }
+            data["archivedPeriods"] = FieldValue.arrayUnion([period])
+        }
+        try await adminDocument(community).updateData(data)
     }
 
     /// Der Server wertet die Community danach automatisch neu (onCommunityScoringChanged).

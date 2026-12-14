@@ -193,6 +193,14 @@ class CommunityPunkteViewModel: ObservableObject {
             bonusCorrectAnswers = correct
             bonusCorrectPodium = podium
             bonusLegacyLeagues = legacy
+            var seasons: [String: Int] = [:]
+            for doc in snap.documents {
+                let raw = doc.data()["season"] ?? doc.data()["legacySeason"]
+                if let n = (raw as? NSNumber)?.intValue ?? (raw as? String).flatMap({ Int($0) }) {
+                    seasons[doc.documentID] = n
+                }
+            }
+            bonusSeasonByLeague = seasons
             // Server-autoritativ: Ligen mit abgeleiteten Antworten sind beendet → Auswertungs-Ansicht
             // (BonusAnswerCard) statt editierbarer Karte, unabhängig vom client-lokalen Lock/Cold-Start.
             bonusLockedLeagues.formUnion(correct.filter { !$0.value.isEmpty }.keys)
@@ -796,7 +804,9 @@ class CommunityPunkteViewModel: ObservableObject {
         let userAnswers = bonusEntries.first(where: { $0.id == userId })?.answers ?? [:]
         var out: [String: Int] = [:]
         for leagueName in community.activeLeagues {
-            guard let correct = bonusCorrectAnswers[leagueName] else { continue }
+            // „Wertung ab": Bonus eines vorher beendeten Wettbewerbs (z. B. WM 2026) zählt nicht mehr.
+            guard bonusCounts(leagueName, from: community.scoringStartAt, to: nil),
+                  let correct = bonusCorrectAnswers[leagueName] else { continue }
             let activeCatSet = community.activeBonusCats(for: leagueName)
             var sum = 0
             for cat in bonusCategoriesForLeague(leagueName, activeCategorySet: activeCatSet) {
@@ -1096,6 +1106,101 @@ class CommunityPunkteViewModel: ObservableObject {
             if sum != 0 { out[uid] = sum }
         }
         return out
+    }
+
+    // MARK: Frühere Wertungen
+
+    /// Saison der Bonus-Auswertung je Wettbewerb (aus `season` bzw. `legacySeason`).
+    private var bonusSeasonByLeague: [String: Int] = [:]
+
+    /// Ungefähres Ende der Saison/des Turniers, zu dem eine Bonus-Auswertung gehört.
+    private func bonusSeasonEnd(_ leagueName: String) -> Date? {
+        guard let y = bonusSeasonByLeague[leagueName] else { return nil }
+        var c = DateComponents()
+        switch LeagueMapper.getID(for: leagueName) {
+        case 1, 4, 8, 743: c.year = y; c.month = 7; c.day = 31          // WM/EM: Sommer
+        case 253: c.year = y; c.month = 12; c.day = 15                   // MLS: Kalenderjahr
+        default: c.year = y + 1; c.month = 6; c.day = 30                 // Ligen/Pokale: bis Juni
+        }
+        return Calendar(identifier: .gregorian).date(from: c)
+    }
+
+    /// Zählt der Bonus dieses Wettbewerbs im Zeitraum [from, to)? Ohne bekannte Saison: nur in der aktuellen Wertung.
+    private func bonusCounts(_ leagueName: String, from: Date?, to: Date?) -> Bool {
+        guard let end = bonusSeasonEnd(leagueName) else { return to == nil }
+        if let from, end < from { return false }
+        if let to, end >= to { return false }
+        return true
+    }
+
+    /// Rangliste eines früheren Zeitraums aus den gespeicherten Tipps (Ergebnisse per ID) und Bonus-Auswertungen.
+    func loadArchive(_ period: ArchivedPeriod) async -> [UserPointsEntry] {
+        guard let cid = community.id else { return [] }
+        if bonusCorrectAnswers.isEmpty { await loadBonusData() }
+        if cachedMemberNames.isEmpty { cachedMemberNames = await loadMemberDisplayNames().names }
+
+        var query: Query = db.collection("communities").document(cid).collection("bets")
+            .whereField("kickoff", isLessThan: Timestamp(date: min(period.to, BetManager.foreignBetsCutoff)))
+        if let from = period.from { query = query.whereField("kickoff", isGreaterThanOrEqualTo: Timestamp(date: from)) }
+        let docs = (try? await query.getDocuments().documents) ?? []
+        let bets: [CommunityBet] = docs.compactMap { doc in
+            let d = doc.data()
+            guard let uid = d["userId"] as? String, let fid = fsInt(d["fixtureId"]),
+                  let h = fsInt(d["homeGoals"]), let a = fsInt(d["awayGoals"]) else { return nil }
+            return CommunityBet(id: doc.documentID, userId: uid, displayName: uid, fixtureId: fid,
+                                homeGoals: h, awayGoals: a, kickoff: (d["kickoff"] as? Timestamp)?.dateValue())
+        }
+        var matchById: [Int: MatchData] = [:]
+        for m in await api.fetchFixturesByIds(Array(Set(bets.map(\.fixtureId))).sorted()) { matchById[m.fixture.id] = m }
+
+        // Wettbewerbsnamen wie in der App (auch für inzwischen abgewählte Wettbewerbe).
+        var nameById: [Int: String] = [:]
+        let known = Set(community.activeLeagues).union(bonusCorrectAnswers.keys)
+            .union(competitionCategories.flatMap(\.leagues)).union(["Weltmeisterschaft"])
+        for n in known { nameById[LeagueMapper.getID(for: n)] = n }
+
+        let bonusLeagues = bonusCorrectAnswers.keys.filter { bonusCounts($0, from: period.from, to: period.to) }
+        var userIds = Set(bets.map(\.userId))
+        let answersByUid = Dictionary(uniqueKeysWithValues: bonusEntries.map { ($0.id, $0.answers) })
+        for (uid, answers) in answersByUid where answers.keys.contains(where: { k in bonusLeagues.contains { k.hasPrefix("\($0)|") } }) {
+            userIds.insert(uid)
+        }
+
+        return userIds.map { uid in
+            var leaguePts: [String: Int] = [:]
+            var tips: [String: [MatchTipEntry]] = [:]
+            for bet in bets where bet.userId == uid {
+                guard let m = matchById[bet.fixtureId] else { continue }
+                let l = nameById[m.league.id] ?? m.league.name
+                let p = calcPoints(tip: (bet.homeGoals, bet.awayGoals), match: m)
+                leaguePts[l, default: 0] += p
+                tips[l, default: []].append(MatchTipEntry(id: bet.fixtureId, match: m, tipHome: bet.homeGoals,
+                                                          tipAway: bet.awayGoals, points: p, isStarted: true))
+            }
+            var bonusPL: [String: Int] = [:]
+            let ua = answersByUid[uid] ?? [:]
+            for league in bonusLeagues {
+                guard let correct = bonusCorrectAnswers[league] else { continue }
+                var sum = 0
+                for cat in bonusCategoriesForLeague(league, activeCategorySet: community.activeBonusCats(for: league)) {
+                    let a = ua["\(league)|\(cat)"] ?? "", c = correct[cat] ?? ""
+                    guard !a.isEmpty, !c.isEmpty else { continue }
+                    sum += BonusScoringEngine.score(userAnswer: a, correctAnswer: c, category: cat,
+                                                    podium: bonusCorrectPodium[league]?[cat],
+                                                    legacy: bonusLegacyLeagues.contains(league))
+                }
+                if sum != 0 { bonusPL[league] = sum }
+            }
+            let names = Set(leaguePts.keys).union(bonusPL.keys)
+            let breakdown = names.map { n in
+                LeaguePointsEntry(id: n, leagueName: n, points: (leaguePts[n] ?? 0) + (bonusPL[n] ?? 0),
+                                  matchTips: (tips[n] ?? []).sorted { $0.match.fixture.date < $1.match.fixture.date })
+            }.sorted { LeagueMapper.sortOrder(for: $0.leagueName) < LeagueMapper.sortOrder(for: $1.leagueName) }
+            return UserPointsEntry(id: uid, displayName: cachedMemberNames[uid] ?? String(uid.prefix(8)),
+                                   points: leaguePts.values.reduce(0, +), bonusPoints: bonusPL.values.reduce(0, +),
+                                   leagueBreakdown: breakdown, photoBase64: cachedMemberPhotos[uid] ?? nil)
+        }
+        .sorted { $0.totalPoints > $1.totalPoints }
     }
 
     // MARK: Nur von allen getippte Spiele

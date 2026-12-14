@@ -812,3 +812,10 @@
 "comp.teamOfMatchday" = "Elf des %d. Spieltags";
 "comp.teamHint" = "Beste Bewertung je Position (4-3-3), mindestens 45 Minuten gespielt";
 "comp.finalVs" = "Finale gegen %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Aktuelle Wertung";
+"archive.until" = "Frühere Wertung bis %@";
+"communitySort.rank" = "Platzierung";
+"communitySort.points" = "Punkte";
+"communitySort.alphabetical" = "Alphabetisch";

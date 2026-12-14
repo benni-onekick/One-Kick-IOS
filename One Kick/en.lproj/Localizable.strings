@@ -812,3 +812,10 @@
 "comp.teamOfMatchday" = "Team of matchday %d";
 "comp.teamHint" = "Best rating per position (4-3-3), at least 45 minutes played";
 "comp.finalVs" = "Final vs %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Current standings";
+"archive.until" = "Earlier standings until %@";
+"communitySort.rank" = "Ranking";
+"communitySort.points" = "Points";
+"communitySort.alphabetical" = "Alphabetical";

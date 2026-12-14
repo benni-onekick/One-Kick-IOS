@@ -21,6 +21,10 @@ struct CommunityPunkteView: View {
     @StateObject private var chatViewModel = CommunityChatViewModel()
     @StateObject private var pollViewModel = CommunityPollViewModel()
     @State private var selectedTab = 0
+    /// Gewählte frühere Wertung (nil = aktuelle).
+    @State private var archive: ArchivedPeriod?
+    @State private var archiveEntries: [UserPointsEntry] = []
+    @State private var archiveLoading = false
     @State private var weekOffset  = 0
     @State private var lastRefreshAt: Date = .distantPast
     @State private var showCompare = false
@@ -218,7 +222,14 @@ struct CommunityPunkteView: View {
     private var contentView: some View {
         switch selectedTab {
         case 0:
-            if viewModel.isLoading || viewModel.isLoadingGesamt || viewModel.gesamtScoreUnavailable {
+            if !community.archivePeriods.isEmpty { archivePicker }
+            if let archive {
+                if archiveLoading {
+                    loadingPlaceholder(lm.t("punkteview.loadingPoints"))
+                } else {
+                    leaderboardView(entries: archiveEntries, label: archiveLabel(archive))
+                }
+            } else if viewModel.isLoading || viewModel.isLoadingGesamt || viewModel.gesamtScoreUnavailable {
                 loadingPlaceholder(lm.t("punkteview.loadingPoints"))
             } else {
                 leaderboardView(entries: viewModel.totalLeaderboard, label: "Gesamte Saison")
@@ -234,6 +245,60 @@ struct CommunityPunkteView: View {
         default:
             CommunityChatView(communityId: community.id ?? "", community: community, viewModel: chatViewModel, pollViewModel: pollViewModel)
         }
+    }
+
+    // MARK: Frühere Wertungen
+
+    private func archiveLabel(_ p: ArchivedPeriod) -> String {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: lm.currentLanguage)
+        df.dateFormat = "dd.MM.yyyy"
+        // `to` ist der erste Tag der neuen Wertung → letzter Tag der alten ist der Vortag.
+        let last = df.string(from: p.to.addingTimeInterval(-1))
+        if let from = p.from { return "\(df.string(from: from)) – \(last)" }
+        return String(format: lm.t("archive.until"), last)
+    }
+
+    /// „Aktuelle Wertung ▾" – Auswahl früherer Wertungen, für alle Mitglieder.
+    private var archivePicker: some View {
+        HStack {
+            Menu {
+                Button {
+                    archive = nil
+                } label: {
+                    if archive == nil {
+                        Label(lm.t("archive.current"), systemImage: "checkmark")
+                    } else {
+                        Text(lm.t("archive.current"))
+                    }
+                }
+                ForEach(community.archivePeriods) { p in
+                    Button {
+                        HapticManager.instance.impact(style: .light)
+                        archive = p
+                        archiveLoading = true
+                        Task {
+                            archiveEntries = await viewModel.loadArchive(p)
+                            archiveLoading = false
+                        }
+                    } label: {
+                        Label(archiveLabel(p), systemImage: archive == p ? "checkmark" : "clock.arrow.circlepath")
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: archive == nil ? "list.number" : "clock.arrow.circlepath")
+                    Text(archive.map { archiveLabel($0) } ?? lm.t("archive.current"))
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                }
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(archive == nil ? .white : .black)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Capsule().fill(archive == nil ? Color.oneKickDarkGray : Color.oneKickNeon))
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16).padding(.top, 10)
     }
 
     @ViewBuilder

@@ -24,7 +24,12 @@ struct CommunityView: View {
     @StateObject private var globalCommunityVM = GlobalCommunityViewModel()
     @State private var showGlobalLeagueSelection = false
 
-    var myCommunities: [CommunityModel] { manager.communities }
+    @AppStorage("communitySort") private var sortMode = CommunitySortMode.rank.rawValue
+    @ObservedObject private var rankStore = CommunityRankStore.shared
+    var myCommunities: [CommunityModel] {
+        CommunitySort.sorted(manager.communities, by: CommunitySortMode(rawValue: sortMode) ?? .rank,
+                             ranks: rankStore.ranks)
+    }
     var isUserNew: Bool { manager.communities.isEmpty && globalCommunityVM.selectedLeagues.isEmpty }
     
     init() {
@@ -115,7 +120,11 @@ struct CommunityView: View {
             ScrollView {
                 LazyVStack(spacing: 25) {
                     VStack(alignment: .leading, spacing: 10) {
-                        CommunitySectionHeader(title: "\(lm.t("community.my")) (\(myCommunities.count))")
+                        HStack {
+                            CommunitySectionHeader(title: "\(lm.t("community.my")) (\(myCommunities.count))")
+                            Spacer()
+                            if myCommunities.count > 1 { CommunitySortMenu(mode: $sortMode) }
+                        }
                         if myCommunities.count > 5 {
                             ForEach(myCommunities.prefix(3)) { c in Button(action: { navigationCommunity = c }) { CommunityRowCard(community: c) }.buttonStyle(PlainButtonStyle()) }
                             NavigationLink(destination: AllCommunitiesView()) { HStack { Text(lm.t("community.showAll")).font(.subheadline).bold(); Image(systemName: "arrow.right").font(.caption).bold() }.foregroundColor(.oneKickNeon).padding(.top, 5).frame(maxWidth: .infinity, alignment: .center) }

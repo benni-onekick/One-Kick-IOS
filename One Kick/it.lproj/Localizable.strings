@@ -812,3 +812,10 @@
 "comp.teamOfMatchday" = "Top 11 della %dª giornata";
 "comp.teamHint" = "Miglior voto per ruolo (4-3-3), almeno 45 minuti giocati";
 "comp.finalVs" = "Finale contro %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Classifica attuale";
+"archive.until" = "Classifica precedente fino al %@";
+"communitySort.rank" = "Posizione";
+"communitySort.points" = "Punti";
+"communitySort.alphabetical" = "Alfabetico";

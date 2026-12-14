@@ -812,3 +812,10 @@
 "comp.teamOfMatchday" = "Holdet fra %d. runde";
 "comp.teamHint" = "Bedste karakter pr. position (4-3-3), mindst 45 minutter spillet";
 "comp.finalVs" = "Finale mod %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Aktuel stilling";
+"archive.until" = "Tidligere stilling til %@";
+"communitySort.rank" = "Placering";
+"communitySort.points" = "Point";
+"communitySort.alphabetical" = "Alfabetisk";

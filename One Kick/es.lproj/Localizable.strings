@@ -812,3 +812,10 @@
 "comp.teamOfMatchday" = "Once de la jornada %d";
 "comp.teamHint" = "Mejor nota por posición (4-3-3), al menos 45 minutos jugados";
 "comp.finalVs" = "Final contra %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Clasificación actual";
+"archive.until" = "Clasificación anterior hasta el %@";
+"communitySort.rank" = "Posición";
+"communitySort.points" = "Puntos";
+"communitySort.alphabetical" = "Alfabético";

@@ -9,6 +9,8 @@
 import SwiftUI
 
 struct AllCommunitiesView: View {
+    @AppStorage("communitySort") private var sortMode = CommunitySortMode.rank.rawValue
+    @ObservedObject private var rankStore = CommunityRankStore.shared
     @EnvironmentObject var manager: CommunityManager
     
     var body: some View {
@@ -24,7 +26,9 @@ struct AllCommunitiesView: View {
                         .padding(.top, 20)
                     
                     LazyVStack(spacing: 15) {
-                        ForEach(manager.communities) { community in
+                        ForEach(CommunitySort.sorted(manager.communities,
+                                                     by: CommunitySortMode(rawValue: sortMode) ?? .rank,
+                                                     ranks: rankStore.ranks)) { community in
                             // Ziel ist die Leaderboard-Ansicht (Gesamt/Ligen/Bonus/Chat),
                             // identisch zur Hauptliste in CommunityView.
                             NavigationLink(destination: CommunityPunkteView(community: community)) {

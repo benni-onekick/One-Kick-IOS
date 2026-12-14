@@ -804,3 +804,10 @@
 "comp.teamOfMatchday" = "Elftal van speelronde %d";
 "comp.teamHint" = "Beste cijfer per positie (4-3-3), minstens 45 minuten gespeeld";
 "comp.finalVs" = "Finale tegen %@";
+
+/* Frühere Wertungen */
+"archive.current" = "Huidige stand";
+"archive.until" = "Eerdere stand tot %@";
+"communitySort.rank" = "Positie";
+"communitySort.points" = "Punten";
+"communitySort.alphabetical" = "Alfabetisch";
