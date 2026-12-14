@@ -7,7 +7,7 @@ import SwiftUI
 
 struct OneKickHeader: View {
     var onProfile: (() -> Void)?
-    /// Pokal-Knopf → Bereich „Wettbewerbe" (nur auf der Startseite gesetzt).
+    /// Menü-Knopf (drei Striche) → Bereich „Wettbewerbe" (nur auf der Startseite gesetzt).
     var onCompetitions: (() -> Void)? = nil
     @ObservedObject private var userSettings = UserSettings.shared
     @ObservedObject private var badgeSystem = BadgeSystem.shared
@@ -23,7 +23,7 @@ struct OneKickHeader: View {
                     HapticManager.instance.impact(style: .light)
                     onCompetitions()
                 }) {
-                    Image(systemName: "trophy.fill")
+                    Image(systemName: "line.3.horizontal")
                         .font(.system(size: 17, weight: .bold))
                         .foregroundColor(.oneKickNeon)
                         .frame(width: 36, height: 36)

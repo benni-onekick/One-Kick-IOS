@@ -2,7 +2,7 @@
 //  CompetitionsHubView.swift
 //  One Kick
 //
-//  Bereich „Wettbewerbe" (Pokal-Knopf auf der Startseite): pro Wettbewerb Spiele, Tabelle, Statistiken,
+//  Bereich „Wettbewerbe" (Menü-Knopf auf der Startseite): pro Wettbewerb Spiele, Tabelle, Statistiken,
 //  Elf des Spieltags und Historie – unabhängig von den eigenen Tipps, ähnlich wie bei Kicker.
 //
 
@@ -14,8 +14,8 @@ let competitionCategories: [(titleKey: String, leagues: [String])] = [
     ("comp.cat.clubs", ["Champions League", "Europa League", "Conference League"]),
     ("comp.cat.topLeagues", ["Premier League", "La Liga", "Serie A", "Ligue 1", "Eredivisie", "Liga Portugal",
                              "Super League", "Süper Lig", "Österreich Liga"]),
-    ("comp.cat.nations", ["Weltmeisterschaft", "Europameisterschaft", "Nations League", "WM Qualifikation",
-                          "EM Qualifikation"]),
+    // WM vorerst ausgeblendet (findet erst 2030 wieder statt).
+    ("comp.cat.nations", ["Europameisterschaft", "Nations League", "WM Qualifikation", "EM Qualifikation"]),
     ("comp.cat.women", ["1. Frauen-Bundesliga", "Frauen Champions League", "Frauen WM", "Frauen EM"]),
     ("comp.cat.international", ["MLS", "Saudi Pro League"]),
     ("comp.cat.cups", ["FA Cup", "Copa del Rey", "Coppa Italia", "Coupe de France"]),
@@ -39,13 +39,17 @@ struct CompetitionsHubView: View {
     private var leagueId: Int { LeagueMapper.getID(for: selected) }
     private var hasMatchdays: Bool { LeagueMapper.getMaxMatchday(for: selected) > 0 }
 
-    /// Leiste oben: deine Wettbewerbe (aus den Communities) zuerst, dann die großen.
+    /// Feste Reihenfolge der Leiste oben (Bennis Wunsch); danach weitere Wettbewerbe aus deinen Communities.
+    private static let fixedOrder = ["1. Bundesliga", "Premier League", "La Liga", "Serie A", "Ligue 1",
+                                     "Champions League", "Europa League", "Conference League", "DFB-Pokal"]
+    private static let hidden: Set<String> = ["Weltmeisterschaft"]
+
     private var quickLeagues: [String] {
-        let mine = Set(communityManager.communities.flatMap(\.activeLeagues)).filter { LeagueMapper.getID(for: $0) != 9999 }
-        let defaults = ["1. Bundesliga", "Champions League", "Premier League", "La Liga", "Serie A", "DFB-Pokal"]
-        var out = mine.sorted { LeagueMapper.sortOrder(for: $0) < LeagueMapper.sortOrder(for: $1) }
-        for d in defaults where !out.contains(d) { out.append(d) }
-        if !out.contains(selected) { out.insert(selected, at: 0) }
+        var out = Self.fixedOrder
+        let mine = Set(communityManager.communities.flatMap(\.activeLeagues))
+            .filter { LeagueMapper.getID(for: $0) != 9999 && !Self.hidden.contains($0) && !out.contains($0) }
+        out += mine.sorted { LeagueMapper.sortOrder(for: $0) < LeagueMapper.sortOrder(for: $1) }
+        if !out.contains(selected) { out.append(selected) }
         return out
     }
 
@@ -68,6 +72,7 @@ struct CompetitionsHubView: View {
                     Button(lm.t("action.close")) { dismiss() }.foregroundColor(.oneKickNeon)
                 }
             }
+            .onAppear { if Self.hidden.contains(selected) { selected = "1. Bundesliga" } }
             .sheet(isPresented: $showAll) {
                 CompetitionPickerSheet(selected: $selected)
             }
