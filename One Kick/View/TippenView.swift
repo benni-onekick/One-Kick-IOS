@@ -457,11 +457,18 @@ struct CommunitySelectionView: View {
     @State private var settingsCommunity: CommunityModel?
     @EnvironmentObject var communityManager: CommunityManager
     @ObservedObject private var rankStore = CommunityRankStore.shared
+    /// Gleiche Sortierung wie im Community-Tab (dort umgestellt → hier automatisch mit).
+    @AppStorage("communitySort") private var sortMode = CommunitySortMode.rank.rawValue
+
+    private var sortedCommunities: [CommunityModel] {
+        let ranks = rankStore.ranks.merging(rankPerCommunity) { _, shown in shown }
+        return CommunitySort.sorted(communities, by: CommunitySortMode(rawValue: sortMode) ?? .rank, ranks: ranks)
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 15) {
-                ForEach(communities) { community in
+                ForEach(sortedCommunities) { community in
                     HStack(spacing: 0) {
                         Button(action: {
                             HapticManager.instance.impact(style: .light)
@@ -542,7 +549,7 @@ struct CommunitySelectionView: View {
                     }
 
                     VStack(spacing: 0) {
-                        ForEach(Array(communities.enumerated()), id: \.element.id) { idx, community in
+                        ForEach(Array(sortedCommunities.enumerated()), id: \.element.id) { idx, community in
                             if let cid = community.id {
                                 let r = rankPerCommunity[cid] ?? rankStore.ranks[cid]
                                 HStack(spacing: 12) {
@@ -586,7 +593,7 @@ struct CommunitySelectionView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 12)
 
-                                if idx < communities.count - 1 {
+                                if idx < sortedCommunities.count - 1 {
                                     Divider()
                                         .background(Color.white.opacity(0.06))
                                         .padding(.leading, 64)
