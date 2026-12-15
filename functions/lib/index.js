@@ -1109,8 +1109,8 @@ exports.backfillCommunityScores = functions
     .region(REGION)
     .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
     .https.onCall(async (_data, context) => {
-    var _a, _b;
-    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com") {
+    var _a, _b, _c, _d;
+    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com" || ((_d = (_c = context.auth) === null || _c === void 0 ? void 0 : _c.token) === null || _d === void 0 ? void 0 : _d.email_verified) !== true) {
         throw new functions.https.HttpsError("permission-denied", "admin only");
     }
     // Admin-Backfill darf Scores auch senken (bewusster Reset), Standard-Recomputes nie.
@@ -1819,8 +1819,8 @@ exports.backfillBonusCorrectAnswers = functions
     .region(REGION)
     .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
     .https.onCall(async (_data, context) => {
-    var _a, _b;
-    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com") {
+    var _a, _b, _c, _d;
+    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com" || ((_d = (_c = context.auth) === null || _c === void 0 ? void 0 : _c.token) === null || _d === void 0 ? void 0 : _d.email_verified) !== true) {
         throw new functions.https.HttpsError("permission-denied", "admin only");
     }
     await runBonusDerivation();
@@ -2409,8 +2409,8 @@ exports.runLeagueInsights = functions
     .region(REGION)
     .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
     .https.onCall(async (data, context) => {
-    var _a, _b;
-    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com") {
+    var _a, _b, _c, _d;
+    if (((_b = (_a = context.auth) === null || _a === void 0 ? void 0 : _a.token) === null || _b === void 0 ? void 0 : _b.email) !== "benni.diedrich@gmail.com" || ((_d = (_c = context.auth) === null || _c === void 0 ? void 0 : _c.token) === null || _d === void 0 ? void 0 : _d.email_verified) !== true) {
         throw new functions.https.HttpsError("permission-denied", "admin only");
     }
     const lid = toInt(data === null || data === void 0 ? void 0 : data.leagueId);

@@ -1145,7 +1145,7 @@ export const backfillCommunityScores = functions
   .region(REGION)
   .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
   .https.onCall(async (_data, context) => {
-    if (context.auth?.token?.email !== "benni.diedrich@gmail.com") {
+    if (context.auth?.token?.email !== "benni.diedrich@gmail.com" || context.auth?.token?.email_verified !== true) {
       throw new functions.https.HttpsError("permission-denied", "admin only");
     }
     // Admin-Backfill darf Scores auch senken (bewusster Reset), Standard-Recomputes nie.
@@ -1839,7 +1839,7 @@ export const backfillBonusCorrectAnswers = functions
   .region(REGION)
   .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
   .https.onCall(async (_data, context) => {
-    if (context.auth?.token?.email !== "benni.diedrich@gmail.com") {
+    if (context.auth?.token?.email !== "benni.diedrich@gmail.com" || context.auth?.token?.email_verified !== true) {
       throw new functions.https.HttpsError("permission-denied", "admin only");
     }
     await runBonusDerivation();
@@ -2443,7 +2443,7 @@ export const runLeagueInsights = functions
   .region(REGION)
   .runWith({ secrets: ["API_FOOTBALL_KEY"], timeoutSeconds: 540, memory: "512MB" })
   .https.onCall(async (data, context) => {
-    if (context.auth?.token?.email !== "benni.diedrich@gmail.com") {
+    if (context.auth?.token?.email !== "benni.diedrich@gmail.com" || context.auth?.token?.email_verified !== true) {
       throw new functions.https.HttpsError("permission-denied", "admin only");
     }
     const lid = toInt(data?.leagueId);
