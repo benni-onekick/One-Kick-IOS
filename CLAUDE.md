@@ -60,10 +60,10 @@ Voraussetzungen: Capability Push + Background Mode remote-notification, APNs-Key
 - „Zusammenführen" (`mergeLastPeriod`) macht den letzten Neustart rückgängig; `lastAutoResetAt` verhindert erneutes Auslösen.
 - Bonus zählt nur im Zeitraum, in dem der Wettbewerb endete (`bonusCounts`).
 
-## Wettbewerbe-Bereich (seit 14.12.2026, Test)
-- Pokal-Knopf im Kopf der Startseite → `View/Competitions/` (Spiele, Tabelle mit Formkurve, Statistiken, Elf des Spieltags, Historie, Jetzt tippen, Tipp-Trend).
+## Wettbewerbe-Bereich (seit 14.12.2026, bleibt dauerhaft)
+- Menü-Knopf (drei Striche) im Kopf der Startseite → `View/Competitions/` (Spiele, Tabelle mit Formkurve, Statistiken, Elf des Spieltags, Historie, Jetzt tippen, Tipp-Trend).
 - Bestenlisten direkt über den Proxy (`/players/top*`); Spielerstatistiken, Elf des Spieltags, Historie vorberechnet vom Job `publishLeagueInsights` (täglich 05:00, nur von Communities genutzte Ligen) → `leagueStats`, `teamOfMatchday`, `leagueHistory`. Manuell: onCall `runLeagueInsights`.
-- Rückbaupunkt: Git-Tag `vor-wettbewerbe`.
+- Beschluss 15.12.2026: bleibt, wird bei Bedarf nachgebessert, kein Rückbau mehr. (Alter Tag `vor-wettbewerbe` nur noch historisch.)
 
 ## Geplant
 - Saisonwechsel jeden 1.8. mit Archiv (muss vor 1.8.2027 live sein).
